@@ -15,7 +15,9 @@ prompt for pros and cons one approach at a time:
 - **Ranked by your priorities.** Tradeoffs are scored per priority axis and weighted by what the
   project cares about. Options another option beats on every axis are marked dominated, and the
   universes nobody beats on every axis are the real contenders. Past 20,000 universes, forkmap
-  ranks the exact best 300 and counts contenders among them.
+  ranks the best 300 and counts contenders among them. That top 300 is exact unless the search
+  budget runs out on a heavily constrained graph, in which case the ranking is labelled
+  approximate.
 - **Fidelity rises where you look.** Every option records how well it is known: L0 sketch, L1
   grounded against the repo, L2 spiked with measured evidence, L3 built.
 

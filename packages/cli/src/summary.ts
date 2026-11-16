@@ -8,6 +8,8 @@ export interface GraphStats {
   universesTruncated: boolean;
   /** Universes ranked: all of them, or only the best when the count is truncated. */
   rankedUniverses: number;
+  /** The search budget ran out, so the ranked universes are the best found, not the exact best. */
+  rankingApproximate: boolean;
   /** Contenders among the ranked universes. */
   contenders: number;
 }
@@ -21,6 +23,7 @@ export function graphStats(payload: Extract<GraphPayload, { status: 'ok' }>): Gr
     universes: ranking.total,
     universesTruncated: ranking.truncated,
     rankedUniverses: ranking.universes.length,
+    rankingApproximate: ranking.approximate,
     contenders: ranking.contenders,
   };
 }
@@ -28,8 +31,9 @@ export function graphStats(payload: Extract<GraphPayload, { status: 'ok' }>): Gr
 export function describeStats(stats: GraphStats): string {
   const universes = `${stats.universes.toLocaleString('en-US')}${stats.universesTruncated ? '+' : ''}`;
   const ranked = stats.rankedUniverses.toLocaleString('en-US');
+  const top = `${stats.rankingApproximate ? 'an approximate' : 'the'} top ${ranked}`;
   const contenders = stats.universesTruncated
-    ? `${stats.contenders} contenders among the top ${ranked}`
+    ? `${stats.contenders} contenders among ${top}`
     : `${stats.contenders} contenders`;
   return `${stats.decisions} decisions · ${stats.options} options · ${universes} universes · ${contenders}`;
 }

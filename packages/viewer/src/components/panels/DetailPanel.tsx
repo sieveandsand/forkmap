@@ -574,7 +574,7 @@ function OverviewDetail() {
           <div>
             <dt>
               {ranking.truncated
-                ? `Contenders in top ${formatCount(ranking.ranked)}`
+                ? `Contenders in ${ranking.approximate ? 'approximate ' : ''}top ${formatCount(ranking.ranked)}`
                 : 'Contenders'}
             </dt>
             <dd>{formatCount(ranking.contenders)}</dd>

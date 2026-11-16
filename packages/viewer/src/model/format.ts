@@ -78,12 +78,22 @@ export function formatUniverseCount(ranking: { total: number; truncated: boolean
   return `${formatCount(ranking.total)}${ranking.truncated ? '+' : ''}`;
 }
 
-/** "84 contenders", or "12 contenders among the top 300" when only the best were ranked. */
+/**
+ * "84 contenders", "12 contenders among the top 300" when only the best were ranked, or "12
+ * contenders among an approximate top 300" when the search budget ran out.
+ */
 export function describeContenders(ranking: {
   contenders: number;
   truncated: boolean;
+  approximate: boolean;
   ranked: number;
 }): string {
   const count = plural(ranking.contenders, 'contender');
-  return ranking.truncated ? `${count} among the top ${formatCount(ranking.ranked)}` : count;
+  if (!ranking.truncated) return count;
+  return `${count} among ${ranking.approximate ? 'an approximate' : 'the'} top ${formatCount(ranking.ranked)}`;
+}
+
+/** "#3", or "≈#3" when the ranking is approximate. */
+export function formatRank(rank: number, approximate: boolean): string {
+  return `${approximate ? '≈' : ''}#${rank}`;
 }

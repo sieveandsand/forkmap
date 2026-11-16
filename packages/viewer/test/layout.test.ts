@@ -110,8 +110,8 @@ describe.each(['caiman-growing-boards.forkmap.json', 'realtime-sync.forkmap.json
   },
 );
 
-describe('a 200-node graph', () => {
-  it('lays out and ranks within a couple of seconds, truncating the universe count', async () => {
+describe('a 200-node graph without constraints', () => {
+  it('lays out and ranks the exact top universes within seconds, truncating the count', async () => {
     const graph = syntheticGraph(40);
     const nodes = graph.decisions.length + graph.decisions.length * 4;
     expect(nodes).toBe(200);
@@ -120,6 +120,7 @@ describe('a 200-node graph', () => {
     const elapsed = performance.now() - start;
     expect(layout.nodes).toHaveLength(nodes + 2);
     expect(ranking.truncated).toBe(true);
+    expect(ranking.approximate).toBe(false);
     expect(ranking.top.length).toBeGreaterThan(0);
     expect(elapsed).toBeLessThan(10_000);
   });

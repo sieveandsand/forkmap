@@ -15,6 +15,8 @@ export interface RankingSummary {
   truncated: boolean;
   /** Universes ranked: all of them, or only the best when `truncated`. */
   ranked: number;
+  /** The search budget ran out: ranks and contenders are among the best found, not the best. */
+  approximate: boolean;
   /** Contenders among the ranked universes. */
   contenders: number;
   /** Best universes overall, in rank order. */
@@ -47,6 +49,7 @@ export async function analyzeGraph(graph: ForkGraph, elk: ElkLike): Promise<Anal
       total: ranking.total,
       truncated: ranking.truncated,
       ranked: ranking.universes.length,
+      approximate: ranking.approximate,
       contenders: ranking.contenders,
       top: ranking.universes.slice(0, TOP_UNIVERSES),
       topContenders: ranking.universes.filter((u) => u.contender).slice(0, KEEP_CONTENDERS),

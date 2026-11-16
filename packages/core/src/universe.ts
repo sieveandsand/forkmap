@@ -358,6 +358,11 @@ export interface Ranking {
   total: number;
   /** There are more than `total` universes, so only the best of them were ranked. */
   truncated: boolean;
+  /**
+   * The search budget ran out while looking for the best universes: they are the best found, not
+   * necessarily the best overall, so ranks and contenders are approximate.
+   */
+  approximate: boolean;
   /** Contenders among the ranked universes. */
   contenders: number;
 }
@@ -398,12 +403,22 @@ function ranksAhead(score: number, preference: number, other: Found): boolean {
   );
 }
 
+/** Search steps {@link bestUniverses} takes before settling for the best universes found so far. */
+const RANK_BUDGET = 200_000;
+
+interface Best {
+  universes: Universe[];
+  /** The budget ran out before the search finished. */
+  exhausted: boolean;
+}
+
 /**
  * The best `count` consistent universes by weighted score, then by chosen and recommended
  * options. Branch and bound in flow order: a branch is cut once even the best remaining option of
- * every later decision could not rank it ahead of the current `count`-th universe.
+ * every later decision, leaving out options the choices so far rule out, could not rank it ahead
+ * of the current `count`-th universe.
  */
-function bestUniverses(index: GraphIndex, count: number): Universe[] {
+function bestUniverses(index: GraphIndex, count: number): Best {
   const sequence = index.sequence;
   const candidates = sequence.map((id) =>
     (index.decisions.get(id)?.options ?? [])
@@ -415,25 +430,81 @@ function bestUniverses(index: GraphIndex, count: number): Universe[] {
       }))
       .sort((a, b) => b.score - a.score || b.preference - a.preference),
   );
-  // The most the decisions from each position on can add; a conditional one may not apply at all.
-  const scoreBound = new Array<number>(sequence.length + 1).fill(0);
-  const preferenceBound = new Array<number>(sequence.length + 1).fill(0);
-  for (let i = sequence.length - 1; i >= 0; i--) {
-    const options = candidates[i] ?? [];
-    const floor = index.decisions.get(sequence[i] as DecisionId)?.appliesWhen ? 0 : -Infinity;
-    scoreBound[i] = (scoreBound[i + 1] ?? 0) + Math.max(floor, ...options.map((o) => o.score));
-    preferenceBound[i] =
-      (preferenceBound[i + 1] ?? 0) + Math.max(floor, ...options.map((o) => o.preference));
+  const conditional = sequence.map((id) => index.decisions.get(id)?.appliesWhen !== undefined);
+
+  // What choosing an option rules out. `excludes` rule out each other. A `requires` whose targets
+  // all sit in one decision narrows that decision to the targets, and choosing any other option
+  // of that decision rules out the option that requires them.
+  const rulesOut = new Map<OptionId, OptionId[]>();
+  const narrows = new Map<OptionId, { decision: DecisionId; targets: OptionId[] }[]>();
+  const ruleOut = (option: OptionId, other: OptionId) =>
+    rulesOut.set(option, [...(rulesOut.get(option) ?? []), other]);
+  for (const constraint of index.constraints) {
+    if (constraint.kind === 'excludes') {
+      for (const to of constraint.to) {
+        ruleOut(constraint.from, to);
+        ruleOut(to, constraint.from);
+      }
+      continue;
+    }
+    const decisions = new Set(constraint.to.map((id) => index.decisionOf.get(id)));
+    const [decision] = decisions;
+    if (decisions.size !== 1 || decision === undefined) continue;
+    const targets = [...new Set(constraint.to)];
+    narrows.set(constraint.from, [...(narrows.get(constraint.from) ?? []), { decision, targets }]);
+    for (const option of index.decisions.get(decision)?.options ?? []) {
+      if (!targets.includes(option.id)) ruleOut(option.id, constraint.from);
+    }
   }
+  const blocked = new Map<OptionId, number>();
+  const required = new Map<DecisionId, number>();
+  const meets = new Map<OptionId, number>();
+  const bump = <K>(map: Map<K, number>, key: K, by: number) =>
+    map.set(key, (map.get(key) ?? 0) + by);
+  const apply = (option: OptionId, by: 1 | -1) => {
+    for (const other of rulesOut.get(option) ?? []) bump(blocked, other, by);
+    for (const { decision, targets } of narrows.get(option) ?? []) {
+      bump(required, decision, by);
+      for (const target of targets) bump(meets, target, by);
+    }
+  };
+
+  // The most the decisions from `position` on can still add. A conditional decision may not apply
+  // at all, unless a chosen option requires one of its options.
+  const bound = (position: number): { score: number; preference: number } => {
+    let score = 0;
+    let preference = 0;
+    for (let i = position; i < sequence.length; i++) {
+      const need = required.get(sequence[i] as DecisionId) ?? 0;
+      let most = need === 0 && conditional[i] ? 0 : -Infinity;
+      let prefer = most;
+      for (const option of candidates[i] ?? []) {
+        if ((blocked.get(option.id) ?? 0) > 0 || (meets.get(option.id) ?? 0) < need) continue;
+        most = Math.max(most, option.score);
+        prefer = Math.max(prefer, option.preference);
+      }
+      score += most;
+      preference += prefer;
+    }
+    return { score, preference };
+  };
 
   const best: Found[] = [];
   const choices: Record<DecisionId, OptionId> = {};
   const settled = new Set<DecisionId>();
+  let budget = RANK_BUDGET;
+  let exhausted = false;
 
   const step = (position: number, score: number, preference: number): void => {
+    if (budget === 0) {
+      exhausted = true;
+      return;
+    }
+    budget--;
     const last = best.length >= count ? best[best.length - 1] : undefined;
-    const reach = score + (scoreBound[position] ?? 0);
-    if (last && !ranksAhead(reach, preference + (preferenceBound[position] ?? 0), last)) return;
+    const reach = bound(position);
+    if (reach.score === -Infinity) return;
+    if (last && !ranksAhead(score + reach.score, preference + reach.preference, last)) return;
     if (position === sequence.length) {
       if (constraintViolations(index, choices).length > 0) return;
       const at = best.findIndex((other) => ranksAhead(score, preference, other));
@@ -449,29 +520,33 @@ function bestUniverses(index: GraphIndex, count: number): Universe[] {
       for (const option of candidates[position] ?? []) {
         choices[id] = option.id;
         if (constraintViolations(index, choices, settled).length === 0) {
+          apply(option.id, 1);
           step(position + 1, score + option.score, preference + option.preference);
+          apply(option.id, -1);
         }
         delete choices[id];
+        if (exhausted) break;
       }
     }
     settled.delete(id);
   };
 
   step(0, 0, 0);
-  return best.map((found) => ({ choices: found.choices }));
+  return { universes: best.map((found) => ({ choices: found.choices })), exhausted };
 }
 
 /**
  * Rank universes by the project's weighted priorities and mark the Pareto contenders. When there
  * are too many to enumerate, rank the exact best {@link TOP_UNIVERSES}. A universe that beats
  * another on every axis also outscores it, so a contender among the best is a contender overall;
- * only the contender count is partial.
+ * only the contender count is partial. If the search budget runs out first, the ranking is the
+ * best universes found and is marked `approximate`.
  */
 export function rankUniverses(index: GraphIndex): Ranking {
   const enumeration = enumerateUniverses(index);
-  const universes = enumeration.truncated
+  const { universes, exhausted } = enumeration.truncated
     ? bestUniverses(index, TOP_UNIVERSES)
-    : enumeration.universes;
+    : { universes: enumeration.universes, exhausted: false };
   const scored = universes.map((universe) => ({
     key: universeKey(index, universe),
     universe,
@@ -503,6 +578,7 @@ export function rankUniverses(index: GraphIndex): Ranking {
     universes: ranked,
     total: enumeration.universes.length,
     truncated: enumeration.truncated,
+    approximate: exhausted,
     contenders: frontier.length,
   };
 }

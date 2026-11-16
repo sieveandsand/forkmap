@@ -2,7 +2,7 @@ import { compareUniverses, universeKey, type RankedUniverse } from '@forkmap/cor
 import { ArrowLeftRight, ChevronDown, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { rankOf } from '../../model/analysis';
-import { formatScore, plural } from '../../model/format';
+import { formatRank, formatScore, plural } from '../../model/format';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
 import { IconButton, Tooltip } from '../ui/primitives';
@@ -24,8 +24,12 @@ function OptionName({ id }: { id: string | undefined }) {
   );
 }
 
-function universeLabel(ranked: RankedUniverse, recommendedKey: string | null): string {
-  return `#${ranked.rank}${ranked.key === recommendedKey ? ' · Recommended' : ''} · ${formatScore(ranked.score.weighted, 2)}`;
+function universeLabel(
+  ranked: RankedUniverse,
+  recommendedKey: string | null,
+  approximate: boolean,
+): string {
+  return `${formatRank(ranked.rank, approximate)}${ranked.key === recommendedKey ? ' · Recommended' : ''} · ${formatScore(ranked.score.weighted, 2)}`;
 }
 
 export function ComparePanel() {
@@ -57,6 +61,7 @@ export function ComparePanel() {
   const bKey = universeKey(index, compareB);
   const aRank = ranking ? rankOf(ranking, aKey) : undefined;
   const bRank = ranking ? rankOf(ranking, bKey) : undefined;
+  const approximate = ranking?.approximate ?? false;
   const changed = comparison.decisions.filter((d) => d.kind !== 'same');
   const same = comparison.decisions.filter((d) => d.kind === 'same');
   const maxAbs = Math.max(1, ...comparison.axes.flatMap((a) => [Math.abs(a.a), Math.abs(a.b)]));
@@ -83,7 +88,7 @@ export function ComparePanel() {
               {aKey === recommendedKey
                 ? 'Recommended'
                 : aRank
-                  ? `Universe #${aRank}`
+                  ? `Universe ${formatRank(aRank, approximate)}`
                   : 'Custom universe'}
             </strong>
             <span className="side-score">{formatScore(comparison.weighted.a, 2)}</span>
@@ -111,7 +116,7 @@ export function ComparePanel() {
                 )}
                 {choices.map((u) => (
                   <option key={u.key} value={u.key}>
-                    {universeLabel(u, recommendedKey)}
+                    {universeLabel(u, recommendedKey, approximate)}
                     {u.contender ? '' : ' · beaten'}
                   </option>
                 ))}
@@ -120,7 +125,7 @@ export function ComparePanel() {
             </label>
             <span className="side-score">
               {formatScore(comparison.weighted.b, 2)}
-              {bRank ? <span className="muted"> · #{bRank}</span> : null}
+              {bRank ? <span className="muted"> · {formatRank(bRank, approximate)}</span> : null}
             </span>
           </div>
         </div>

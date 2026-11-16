@@ -43,8 +43,32 @@ describe('forkmap validate', () => {
       universes: 20_000,
       universesTruncated: true,
       rankedUniverses: 300,
+      rankingApproximate: false,
       contenders: 300,
     });
+  });
+
+  it('labels the ranking approximate when the search budget runs out', async () => {
+    // o0 of d0–d3 requires o3 of either of the two decisions 14 and 15 places later, which the
+    // search cannot rule out early.
+    const constraints = Array.from({ length: 4 }, (_, d) => ({
+      kind: 'requires',
+      from: `d${d}-o0`,
+      to: [`d${d + 14}-o3`, `d${d + 15}-o3`],
+      reason: 'Needs a slower decision downstream.',
+    }));
+    const file = join(dir(), 'constrained.json');
+    writeFileSync(file, JSON.stringify(wideGraph(20, constraints)));
+    const io = capture();
+    expect(await run(['node', 'forkmap', 'validate', file], io)).toBe(0);
+    expect(io.stdout.join('\n')).toMatch(
+      /20 decisions · 80 options · 20,000\+ universes · \d+ contenders among an approximate top \d+/,
+    );
+
+    const json = capture();
+    expect(await run(['node', 'forkmap', 'validate', '--json', file], json)).toBe(0);
+    const result = JSON.parse(json.stdout.join('')) as { stats: Record<string, unknown> };
+    expect(result.stats).toMatchObject({ universesTruncated: true, rankingApproximate: true });
   });
 
   it('fails with readable errors for an invalid graph', async () => {
@@ -83,8 +107,8 @@ function dir() {
   return mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
 }
 
-/** Eight decisions of four options: 65,536 universes, more than the enumeration limit. */
-function wideGraph() {
+/** `count` decisions of four options; eight give 65,536 universes, past the enumeration limit. */
+function wideGraph(count = 8, constraints: unknown[] = []) {
   const scores = [2, 1, -1, -2];
   const tradeoff = (axis: string, score: number) => ({
     axis,
@@ -101,7 +125,7 @@ function wideGraph() {
       { axis: 'speed', label: 'Speed', weight: 2 },
       { axis: 'safety', label: 'Safety', weight: 1 },
     ],
-    decisions: Array.from({ length: 8 }, (_, d) => ({
+    decisions: Array.from({ length: count }, (_, d) => ({
       id: `d${d}`,
       title: `Decision ${d}`,
       question: `Which ${d}?`,
@@ -117,5 +141,6 @@ function wideGraph() {
         tradeoffs: [tradeoff('speed', score), tradeoff('safety', -score)],
       })),
     })),
+    constraints,
   };
 }

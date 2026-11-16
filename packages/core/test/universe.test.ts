@@ -13,6 +13,9 @@ import {
   TOP_UNIVERSES,
   universeKey,
   universePath,
+  type GraphIndex,
+  type Ranking,
+  type UniverseScore,
 } from '../src/index.js';
 import { decision, graph } from './helpers.js';
 
@@ -277,18 +280,53 @@ function wideIndex() {
   );
 }
 
+/** Every consistent universe, enumerated without a limit and kept only if fully consistent. */
+function scoreEveryUniverse(index: GraphIndex): UniverseScore[] {
+  return enumerateUniverses(index, { limit: 1_000_000 })
+    .universes.filter((universe) => checkUniverse(index, universe).consistent)
+    .map((universe) => scoreUniverse(index, universe));
+}
+
+/** The ranked universes are consistent and score exactly the best of every universe. */
+function expectExactTop(index: GraphIndex, ranking: Ranking, scored: UniverseScore[]) {
+  const best = scored
+    .map((score) => score.weighted)
+    .sort((a, b) => b - a)
+    .slice(0, TOP_UNIVERSES);
+  expect(ranking.universes).toHaveLength(best.length);
+  ranking.universes.forEach((ranked, i) => {
+    expect(ranked.rank).toBe(i + 1);
+    expect(ranked.score.weighted).toBeCloseTo(best[i] ?? Number.NaN, 9);
+    expect(checkUniverse(index, ranked.universe).consistent).toBe(true);
+  });
+}
+
+/** A ranked universe is a contender exactly when no universe at all beats it on every axis. */
+function expectExactContenders(ranking: Ranking, scored: UniverseScore[]) {
+  const vectors = new Set(scored.map((score) => score.axes.map((a) => a.score).join(',')));
+  const points = [...vectors].map((v) => v.split(',').map(Number));
+  for (const ranked of ranking.universes) {
+    const mine = ranked.score.axes.map((a) => a.score);
+    const beaten = points.some(
+      (other) =>
+        other.every((value, i) => value >= (mine[i] ?? 0)) &&
+        other.some((value, i) => value > (mine[i] ?? 0)),
+    );
+    expect(ranked.contender).toBe(!beaten);
+  }
+  expect(ranking.contenders).toBe(ranking.universes.filter((u) => u.contender).length);
+  expect(ranking.contenders).toBeGreaterThan(0);
+}
+
 describe('ranking more universes than can be enumerated', () => {
   const index = wideIndex();
   const ranking = rankUniverses(index);
-  // Oracle: every universe, enumerated without a limit and kept only if fully consistent.
-  const all = enumerateUniverses(index, { limit: 1_000_000 }).universes.filter(
-    (universe) => checkUniverse(index, universe).consistent,
-  );
-  const scored = all.map((universe) => scoreUniverse(index, universe));
+  const scored = scoreEveryUniverse(index);
 
   it('counts up to the limit and ranks the exact best universes', () => {
-    expect(all).toHaveLength(84_480);
+    expect(scored).toHaveLength(84_480);
     expect(ranking.truncated).toBe(true);
+    expect(ranking.approximate).toBe(false);
     expect(ranking.total).toBe(20_000);
     expect(ranking.universes).toHaveLength(TOP_UNIVERSES);
     // By hand: d0-o3 (4/3) and o0 everywhere else (1/3 each, d8 applies after d7-o0) = 4.
@@ -304,15 +342,7 @@ describe('ranking more universes than can be enumerated', () => {
       d8: 'd8-o0',
     });
     expect(ranking.universes[0]?.score.weighted).toBeCloseTo(4);
-    const best = scored
-      .map((score) => score.weighted)
-      .sort((a, b) => b - a)
-      .slice(0, TOP_UNIVERSES);
-    ranking.universes.forEach((ranked, i) => {
-      expect(ranked.rank).toBe(i + 1);
-      expect(ranked.score.weighted).toBeCloseTo(best[i] ?? Number.NaN, 9);
-      expect(checkUniverse(index, ranked.universe).consistent).toBe(true);
-    });
+    expectExactTop(index, ranking, scored);
   });
 
   it('recommends the universe ranked first', () => {
@@ -320,19 +350,149 @@ describe('ranking more universes than can be enumerated', () => {
   });
 
   it('marks contenders among the ranked universes against every universe', () => {
-    const vectors = new Set(scored.map((score) => score.axes.map((a) => a.score).join(',')));
-    const points = [...vectors].map((v) => v.split(',').map(Number));
-    for (const ranked of ranking.universes) {
-      const mine = ranked.score.axes.map((a) => a.score);
-      const beaten = points.some(
-        (other) =>
-          other.every((value, i) => value >= (mine[i] ?? 0)) &&
-          other.some((value, i) => value > (mine[i] ?? 0)),
-      );
-      expect(ranked.contender).toBe(!beaten);
+    expectExactContenders(ranking, scored);
+  });
+});
+
+const POOR = { speed: -2, safety: -2 };
+
+/**
+ * Two traps for the search bound, around four unscored decisions d3–d6 (256 ties):
+ * d0-o0 excludes d1-o0 and d0-o1 requires it; d7-o0 requires d2-o1. The best universe takes
+ * d0-o1, d1-o0, d2-o1 and d7-o0, though d0-o1 and d2-o1 score below the options searched
+ * before them, so a bound that rules out too much in either direction of `requires` misses it.
+ */
+function trapIndex() {
+  const scored = (id: string, options: Record<string, number>[]) =>
+    decision(
+      id,
+      options.map((scores, o) => ({ id: `${id}-o${o}`, scores })),
+    );
+  const unscored = (id: string) =>
+    decision(
+      id,
+      [0, 1, 2, 3].map((o) => `${id}-o${o}`),
+    );
+  return indexGraph(
+    graph(
+      [
+        scored('d0', [{ speed: 2 }, { speed: -2 }, POOR, POOR]),
+        scored('d1', [{ speed: 2 }, POOR, POOR, POOR]),
+        scored('d2', [{ speed: 2 }, { speed: -1 }, POOR, POOR]),
+        unscored('d3'),
+        unscored('d4'),
+        unscored('d5'),
+        unscored('d6'),
+        scored('d7', [{ speed: 2 }, POOR, POOR, POOR]),
+      ],
+      {
+        constraints: [
+          { kind: 'excludes', from: 'd0-o0', to: ['d1-o0'], reason: 'r' },
+          { kind: 'requires', from: 'd0-o1', to: ['d1-o0'], reason: 'r' },
+          { kind: 'requires', from: 'd7-o0', to: ['d2-o1'], reason: 'r' },
+        ],
+      },
+    ),
+  );
+}
+
+const CHAIN_SPEED = [2, 1, 0, -2];
+
+/**
+ * `count` decisions of four options scored speed +2, +1, 0, −2. Option o0 of each of the first
+ * `sources` decisions requires option o3 of the decision `gap` places later, or with `spread`, of
+ * either of the two decisions from there.
+ */
+function requiresChain(count: number, sources: number, gap: number, spread = false) {
+  const decisions = Array.from({ length: count }, (_, d) =>
+    decision(
+      `d${d}`,
+      CHAIN_SPEED.map((speed, o) => ({ id: `d${d}-o${o}`, scores: { speed } })),
+    ),
+  );
+  const constraints = Array.from({ length: sources }, (_, d) => ({
+    kind: 'requires' as const,
+    from: `d${d}-o0`,
+    to: spread ? [`d${d + gap}-o3`, `d${d + gap + 1}-o3`] : [`d${d + gap}-o3`],
+    reason: 'r',
+  }));
+  return indexGraph(graph(decisions, { constraints }));
+}
+
+/** Universes per total speed, as the product of independent parts' generating functions. */
+function speedCounts(parts: number[][]): Map<number, number> {
+  let counts = new Map([[0, 1]]);
+  for (const part of parts) {
+    const next = new Map<number, number>();
+    for (const [total, count] of counts) {
+      for (const speed of part) next.set(total + speed, (next.get(total + speed) ?? 0) + count);
     }
-    expect(ranking.contenders).toBe(ranking.universes.filter((u) => u.contender).length);
-    expect(ranking.contenders).toBeGreaterThan(0);
+    counts = next;
+  }
+  return counts;
+}
+
+describe('ranking a constrained graph with more universes than can be enumerated', () => {
+  it('keeps the exact best universes while ruling out options for later decisions', () => {
+    const index = trapIndex();
+    const ranking = rankUniverses(index);
+    const scored = scoreEveryUniverse(index);
+    // By hand: (d0, d1) pairs 3 + 1 + 4 + 4, (d2, d7) pairs 3 + 4 + 3 + 3, times 256.
+    expect(scored).toHaveLength(12 * 13 * 256);
+    expect(ranking.truncated).toBe(true);
+    expect(ranking.approximate).toBe(false);
+    // By hand: −4/3 + 4/3 for d0-o1 and d1-o0, −2/3 + 4/3 for d2-o1 and d7-o0.
+    expect(ranking.universes[0]?.score.weighted).toBeCloseTo(2 / 3, 9);
+    expect(ranking.universes[0]?.universe.choices).toMatchObject({
+      d0: 'd0-o1',
+      d1: 'd1-o0',
+      d2: 'd2-o1',
+      d7: 'd7-o0',
+    });
+    expectExactTop(index, ranking, scored);
+    expectExactContenders(ranking, scored);
+  });
+
+  it('ranks the exact best when early options require options many decisions later', () => {
+    const index = requiresChain(20, 6, 14);
+    const ranking = rankUniverses(index);
+    expect(ranking.truncated).toBe(true);
+    expect(ranking.approximate).toBe(false);
+    // Oracle: each (d, d+14) pair and each of the eight free decisions is independent. A pair
+    // takes any two speeds, except +2 at d with anything but −2 at d+14.
+    const pair = CHAIN_SPEED.flatMap((a) =>
+      CHAIN_SPEED.filter((b) => a !== 2 || b === -2).map((b) => a + b),
+    );
+    const counts = speedCounts([...Array<number[]>(6).fill(pair), ...Array(8).fill(CHAIN_SPEED)]);
+    const expected = [...counts]
+      .sort(([a], [b]) => b - a)
+      .flatMap(([speed, count]) => Array<number>(Math.min(count, TOP_UNIVERSES)).fill(speed))
+      .slice(0, TOP_UNIVERSES);
+    // By hand: o1 at each source and o0 everywhere else, speed 6 × 1 + 14 × 2 = 34, is unique.
+    expect(expected[0]).toBe(34);
+    expect(counts.get(34)).toBe(1);
+    expect(ranking.universes.map((u) => u.score.weighted)).toEqual(
+      expected.map((speed) => expect.closeTo((2 * speed) / 3, 9)),
+    );
+    for (const ranked of ranking.universes) {
+      expect(checkUniverse(index, ranked.universe).consistent).toBe(true);
+    }
+    // Safety is zero everywhere, so only the fastest universe is a contender.
+    expect(ranking.contenders).toBe(1);
+  });
+
+  it('labels the ranking approximate when the search budget runs out', () => {
+    // Targets spread over two decisions narrow neither, so the bound cannot cut these branches.
+    const index = requiresChain(20, 4, 14, true);
+    const ranking = rankUniverses(index);
+    expect(ranking.truncated).toBe(true);
+    expect(ranking.approximate).toBe(true);
+    expect(ranking.universes.length).toBeGreaterThan(0);
+    // By hand, the best universe takes o1 at each source and o0 everywhere else: speed 36.
+    expect(ranking.universes[0]?.score.weighted).toBeLessThanOrEqual((2 * 36) / 3 + 1e-9);
+    for (const ranked of ranking.universes) {
+      expect(checkUniverse(index, ranked.universe).consistent).toBe(true);
+    }
   });
 });
 

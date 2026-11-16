@@ -145,10 +145,21 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   showPayload: (payload, origin, options = {}) => {
     const token = ++analysisToken;
     if (payload.status === 'invalid') {
-      set({ phase: 'invalid', payload, origin, loadError: null });
+      const preserve = options.live === true && origin === 'server' && get().origin === origin;
+      set({
+        phase: 'invalid',
+        payload,
+        origin,
+        loadError: null,
+        graph: preserve ? get().graph : null,
+      });
       return;
     }
-    const live = options.live === true && get().phase === 'ready';
+    const live =
+      options.live === true &&
+      origin === 'server' &&
+      get().origin === origin &&
+      get().graph?.id === payload.graph.id;
     if (!live) set({ phase: 'loading', payload, origin, loadError: null });
     const graph = payload.graph;
     analyze(graph).then(
@@ -173,6 +184,7 @@ export const useViewer = create<ViewerState>()((set, get) => ({
             : null;
         set({
           phase: 'ready',
+          loadError: null,
           payload,
           origin,
           graph,

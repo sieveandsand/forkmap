@@ -1,0 +1,97 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { GraphPayload } from '@forkmap/core';
+import { decision, graph } from '../../core/test/helpers';
+import { analyze } from '../src/model/analyze-client';
+import { useViewer } from '../src/state/store';
+
+vi.mock('../src/model/analyze-client', () => ({ analyze: vi.fn() }));
+
+const analysis = {
+  layout: { nodes: [], edges: [], width: 0, height: 0 },
+  ranking: {
+    total: 2,
+    truncated: false,
+    ranked: 2,
+    approximate: false,
+    contenders: 2,
+    top: [],
+    topContenders: [],
+  },
+};
+const valid = (id = 'test-graph', options = ['a', 'b']): GraphPayload => ({
+  status: 'ok',
+  graph: graph([decision('d', options)], { id }),
+  warnings: [],
+  source: { name: 'watched.json' },
+});
+const invalid: GraphPayload = {
+  status: 'invalid',
+  errors: [{ severity: 'error', path: '(file)', message: 'Malformed JSON' }],
+  warnings: [],
+  source: { name: 'watched.json' },
+};
+
+beforeEach(() => {
+  useViewer.setState(useViewer.getInitialState(), true);
+  vi.mocked(analyze).mockReset().mockResolvedValue(analysis);
+});
+
+async function explore() {
+  useViewer.getState().showPayload(valid(), 'server');
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  useViewer.getState().pick('b');
+  useViewer.getState().select({ kind: 'option', id: 'b' });
+  useViewer.getState().openCompare({ choices: { d: 'a' } });
+  return useViewer.getState().graphGeneration;
+}
+
+it.each(['invalid', 'error'] as const)(
+  'preserves exploration after a temporary %s state',
+  async (phase) => {
+    const generation = await explore();
+    if (phase === 'invalid') {
+      useViewer.getState().showPayload(invalid, 'server', { live: true });
+    } else {
+      vi.mocked(analyze).mockRejectedValueOnce(new Error('Analysis failed'));
+      useViewer.getState().showPayload(valid(), 'server', { live: true });
+    }
+    await vi.waitFor(() => expect(useViewer.getState().phase).toBe(phase));
+    useViewer.getState().showPayload(valid(), 'server', { live: true });
+    await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+    expect(useViewer.getState()).toMatchObject({
+      picks: { d: 'b' },
+      current: { universe: { choices: { d: 'b' } } },
+      compareB: { choices: { d: 'a' } },
+      selection: { kind: 'option', id: 'b' },
+      panel: 'compare',
+      graphGeneration: generation,
+      loadError: null,
+    });
+  },
+);
+
+it('filters removed options when the same graph recovers', async () => {
+  const generation = await explore();
+  useViewer.getState().showPayload(invalid, 'server', { live: true });
+  useViewer.getState().showPayload(valid('test-graph', ['a', 'c']), 'server', { live: true });
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  expect(useViewer.getState()).toMatchObject({
+    picks: {},
+    selection: null,
+    compareB: { choices: { d: 'a' } },
+    graphGeneration: generation,
+  });
+});
+
+it('resets exploration when a different server graph replaces the invalid graph', async () => {
+  const generation = await explore();
+  useViewer.getState().showPayload(invalid, 'server', { live: true });
+  useViewer.getState().showPayload(valid('different'), 'server', { live: true });
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  expect(useViewer.getState()).toMatchObject({
+    picks: {},
+    compareB: null,
+    selection: null,
+    graphGeneration: generation + 1,
+  });
+});

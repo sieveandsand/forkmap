@@ -70,6 +70,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const viewerDir = resolve(options.viewerDir);
   let payload = await loadGraphFile(graphPath);
   let version = 1;
+  let reloadRequest = 0;
   const clients = new Set<ServerResponse>();
   let allowedHosts = new Set<string>();
 
@@ -79,7 +80,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   };
 
   const reload = async (): Promise<GraphPayload> => {
-    payload = await loadGraphFile(graphPath);
+    const request = ++reloadRequest;
+    const loaded = await loadGraphFile(graphPath);
+    if (request !== reloadRequest) return payload;
+    payload = loaded;
     version += 1;
     broadcast('graph', { version, status: payload.status });
     options.onReload?.(payload);

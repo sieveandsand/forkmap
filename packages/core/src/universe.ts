@@ -192,9 +192,9 @@ export function enumerateUniverses(index: GraphIndex, options: EnumerateOptions 
       const remaining = sequence[i] as DecisionId;
       if (needed(remaining) === 0) continue;
       if (
-        !index.decisions.get(remaining)?.options.some(
-          (option) => option.status !== 'pruned' && allows(option.id, remaining),
-        )
+        !index.decisions
+          .get(remaining)
+          ?.options.some((option) => option.status !== 'pruned' && allows(option.id, remaining))
       ) {
         return;
       }

@@ -3,6 +3,8 @@ import { useViewer } from '../state/store';
 import { loadExample } from './examples';
 
 let events: EventSource | null = null;
+let loadRequest = 0;
+let serverRequest = 0;
 
 function setExampleParam(id: string | null): void {
   const url = new URL(window.location.href);
@@ -27,9 +29,16 @@ function subscribeToServer(): void {
   events = new EventSource('/api/events');
   const refresh = () => {
     if (useViewer.getState().origin !== 'server') return;
+    const request = ++serverRequest;
+    const source = loadRequest;
     void fetchServerPayload().then((payload) => {
       const viewer = useViewer.getState();
-      if (payload && viewer.origin === 'server') {
+      if (
+        request === serverRequest &&
+        source === loadRequest &&
+        payload &&
+        viewer.origin === 'server'
+      ) {
         viewer.showPayload(payload, 'server', { live: true });
       }
     });
@@ -44,7 +53,10 @@ export async function bootstrap(): Promise<void> {
   if (example) {
     if (await openExample(example)) return;
   }
+  const request = ++loadRequest;
+  const server = ++serverRequest;
   const payload = await fetchServerPayload();
+  if (request !== loadRequest || server !== serverRequest) return;
   if (payload) {
     useViewer.getState().showPayload(payload, 'server');
     subscribeToServer();
@@ -54,7 +66,9 @@ export async function bootstrap(): Promise<void> {
 }
 
 export async function openExample(id: string): Promise<boolean> {
+  const request = ++loadRequest;
   const payload = await loadExample(id);
+  if (request !== loadRequest) return true;
   if (!payload) {
     useViewer.getState().notify(`No example named "${id}".`);
     return false;
@@ -65,7 +79,9 @@ export async function openExample(id: string): Promise<boolean> {
 }
 
 export async function openFile(file: File): Promise<void> {
+  const request = ++loadRequest;
   const text = await file.text();
+  if (request !== loadRequest) return;
   setExampleParam(null);
   useViewer.getState().showPayload(payloadFromText(text, { name: file.name }), 'file');
 }

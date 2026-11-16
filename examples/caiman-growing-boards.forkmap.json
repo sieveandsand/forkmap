@@ -1,0 +1,1028 @@
+{
+  "schema": "forkmap.graph/v1",
+  "id": "caiman-growing-boards",
+  "title": "Caiman · Growing boards",
+  "feature": {
+    "request": "Let someone start a Caiman board with one part and build it up over weeks, while boards stay versioned, projects stay reproducible, and agents never mistake an unfinished model for a finished one.",
+    "context": "Separate the hardware version (rev A, rev B: an opaque, human-chosen label) from model revisions inside it: complete, immutable snapshots linked to the previous one, like document metadata revisions (S-41). Grounded in docs/STORAGE.md §2–§4, configurations/service.py (board save) and configurations/models.py (board validation)."
+  },
+  "repo": {
+    "name": "caiman",
+    "ref": "docs/STORAGE.md"
+  },
+  "priorities": [
+    {
+      "axis": "agent-safety",
+      "label": "Agent safety",
+      "weight": 5,
+      "description": "Agents never mistake an unfinished model for a finished one (rule I-9)."
+    },
+    {
+      "axis": "reproducibility",
+      "label": "Reproducibility",
+      "weight": 4,
+      "description": "Every session answer traces to an exact board revision, and releases can freeze (I-4)."
+    },
+    {
+      "axis": "growth",
+      "label": "Incremental growth",
+      "weight": 4,
+      "description": "Start from one part or just the schematic PDF and grow for weeks without re-adoption toil."
+    },
+    {
+      "axis": "rule-fit",
+      "label": "Fits Caiman's rules",
+      "weight": 3,
+      "description": "Keeps I-7 opaque versions, I-8 declared-not-inferred and S-11 whole versions intact."
+    },
+    {
+      "axis": "simplicity",
+      "label": "Schema simplicity",
+      "weight": 2,
+      "description": "Few new fields, ref kinds and concepts."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d1-pins",
+      "title": "D1 · How projects follow a growing board",
+      "question": "When a board gains a new model revision, how do the projects that use it pick it up?",
+      "whyItMatters": "Projects pin the board's digest today, so every addition leaves every project on the old snapshot until someone re-adopts it in each project (open question G15).",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "d1-track-head",
+          "title": "Track the head by default",
+          "summary": "Each board pin gains track: \"head\" or \"pinned\". New pins track the head of their hardware version; pin one revision to freeze a release. Load resolves the head and records the exact revision.",
+          "fidelity": "L1",
+          "status": "chosen",
+          "statusReason": "Settled 2026-11-15 as D1: growing boards reach projects automatically; pin one revision to freeze a release.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 2,
+              "claim": "New revisions reach every tracking project without a per-project re-adopt.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §3 Projects"
+                },
+                {
+                  "kind": "reasoning",
+                  "ref": "Answers most of open question G15 for boards"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": 1,
+              "claim": "Load resolves the head and records the exact revision, so every answer stays traceable; release programs pin.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §3 Sessions and agents"
+                },
+                {
+                  "kind": "repo",
+                  "ref": "docs/STORAGE.md §4 pin digests (I-4)"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 1,
+              "claim": "A fixed pin assignment reaches agents instead of leaving them on a stale snapshot.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §8 Risks"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 0,
+              "claim": "Amends I-4 the same way S-14 already does for collection references.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §6 rule I-4"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -1,
+              "claim": "Adds a per-pin track field and a load-time resolution step.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Schema delta for project pins"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "A correction changes answers for tracking projects. Intended, but a release program must pin to stay frozen."
+            ],
+            "operations": [
+              "The pinned-project mark (\"your pin is behind this board version's head\") becomes the first status Caiman can compute honestly."
+            ],
+            "migration": [
+              "Existing projects keep their digests; switching them to tracking is a deliberate edit, never automatic."
+            ]
+          }
+        },
+        {
+          "id": "d1-pin-default",
+          "title": "Pin by default, opt in to tracking",
+          "summary": "Same track field, but new pins start pinned to the revision at save time; a project opts in to following the head.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 1,
+              "claim": "Growth is possible but each project still has to opt in once.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Default-off adoption cost"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": 2,
+              "claim": "Nothing a project sees moves unless someone asks for it.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "docs/STORAGE.md §4 pin digests (I-4)"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": -1,
+              "claim": "Agents on pinned projects keep answering from revisions a correction already fixed.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §8 Risks"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 0,
+              "claim": "Still amends I-4 for projects that opt in.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §6 rule I-4"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -1,
+              "claim": "Same new field and resolution step as tracking by default.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Schema delta for project pins"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d1-digest-only",
+          "title": "Keep digest pins (today)",
+          "summary": "Projects keep pinning the exact manifest digest; adopting a new revision is a manual re-adopt in each project.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": -2,
+              "claim": "Every addition leaves every project behind until someone re-adopts it there.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §1 gap: silent drift from projects"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": 2,
+              "claim": "A digest is exact by construction.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "docs/STORAGE.md §4 pin digests (I-4)"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": -1,
+              "claim": "Projects silently drift from the board they think they use.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §1 gap: silent drift from projects"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 2,
+              "claim": "No rule changes.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "docs/STORAGE.md §2–§4"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 2,
+              "claim": "Nothing new to build.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "configurations/service.py (board save)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d1-track-across",
+          "title": "Track across hardware versions",
+          "summary": "Pins follow the newest hardware version too, so a project on v1.3 moves to v2 automatically.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "Needs Caiman to order opaque hardware labels, which I-7 forbids. Tracking never crosses hardware versions.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 2,
+              "claim": "Projects never need to re-adopt anything.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Follow-newest semantics"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": -2,
+              "claim": "A project silently moves to different physical hardware.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §2 hardware versions"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": -2,
+              "claim": "Agents answer about a board revision the user does not have on the bench.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Hardware mismatch"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": -2,
+              "claim": "Violates I-7: hardware labels are opaque and unordered.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-7 opaque versions"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d2-empty",
+      "title": "D2 · Boards with zero parts",
+      "question": "Can a board start with no parts at all?",
+      "whyItMatters": "Validation requires at least one part today, so a board cannot begin as \"just the schematic PDF\".",
+      "impact": "medium",
+      "reversibility": "moderate",
+      "options": [
+        {
+          "id": "d2-zero-with-coverage",
+          "title": "Zero parts, if coverage says so",
+          "summary": "A board may have no parts only when its coverage declares what is not modeled yet, so it can start from just the schematic PDF.",
+          "fidelity": "L1",
+          "status": "chosen",
+          "statusReason": "Settled 2026-11-15 as D2.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 2,
+              "claim": "A board can start from the schematic PDF on day one.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §1 friction: can't start empty"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 1,
+              "claim": "Emptiness is explicit in the agent's context, never silent.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §6 rule I-9"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 1,
+              "claim": "Amends S-31 (board schema) and strengthens I-9.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §6 rule S-31"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 0,
+              "claim": "One conditional validation rule.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "configurations/models.py (board validation)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d2-require-part",
+          "title": "Keep the one-part minimum",
+          "summary": "Validation keeps requiring at least one part; people start with a placeholder part or wait.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": -1,
+              "claim": "Boards must wait for a first modeled part or invent a placeholder.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "configurations/models.py (board validation)"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 0,
+              "claim": "Placeholder parts are a new way to look finished while empty.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Placeholder workaround"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 1,
+              "claim": "No schema rule changes.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule S-31 board schema"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 1,
+              "claim": "Validation stays as it is.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "configurations/models.py (board validation)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d2-zero-always",
+          "title": "Allow empty boards unconditionally",
+          "summary": "Drop the minimum: any board may have zero parts, with or without coverage.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "An empty board without coverage is the silent-incompleteness failure that rule I-9 calls the worst one.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 2,
+              "claim": "Nothing stands in the way of starting.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No validation"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": -2,
+              "claim": "An agent reads an empty board as \"this hardware has no parts\".",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-9 complete document set"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": -1,
+              "claim": "Works against I-9.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-9 complete document set"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 1,
+              "claim": "Removes a validation rule.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "configurations/models.py (board validation)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d3-coverage",
+      "title": "D3 · How coverage is declared",
+      "question": "How does a board say what is not modeled yet?",
+      "whyItMatters": "Nothing says \"power tree not modeled yet\" today; an agent reading a partial board can conclude a part does not exist.",
+      "impact": "high",
+      "reversibility": "moderate",
+      "options": [
+        {
+          "id": "d3-free-text",
+          "title": "Free-text \"not modeled\" list",
+          "summary": "coverage.not_modeled is a list of short phrases written by a person, such as [\"power tree\", \"edge connector\"]. It travels into project.json and _index.md.",
+          "fidelity": "L1",
+          "status": "chosen",
+          "statusReason": "Settled 2026-11-15 as D3: declared by a person and works with any company's vocabulary.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 1,
+              "claim": "Works with any company's vocabulary; no taxonomy to agree on first.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §7 D3"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 1,
+              "claim": "The list reaches every session's context, so gaps are stated, not guessed.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §3 Sessions and agents"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 2,
+              "claim": "Declared by a person, never inferred (I-8).",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-8 declared, not inferred"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 1,
+              "claim": "One optional list field.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §4 caiman.board.v4"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Phrases drift between people (\"PSU\" vs \"power tree\"); agents must read them as prose, not as keys."
+            ]
+          }
+        },
+        {
+          "id": "d3-taxonomy",
+          "title": "Fixed coverage taxonomy",
+          "summary": "A closed list of areas (power, connectors, display, audio, …), each marked modeled or not.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": -1,
+              "claim": "Every company's hardware has to fit one vocabulary first.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §7 D3"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 2,
+              "claim": "Machine-checkable and complete by construction.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Closed enumeration"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 1,
+              "claim": "Still declared by a person.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-8 declared, not inferred"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -1,
+              "claim": "A taxonomy to define, version and migrate.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Taxonomy lifecycle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d3-part-level",
+          "title": "Part-level coverage notes",
+          "summary": "Mark individual parts as partly described (pins not modeled yet) instead of a board-level list.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "d3-free-text"
+          ],
+          "statusReason": "Cannot describe parts that are absent, which is the main gap; the free-text list is at least as good on every axis. It can still be added later as notes without schema changes.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 0,
+              "claim": "Helps only once a part exists.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §8 part-level coverage"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": -1,
+              "claim": "Cannot say that a whole subsystem is missing.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §1 gap: unfinished looks finished"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 2,
+              "claim": "Declared notes on parts fit I-8.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-8 declared, not inferred"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -1,
+              "claim": "Coverage spreads across every part record.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Per-part fields"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d3-inferred",
+          "title": "Infer coverage from documents",
+          "summary": "Compare the schematic and datasheets against modeled parts and compute what is missing.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "Violates I-8: coverage is declared by a person; Caiman never guesses what is missing.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 2,
+              "claim": "Nobody has to write the list.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Automation"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": -1,
+              "claim": "A wrong inference is a confident falsehood in every session.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-9 complete document set"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": -2,
+              "claim": "Directly contradicts I-8.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-8 declared, not inferred"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -2,
+              "claim": "Needs document parsing and matching heuristics.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Inference pipeline"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d4-revisions",
+      "title": "D4 · Naming model revisions",
+      "question": "How are model revisions inside one hardware version identified?",
+      "whyItMatters": "Board manifests have no previous link today, so Caiman cannot show what a board looked like before an edit; people and agents need a name to cite.",
+      "impact": "medium",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "d4-system-numbered",
+          "title": "System-numbered r1, r2, r3",
+          "summary": "Numbers are counted from the previous chain inside manifests; the digest stays authoritative. v3 boards become r1 of their history on first edit.",
+          "fidelity": "L1",
+          "status": "chosen",
+          "statusReason": "Settled 2026-11-15 as D4.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 1,
+              "claim": "Revisions get readable names with no extra input.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §7 D4"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": 2,
+              "claim": "The digest stays authoritative; the number is only a label for it.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §4 previous field"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 1,
+              "claim": "Sessions can cite \"r3\" alongside the digest.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §3 Sessions and agents"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 2,
+              "claim": "Counts the chain; Caiman never compares two labels (I-7) and adds no ref kinds.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §6 rule I-7"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 1,
+              "claim": "Derived on read from the previous chain.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "docs/STORAGE.md §3 document history (S-41)"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Two people extending the same board version offline produce two r4s. Pod sync already stops and reports the conflicted ref; the editor needs a \"pick one, redo the other\" path."
+            ],
+            "migration": [
+              "Existing v3 boards become r1 when first edited; nothing is rewritten (S-11)."
+            ]
+          }
+        },
+        {
+          "id": "d4-human-labels",
+          "title": "Human-chosen revision labels",
+          "summary": "People name each revision (\"display-added\"), the way hardware versions are named.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "d4-system-numbered"
+          ],
+          "statusReason": "Revision notes already carry the meaning a label would; system numbers are at least as good on every axis and keep I-7 intact.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 0,
+              "claim": "Every save asks for a name.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Save flow friction"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": 1,
+              "claim": "Labels are readable but can collide or be reused.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Label uniqueness"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 0,
+              "claim": "Agents cite a label without knowing its order.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unordered labels"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": -1,
+              "claim": "\"Pin behind head\" needs ordering, which opaque labels do not give (I-7).",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule I-7 opaque versions"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -1,
+              "claim": "Labels need validation and a uniqueness rule.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Label lifecycle"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d4-digest-only",
+          "title": "Digests only",
+          "summary": "Identify revisions by manifest digest alone; no numbers.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "d4-system-numbered"
+          ],
+          "statusReason": "Same storage as numbered revisions but nothing readable to cite; numbering is at least as good on every axis.",
+          "tradeoffs": [
+            {
+              "axis": "growth",
+              "score": 0,
+              "claim": "People compare hashes to tell revisions apart.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Readability"
+                }
+              ]
+            },
+            {
+              "axis": "reproducibility",
+              "score": 2,
+              "claim": "Exact by construction.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §4 previous field"
+                }
+              ]
+            },
+            {
+              "axis": "agent-safety",
+              "score": 0,
+              "claim": "Agents can cite only a hash.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Citations"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": 2,
+              "claim": "No rule changes.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Caiman rule S-11 versions stored whole"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": 1,
+              "claim": "Nothing derived.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No numbering"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "d4-ref-per-revision",
+          "title": "A ref per revision",
+          "summary": "Store each revision under its own ref, refs/boards/NAME/VERSION/rN.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "Adds a new ref kind; history already lives in the previous chain inside manifests, walked like document history.",
+          "tradeoffs": [
+            {
+              "axis": "reproducibility",
+              "score": 2,
+              "claim": "Each revision is addressable directly.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "docs/STORAGE.md §2 refs"
+                }
+              ]
+            },
+            {
+              "axis": "rule-fit",
+              "score": -1,
+              "claim": "A new ref kind for every board edit.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Growing boards design §3 Store"
+                }
+              ]
+            },
+            {
+              "axis": "simplicity",
+              "score": -2,
+              "claim": "Refs and the previous chain would both have to agree.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Two sources of truth"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "empty-needs-board-coverage",
+      "kind": "requires",
+      "from": "d2-zero-with-coverage",
+      "to": [
+        "d3-free-text",
+        "d3-taxonomy"
+      ],
+      "reason": "An empty board is allowed only when a board-level coverage list says what is not modeled yet; part-level notes have no part to attach to."
+    }
+  ],
+  "defaults": [
+    {
+      "topic": "Where history lives",
+      "choice": "A previous chain inside manifests, walked like document history",
+      "rationale": "No new ref kinds; refs/boards/NAME/VERSION stays the head."
+    },
+    {
+      "topic": "Schema version",
+      "choice": "New literal caiman.board.v4; v3 boards stay readable unchanged",
+      "rationale": "S-11: versions are stored whole and never rewritten."
+    },
+    {
+      "topic": "Concurrent edits",
+      "choice": "Reported as a ref conflict at pod sync, as today",
+      "rationale": "The sync path already stops on conflicted refs."
+    },
+    {
+      "topic": "Part-level coverage",
+      "choice": "Left out; can be added later as notes",
+      "rationale": "No schema change needed to add it later."
+    }
+  ],
+  "meta": {
+    "createdAt": "2026-11-15",
+    "generator": "hand-authored",
+    "notes": "Benchmark fixture from the Caiman growing-boards design page (decisions D1–D4, settled 2026-11-15)."
+  }
+}

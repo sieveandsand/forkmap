@@ -1,0 +1,2589 @@
+{
+  "schema": "forkmap.graph/v1",
+  "id": "realtime-sync",
+  "title": "Tasklane · Real-time sync",
+  "feature": {
+    "request": "Add real-time collaboration to Tasklane: edits to boards, cards and comments appear for every collaborator within 300 ms, survive flaky connections, and never silently lose an edit.",
+    "context": "Tasklane is an example React + Node + Postgres project-management app running 3 API replicas on Kubernetes, with Redis for sessions. Today every mutation is a REST call and other tabs refresh on focus."
+  },
+  "repo": {
+    "name": "tasklane (example)",
+    "ref": "main"
+  },
+  "priorities": [
+    {
+      "axis": "correctness",
+      "label": "Edit correctness",
+      "weight": 5,
+      "description": "No lost or silently overwritten edits under concurrency and reconnects."
+    },
+    {
+      "axis": "operability",
+      "label": "Operability",
+      "weight": 4,
+      "description": "Few new moving parts to deploy, monitor and page on."
+    },
+    {
+      "axis": "latency",
+      "label": "Perceived latency",
+      "weight": 3,
+      "description": "Remote edits visible within 300 ms at p95."
+    },
+    {
+      "axis": "delivery",
+      "label": "Delivery effort",
+      "weight": 3,
+      "description": "Engineer-weeks to ship the first production slice."
+    },
+    {
+      "axis": "cost",
+      "label": "Cost at scale",
+      "weight": 2,
+      "description": "Infrastructure and vendor spend at 50k concurrent connections."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d-conflict",
+      "title": "Conflict model",
+      "question": "How do concurrent edits to the same card merge?",
+      "whyItMatters": "It fixes the data format on the wire and in storage. Changing it later means migrating every stored board and every shipped client.",
+      "impact": "high",
+      "reversibility": "irreversible",
+      "options": [
+        {
+          "id": "o-server-ops",
+          "title": "Server-ordered operations",
+          "summary": "Clients send intent operations (move card, rename, comment). The server applies them in one order per board and broadcasts the result; clients rebase pending local ops.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "One authoritative order per board; intent ops merge without losing either edit.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Figma multiplayer write-up",
+                  "url": "https://www.figma.com/blog/how-figmas-multiplayer-technology-works/"
+                },
+                {
+                  "kind": "repo",
+                  "ref": "server/src/routes/cards.ts already validates every mutation"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 0,
+              "claim": "Remote edits wait for a server round trip; local edits stay optimistic.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "One hop through the API"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Lives in the existing API and database.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/k8s/api-deployment.yaml"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 0,
+              "claim": "Needs an op vocabulary and client-side rebase.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "~3 engineer-weeks estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No new infrastructure.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Reuses API pods"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "A hot board serializes on its ordering point; a slow transaction delays everyone on that board."
+            ],
+            "migration": [
+              "Existing REST mutations become op producers; keep both paths until the web client ships."
+            ]
+          }
+        },
+        {
+          "id": "o-lww",
+          "title": "Last-write-wins per field",
+          "summary": "Each field carries a timestamp and the newest write wins. Simple, but concurrent edits to the same field silently drop one.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": -1,
+              "claim": "Concurrent edits to one field lose a write without telling anyone.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "LWW register semantics"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Writes apply immediately anywhere.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No coordination"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Nothing new to run.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Columns only"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "An updated_at per field and a compare on write.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/db/schema.sql cards table"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No new infrastructure.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Columns only"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Clock skew decides winners; a client with a fast clock overwrites newer edits."
+            ]
+          }
+        },
+        {
+          "id": "o-crdt",
+          "title": "CRDT documents",
+          "summary": "Each board is a CRDT document. Replicas merge without a central order, which also enables offline-first editing.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Merges converge on every replica by construction.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Shapiro et al., Conflict-free Replicated Data Types (2011)"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Edits apply locally and merge later.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No round trip on the write path"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "Binary documents are opaque to SQL, reporting and support tooling.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "analytics/ reads cards with SQL"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -1,
+              "claim": "Board state moves out of relational tables.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Data model rewrite"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 0,
+              "claim": "Document history grows until compacted.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Tombstones"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": [
+              "Compaction jobs and document size alerts are new on-call surface."
+            ],
+            "migration": [
+              "Every existing board is converted to a document once; the SQL tables become a projection."
+            ]
+          }
+        },
+        {
+          "id": "o-locks",
+          "title": "Pessimistic edit locks",
+          "summary": "Lock a card while someone edits it; collaborators see it read-only until the lock is released.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "o-server-ops"
+          ],
+          "statusReason": "Server-ordered operations are at least as good on every axis and avoid stale locks on flaky connections.",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "No concurrent edits, so nothing to merge.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Mutual exclusion"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": -1,
+              "claim": "Others wait for the lock; stale locks block a card until they expire.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Lock TTL"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Lock expiry and stealing need tuning.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Lease management"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 0,
+              "claim": "Lock service plus UI states.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No new infrastructure.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Rows in Postgres"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-ordering",
+      "title": "Operation ordering",
+      "question": "Where is the single order of operations for a board decided?",
+      "whyItMatters": "The ordering point is both the throughput bottleneck and the failure domain for every board.",
+      "impact": "high",
+      "reversibility": "hard",
+      "appliesWhen": [
+        "o-server-ops"
+      ],
+      "options": [
+        {
+          "id": "o-order-db",
+          "title": "Postgres sequence per board",
+          "summary": "Each op inserts into board_ops with the next per-board sequence, taken under SELECT … FOR UPDATE on the board row.",
+          "fidelity": "L2",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "The database transaction is the order; no split brain.",
+              "evidence": [
+                {
+                  "kind": "spike",
+                  "ref": "spike/order-db",
+                  "note": "Replayed 10k recorded ops from staging against the spike branch.",
+                  "measurements": [
+                    {
+                      "label": "Ops replayed",
+                      "value": "10,000"
+                    },
+                    {
+                      "label": "Ordering violations",
+                      "value": 0
+                    },
+                    {
+                      "label": "Tests passing",
+                      "value": "41/41"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": -1,
+              "claim": "Row lock contention adds latency on very hot boards.",
+              "evidence": [
+                {
+                  "kind": "benchmark",
+                  "ref": "bench/hot-board",
+                  "note": "200 ops/s on one board",
+                  "measurements": [
+                    {
+                      "label": "p95 insert",
+                      "value": 6.1,
+                      "unit": "ms"
+                    },
+                    {
+                      "label": "p99 insert",
+                      "value": 19,
+                      "unit": "ms"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "Nothing new to deploy; uses the primary we already run.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/rds.tf"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "One table, one transaction helper.",
+              "evidence": [
+                {
+                  "kind": "spike",
+                  "ref": "spike/order-db",
+                  "note": "Size of the spike diff.",
+                  "measurements": [
+                    {
+                      "label": "Lines changed",
+                      "value": 318
+                    },
+                    {
+                      "label": "Dependencies added",
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Fits in current RDS headroom.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/rds.tf instance class db.r6g.xlarge"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "A long transaction holding the board row stalls that board's writers."
+            ],
+            "operations": [
+              "Alert on board_ops insert p99 and lock wait time."
+            ]
+          }
+        },
+        {
+          "id": "o-order-sticky",
+          "title": "Single writer per board",
+          "summary": "Route each board to one API instance by consistent hashing; that instance orders ops in memory and persists them in batches.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Correct while ownership is stable; a failover window can reorder or drop in-flight ops.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Ownership handoff"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Ordering happens in memory.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No database round trip before broadcast"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "Rebalancing on deploys and scaling events moves board ownership.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/k8s/api-deployment.yaml uses rolling updates"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -1,
+              "claim": "Routing layer, ownership leases and batch persistence.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No new infrastructure.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Reuses API pods"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-order-log",
+          "title": "Partitioned log (Kafka)",
+          "summary": "Partition ops by board id in Kafka; consumers apply them in partition order.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "The platform team supports only Postgres and Redis (infra/README.md); adding Kafka is out of scope for this feature.",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Partition order is the board order.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Kafka ordering guarantees"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -2,
+              "claim": "A Kafka cluster to run.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/README.md supported services"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -2,
+              "claim": "New platform dependency and client libraries.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -1,
+              "claim": "Brokers run around the clock.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-clock",
+      "title": "Timestamp source",
+      "question": "Whose clock decides which write is newest?",
+      "whyItMatters": "With last-write-wins the clock is the conflict policy; skewed clocks silently discard newer edits.",
+      "impact": "medium",
+      "reversibility": "hard",
+      "appliesWhen": [
+        "o-lww"
+      ],
+      "options": [
+        {
+          "id": "o-clock-hlc",
+          "title": "Hybrid logical clocks",
+          "summary": "Clients stamp writes with a hybrid logical clock; the server keeps the maximum it has seen.",
+          "fidelity": "L0",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Causal order survives clock skew and offline replays.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Kulkarni et al., Logical Physical Clocks (2014)"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 0,
+              "claim": "No extra hops.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Local stamping"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Clock state lives in clients.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Client state"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -1,
+              "claim": "A small library and wire format change.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-clock-server",
+          "title": "Server receive time",
+          "summary": "The API stamps each write when it arrives.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": -1,
+              "claim": "Edits replayed after reconnect look newest and overwrite fresher work.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Replay ordering"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "One clock to trust.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/db/schema.sql updated_at default now()"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Already how updated_at works.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/db/schema.sql"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-crdt-lib",
+      "title": "CRDT library",
+      "question": "Which CRDT implementation carries the board documents?",
+      "whyItMatters": "The library fixes the binary format stored in Postgres and shipped to every client.",
+      "impact": "medium",
+      "reversibility": "hard",
+      "appliesWhen": [
+        "o-crdt"
+      ],
+      "options": [
+        {
+          "id": "o-yjs",
+          "title": "Yjs",
+          "summary": "Yjs documents with y-protocols for sync and awareness; boards become Y.Map and Y.Array trees.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Mature merge semantics; rich-text and list types fit cards and comments.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Yjs documentation",
+                  "url": "https://docs.yjs.dev/"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Fastest encode and apply times in public benchmarks.",
+              "evidence": [
+                {
+                  "kind": "benchmark",
+                  "ref": "crdt-benchmarks",
+                  "url": "https://github.com/dmonad/crdt-benchmarks"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Providers for WebSocket and IndexedDB exist.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "y-websocket, y-indexeddb"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Small updates keep bandwidth low.",
+              "evidence": [
+                {
+                  "kind": "benchmark",
+                  "ref": "crdt-benchmarks",
+                  "url": "https://github.com/dmonad/crdt-benchmarks"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-automerge",
+          "title": "Automerge 2",
+          "summary": "Automerge documents with full change history and a JSON-like data model.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Full history and a JSON data model that mirrors cards.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Automerge documentation",
+                  "url": "https://automerge.org/docs/"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "WASM core is fast but slower than Yjs on large boards.",
+              "evidence": [
+                {
+                  "kind": "benchmark",
+                  "ref": "crdt-benchmarks",
+                  "url": "https://github.com/dmonad/crdt-benchmarks"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 0,
+              "claim": "Fewer ready-made providers.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Ecosystem"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-loro",
+          "title": "Loro",
+          "summary": "Loro documents: a newer Rust CRDT with movable trees and rich text.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "Its WASM bundle (~1.1 MB) blows the 300 KB JavaScript budget in docs/perf-budget.md.",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Movable tree type fits nested checklists.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Loro documentation",
+                  "url": "https://loro.dev/"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Fast imports and exports.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Loro benchmarks"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -1,
+              "claim": "Young ecosystem.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Ecosystem"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-transport",
+      "title": "Transport",
+      "question": "How do updates travel between the server and browsers?",
+      "whyItMatters": "Transport sets the latency floor, the load balancer and proxy requirements, and what fan-out has to do.",
+      "impact": "high",
+      "reversibility": "moderate",
+      "options": [
+        {
+          "id": "o-ws",
+          "title": "WebSockets",
+          "summary": "A persistent bidirectional socket per tab carries ops both ways.",
+          "fidelity": "L2",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Push in one hop; measured well under the 300 ms target.",
+              "evidence": [
+                {
+                  "kind": "spike",
+                  "ref": "spike/ws-gateway",
+                  "note": "Two pods, 2k simulated clients on staging.",
+                  "measurements": [
+                    {
+                      "label": "p95 remote edit",
+                      "value": 84,
+                      "unit": "ms"
+                    },
+                    {
+                      "label": "Tests passing",
+                      "value": "38/38"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Long-lived connections need draining on deploy.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/k8s/ingress.yaml"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Small server and client changes.",
+              "evidence": [
+                {
+                  "kind": "spike",
+                  "ref": "spike/ws-gateway",
+                  "note": "Size of the spike diff.",
+                  "measurements": [
+                    {
+                      "label": "Lines changed",
+                      "value": 412
+                    },
+                    {
+                      "label": "Dependencies added",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "One connection per tab instead of repeated requests.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Request volume"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Reconnect storms after a deploy; clients need jittered backoff."
+            ],
+            "security": [
+              "Check Origin on upgrade to stop cross-site WebSocket hijacking."
+            ]
+          }
+        },
+        {
+          "id": "o-sse",
+          "title": "Server-sent events + HTTP writes",
+          "summary": "Updates stream to the browser over SSE; writes stay ordinary HTTP POSTs.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Push for reads; writes pay a request each.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Asymmetric"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Plain HTTP passes through every proxy we see.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Support tickets tagged 'proxy'"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Reuses existing REST mutations.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/routes/cards.ts"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Cheap idle connections.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Event stream"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-polling",
+          "title": "Long polling",
+          "summary": "Clients hold a request open until there is news, then immediately ask again.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "o-sse"
+          ],
+          "statusReason": "Server-sent events match it on operability and effort while cutting latency and request volume.",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": -1,
+              "claim": "A new request per update adds a round trip.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Request churn"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Plain HTTP.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No upgrade"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Simple to build.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -1,
+              "claim": "Request volume grows with activity.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Request churn"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-managed",
+          "title": "Managed realtime service",
+          "summary": "Publish board events to a hosted pub/sub service; browsers subscribe to it directly.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Edge presence near users, plus one extra hop to the vendor.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Vendor hop"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "The vendor runs connections and fan-out.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Managed service"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "SDKs on both sides.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -2,
+              "claim": "Priced per connection and message; expensive at 50k connections.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Vendor pricing pages, Nov 2026"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": [
+              "Board data leaves our infrastructure; needs a DPA and region pinning."
+            ]
+          }
+        },
+        {
+          "id": "o-webtransport",
+          "title": "WebTransport",
+          "summary": "HTTP/3 streams and datagrams between browser and server.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "Safari support is incomplete and customer proxies block UDP; 23% of sessions come through corporate proxies (analytics/proxy-share.sql).",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Datagrams and no head-of-line blocking.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "WebTransport explainer"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "HTTP/3 termination at the edge.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "New edge config"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -1,
+              "claim": "Immature server libraries.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Ecosystem"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-ws-server",
+      "title": "WebSocket server",
+      "question": "Which process terminates WebSocket connections?",
+      "whyItMatters": "Processes that hold connections deploy, scale and fail differently from stateless API pods.",
+      "impact": "medium",
+      "reversibility": "moderate",
+      "appliesWhen": [
+        "o-ws"
+      ],
+      "options": [
+        {
+          "id": "o-ws-gateway",
+          "title": "Dedicated gateway service",
+          "summary": "A small Node service owns sockets and subscriptions; the API publishes to it.",
+          "fidelity": "L2",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "One internal hop.",
+              "evidence": [
+                {
+                  "kind": "spike",
+                  "ref": "spike/ws-gateway",
+                  "note": "Gateway hop on staging.",
+                  "measurements": [
+                    {
+                      "label": "Added hop p95",
+                      "value": 3.2,
+                      "unit": "ms"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Deploys and drains independently of the API.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/k8s/"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 0,
+              "claim": "A new deployable with its own pipeline.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-ws-inprocess",
+          "title": "ws inside the API process",
+          "summary": "Attach the ws library to the existing API HTTP server.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "No internal hop.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Same process"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Every API deploy drops every socket.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/k8s/api-deployment.yaml rolling updates"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "A few hundred lines in the existing server.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/index.ts"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No new pods.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Same process"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-socketio",
+          "title": "Socket.IO",
+          "summary": "Socket.IO with its Redis adapter and long-polling fallback.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "o-ws-inprocess"
+          ],
+          "statusReason": "ws inside the API is as good or better everywhere; the fallback transport is not needed for our browser matrix.",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "WebSocket transport when available.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Socket.IO documentation"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Rooms and reconnects built in.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Socket.IO documentation"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-fanout",
+      "title": "Cross-instance fan-out",
+      "question": "How does an update reach clients connected to other server instances?",
+      "whyItMatters": "The API runs several replicas; without fan-out, collaborators on different pods never see each other.",
+      "impact": "high",
+      "reversibility": "moderate",
+      "appliesWhen": [
+        "o-ws",
+        "o-sse",
+        "o-polling"
+      ],
+      "options": [
+        {
+          "id": "o-fanout-redis",
+          "title": "Redis pub/sub",
+          "summary": "Publish each applied op to a per-board Redis channel; every instance relays to its local sockets.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Sub-millisecond publish inside the VPC.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/redis.tf"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Redis already runs for sessions.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/session.ts"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "A thin publisher and subscriber.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Existing cluster has headroom.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/redis.tf cache.r7g.large"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Pub/sub is fire-and-forget; a subscriber that blips misses messages and must resync from the op log."
+            ]
+          }
+        },
+        {
+          "id": "o-fanout-pg",
+          "title": "Postgres LISTEN/NOTIFY",
+          "summary": "Notify a per-board channel from the write transaction; instances LISTEN and relay.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Fast enough for hundreds of boards; NOTIFY serializes on commit.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "PostgreSQL NOTIFY documentation"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "No new infrastructure at all.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/rds.tf"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "A listener connection per instance.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Free on the existing primary.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No new service"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Payloads are capped at 8 KB and every NOTIFY takes a global lock at commit."
+            ]
+          }
+        },
+        {
+          "id": "o-fanout-nats",
+          "title": "NATS",
+          "summary": "A NATS cluster carries per-board subjects between instances.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "o-fanout-redis"
+          ],
+          "statusReason": "Redis pub/sub matches its latency and cost without a new cluster to run.",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Very low latency.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "NATS documentation"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "A new cluster to run and page on.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/README.md supported services"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Light footprint.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Small cluster"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-fanout-none",
+          "title": "Single instance",
+          "summary": "Run realtime on one instance so no fan-out is needed.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "The API runs 3+ replicas behind the load balancer (infra/k8s/api-deployment.yaml).",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Nothing to coordinate.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "One process"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "No fan-out code.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "One process"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-vendor",
+      "title": "Realtime vendor",
+      "question": "Which hosted service carries the events?",
+      "whyItMatters": "The vendor fixes pricing at scale, data residency, and the client SDK in the bundle.",
+      "impact": "medium",
+      "reversibility": "moderate",
+      "appliesWhen": [
+        "o-managed"
+      ],
+      "options": [
+        {
+          "id": "o-vendor-ably",
+          "title": "Ably",
+          "summary": "Ably channels per board, with history and rewind for reconnecting clients.",
+          "fidelity": "L0",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Per-channel ordering and message history cover reconnect gaps.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Ably documentation"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Global edge network.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Ably documentation"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Managed.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Vendor"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Mature SDKs.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Vendor"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -1,
+              "claim": "Premium pricing.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Vendor pricing pages, Nov 2026"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-vendor-pusher",
+          "title": "Pusher Channels",
+          "summary": "Pusher channels per board; clients refetch on reconnect.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 0,
+              "claim": "No history: missed messages need a refetch.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Pusher documentation"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Regional clusters.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Pusher documentation"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Managed.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Vendor"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Simple SDK.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Vendor"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-store",
+      "title": "Source of truth for changes",
+      "question": "Where are edits durably recorded and replayed from?",
+      "whyItMatters": "Reconnects, audit and late joiners all replay from this store; it decides recovery after an outage.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "o-store-oplog",
+          "title": "Postgres op log table",
+          "summary": "Append each applied operation to board_ops (board_id, seq, op, actor) next to the current-state tables.",
+          "fidelity": "L2",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Ops and state commit in one transaction; replay by seq.",
+              "evidence": [
+                {
+                  "kind": "spike",
+                  "ref": "spike/order-db",
+                  "note": "Replay from board_ops rebuilt identical boards.",
+                  "measurements": [
+                    {
+                      "label": "Boards rebuilt",
+                      "value": 500
+                    },
+                    {
+                      "label": "Mismatches",
+                      "value": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "Same database, same backups.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/rds.tf"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "One table and a replay endpoint.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "About 40 GB a year at current edit volume.",
+              "evidence": [
+                {
+                  "kind": "benchmark",
+                  "ref": "analytics/edit-volume.sql",
+                  "measurements": [
+                    {
+                      "label": "Edits per day",
+                      "value": "1.2M"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": [
+              "Partition board_ops by month and archive cold partitions."
+            ]
+          }
+        },
+        {
+          "id": "o-store-snapshot",
+          "title": "Current-state rows only",
+          "summary": "Keep updating today's tables; reconnecting clients refetch the whole board.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": -1,
+              "claim": "No replay: clients cannot learn what they missed except by refetching everything.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No history"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "Nothing new.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/db/schema.sql"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "No storage work.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unchanged"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No extra storage.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unchanged"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-store-cdc",
+          "title": "Postgres + logical replication",
+          "summary": "Stream committed row changes through a logical replication slot (wal2json) to the realtime layer.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Every committed change is captured, including writes from scripts and admin tools.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "PostgreSQL logical decoding"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Changes stream as they commit.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "WAL streaming"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "A stalled consumer makes the slot retain WAL until the disk fills.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "PostgreSQL replication slots"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -1,
+              "claim": "Decoder, consumer, and RDS parameter changes.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/terraform/rds.tf parameter group"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Replication slot lag fills the primary's disk; needs an alert and an automatic slot drop."
+            ]
+          }
+        },
+        {
+          "id": "o-store-redis-streams",
+          "title": "Redis Streams + snapshots",
+          "summary": "Ops go to a Redis Stream per board; a worker snapshots boards into Postgres.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 0,
+              "claim": "The AOF fsync window can lose acknowledged ops on failover.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Redis persistence documentation"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Fast appends and reads.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "In memory"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Two stores to keep consistent.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Dual write"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-store-eventstore",
+          "title": "Dedicated event store",
+          "summary": "Store ops in EventStoreDB and project board state from it.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "dominatedBy": [
+            "o-store-oplog"
+          ],
+          "statusReason": "The Postgres op log gives the same guarantees with no new database.",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Purpose-built append-only streams.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "EventStoreDB documentation"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -2,
+              "claim": "A new database to run, back up and page on.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "infra/README.md supported services"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -2,
+              "claim": "New client, projections and migration.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -1,
+              "claim": "New cluster.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-notify",
+      "title": "Change notification",
+      "question": "How does the realtime layer learn that new ops were committed?",
+      "whyItMatters": "Missed notifications show up as stale boards; duplicated ones as double-applied edits.",
+      "impact": "medium",
+      "reversibility": "easy",
+      "appliesWhen": [
+        "o-store-oplog"
+      ],
+      "options": [
+        {
+          "id": "o-notify-app",
+          "title": "Publish after commit",
+          "summary": "The request handler publishes to fan-out right after its transaction commits.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 0,
+              "claim": "A crash between commit and publish delays delivery until the client's next resync.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Dual write window"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "No extra hop.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Inline"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "No new process.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Inline"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "A few lines in the transaction helper.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/db/tx.ts"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "Free.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Inline"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-notify-outbox",
+          "title": "Transactional outbox",
+          "summary": "Write an outbox row in the same transaction; a relay publishes it and marks it sent.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 2,
+              "claim": "Publish happens if and only if the commit did.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Transactional outbox pattern"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 0,
+              "claim": "Relay polling adds tens of milliseconds.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Relay interval"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "A relay worker to run.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "New worker"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-notify-poll",
+          "title": "Poll the op log",
+          "summary": "Instances poll board_ops for rows past the last seq they saw.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Nothing is missed, only late.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Pull model"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": -2,
+              "claim": "Bounded by the poll interval.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Poll interval"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "No new process.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Inline"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "A query and a timer.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -1,
+              "claim": "Constant query load on the primary.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Poll load"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-offline",
+      "title": "Offline and reconnect",
+      "question": "What happens to edits made while a client is disconnected?",
+      "whyItMatters": "Flaky connections are the norm on mobile and trains; this decides whether edits can be lost.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "o-offline-queue",
+          "title": "Queue ops and replay",
+          "summary": "Pending ops persist in IndexedDB and replay in order on reconnect; the server rebases or rejects each one.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Edits survive a reload; rejected ops are shown to the user.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Durable outbox"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "Local edits apply instantly.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Optimistic UI"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Replays arrive in bursts after outages.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Reconnect bursts"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 0,
+              "claim": "Client outbox and conflict UI.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "web/src/store/board.ts"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "A long-offline client replays hundreds of ops at once; rate-limit replays per board."
+            ]
+          }
+        },
+        {
+          "id": "o-offline-refetch",
+          "title": "Read-only offline; refetch on reconnect",
+          "summary": "Disable editing while offline and refetch the board when the connection returns.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "Nothing to merge.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No offline writes"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "Nothing new.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unchanged"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "A banner and a refetch.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "web/src/hooks/useOnline.ts"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No storage.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unchanged"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-offline-localfirst",
+          "title": "Local-first replica",
+          "summary": "Clients hold a synced replica of their boards through a sync engine (ElectricSQL or PowerSync); reads and writes work fully offline.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness",
+              "score": 1,
+              "claim": "The sync engine resolves replays.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "ElectricSQL documentation"
+                }
+              ]
+            },
+            {
+              "axis": "latency",
+              "score": 2,
+              "claim": "Every read is local.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Local replica"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -2,
+              "claim": "A sync service and client database to operate.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "New service"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": -2,
+              "claim": "Data access layer rewrite.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "web/src/api/"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": -1,
+              "claim": "Sync service hosting.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "New service"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "d-auth",
+      "title": "Channel authorization",
+      "question": "How is each realtime subscription authorized?",
+      "whyItMatters": "Boards hold private customer data; a wrong subscription leaks another tenant's edits.",
+      "impact": "high",
+      "reversibility": "moderate",
+      "options": [
+        {
+          "id": "o-auth-session",
+          "title": "Session cookie + per-board ACL",
+          "summary": "Authenticate the socket or stream with the existing session cookie and check board membership on every subscribe.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "One auth system.",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/session.ts"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "Reuses requireBoardMember().",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "server/src/auth/board-acl.ts"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No new service.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unchanged"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": [
+              "Re-check membership when a member is removed; close their open subscriptions."
+            ]
+          }
+        },
+        {
+          "id": "o-auth-token",
+          "title": "Short-lived channel tokens",
+          "summary": "The API issues a 5-minute token scoped to the boards a user can see; the realtime layer verifies it without a database call.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "No database call per subscribe.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Stateless verify"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 0,
+              "claim": "Signing keys to rotate.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Key rotation"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "Token endpoint and verifier.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            },
+            {
+              "axis": "cost",
+              "score": 1,
+              "claim": "No extra load.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Stateless verify"
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": [
+              "Revocation waits for expiry; keep the TTL short."
+            ]
+          }
+        },
+        {
+          "id": "o-auth-vendor",
+          "title": "Vendor token auth",
+          "summary": "Our API signs vendor channel tokens (Ably token requests or a Pusher auth endpoint).",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "latency",
+              "score": 1,
+              "claim": "The vendor checks capabilities at its edge; subscribes never reach our API.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Vendor auth documentation"
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "The vendor enforces channel access.",
+              "evidence": [
+                {
+                  "kind": "document",
+                  "ref": "Vendor auth documentation"
+                }
+              ]
+            },
+            {
+              "axis": "delivery",
+              "score": 1,
+              "claim": "One signing endpoint.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Estimate"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "o-auth-public",
+          "title": "Unguessable public channels",
+          "summary": "Anyone with the channel name can subscribe; names are random.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "statusReason": "Boards hold private customer data; SECURITY.md §2 requires authorization on every read path.",
+          "tradeoffs": [
+            {
+              "axis": "delivery",
+              "score": 2,
+              "claim": "Nothing to build.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No auth"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "order-db-needs-oplog",
+      "kind": "requires",
+      "from": "o-order-db",
+      "to": [
+        "o-store-oplog"
+      ],
+      "reason": "The per-board sequence is the op log's seq column."
+    },
+    {
+      "id": "crdt-not-snapshot",
+      "kind": "excludes",
+      "from": "o-crdt",
+      "to": [
+        "o-store-snapshot"
+      ],
+      "reason": "Current-state rows drop CRDT metadata; documents must be stored as updates or merged binaries."
+    },
+    {
+      "id": "server-clock-no-replay",
+      "kind": "excludes",
+      "from": "o-clock-server",
+      "to": [
+        "o-offline-queue"
+      ],
+      "reason": "Replayed offline edits would get a fresh server timestamp and overwrite newer edits by others."
+    },
+    {
+      "id": "localfirst-needs-cdc",
+      "kind": "requires",
+      "from": "o-offline-localfirst",
+      "to": [
+        "o-store-cdc"
+      ],
+      "reason": "Sync engines read changes from Postgres logical replication."
+    },
+    {
+      "id": "notify-needs-postgres",
+      "kind": "requires",
+      "from": "o-fanout-pg",
+      "to": [
+        "o-store-oplog",
+        "o-store-snapshot",
+        "o-store-cdc"
+      ],
+      "reason": "NOTIFY fires from Postgres transactions; with Redis Streams as the source of truth there is nothing to notify from."
+    },
+    {
+      "id": "vendor-auth-needs-vendor",
+      "kind": "requires",
+      "from": "o-auth-vendor",
+      "to": [
+        "o-managed"
+      ],
+      "reason": "Vendor tokens only exist when a managed realtime service carries the events."
+    },
+    {
+      "id": "token-auth-not-vendor",
+      "kind": "excludes",
+      "from": "o-auth-token",
+      "to": [
+        "o-managed"
+      ],
+      "reason": "These tokens are verified by our own realtime layer; with a vendor, use vendor token auth."
+    },
+    {
+      "id": "session-auth-not-vendor",
+      "kind": "excludes",
+      "from": "o-auth-session",
+      "to": [
+        "o-managed"
+      ],
+      "reason": "Browsers connect to the vendor directly, so our session cookie never reaches a check we control."
+    }
+  ],
+  "defaults": [
+    {
+      "topic": "Wire encoding",
+      "choice": "JSON with permessage-deflate",
+      "rationale": "Payloads are small; a binary encoding is easy to add later."
+    },
+    {
+      "topic": "Presence",
+      "choice": "Ephemeral presence on the same channel, never persisted",
+      "rationale": "Low impact and trivially reversible."
+    },
+    {
+      "topic": "Client state",
+      "choice": "Keep the Zustand board store; apply remote ops through the same reducers",
+      "rationale": "No reason to change the client architecture for this feature."
+    },
+    {
+      "topic": "Rate limiting",
+      "choice": "Reuse the API's per-user token bucket for op submissions",
+      "rationale": "Existing and tested."
+    }
+  ],
+  "meta": {
+    "createdAt": "2026-11-15",
+    "generator": "hand-authored",
+    "notes": "Larger demo fixture: conditional decisions nested under options, cross-decision constraints, every fidelity level up to L2."
+  }
+}

@@ -880,7 +880,7 @@ a.evidence-chip:hover {
 
 .matrix-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(var(--axes, 5), 44px);
+  grid-template-columns: minmax(0, 1fr) repeat(var(--axes, 5), 38px);
   background: var(--surface);
 }
 
@@ -890,17 +890,18 @@ a.evidence-chip:hover {
 
 .matrix-axis {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  height: 54px;
-  padding: 6px 2px;
+  align-items: center;
+  justify-content: flex-start;
+  height: 104px;
+  padding: 8px 0;
   overflow: hidden;
   color: var(--text-2);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 560;
-  line-height: 1.2;
-  text-align: center;
-  word-break: break-word;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 
 .matrix-head .matrix-option {
@@ -955,22 +956,22 @@ a.evidence-chip:hover {
 }
 
 .matrix-cell.score-2 {
-  background: color-mix(in srgb, var(--good) 30%, var(--surface));
+  background: color-mix(in srgb, var(--good) 24%, var(--surface));
   color: var(--good-text);
 }
 
 .matrix-cell.score-1 {
-  background: color-mix(in srgb, var(--good) 13%, var(--surface));
+  background: color-mix(in srgb, var(--good) 11%, var(--surface));
   color: var(--good-text);
 }
 
 .matrix-cell.score--1 {
-  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+  background: color-mix(in srgb, var(--bad) 11%, var(--surface));
   color: var(--bad-text);
 }
 
 .matrix-cell.score--2 {
-  background: color-mix(in srgb, var(--bad) 26%, var(--surface));
+  background: color-mix(in srgb, var(--bad) 22%, var(--surface));
   color: var(--bad-text);
 }
 

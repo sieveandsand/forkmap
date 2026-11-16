@@ -73,7 +73,7 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
 
-/** "2,500", or "20,000+" when counting stopped at the enumeration limit. */
+/** Append "+" to a lower-bound count; see core's Ranking.total contract. */
 export function formatUniverseCount(ranking: { total: number; truncated: boolean }): string {
   return `${formatCount(ranking.total)}${ranking.truncated ? '+' : ''}`;
 }

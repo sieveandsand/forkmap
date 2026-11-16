@@ -13,15 +13,15 @@ const KEEP_CONTENDERS = 60;
 export interface RankingSummary {
   total: number;
   truncated: boolean;
-  /** Universes ranked: all of them, or only the best when `truncated`. */
+  /** Number of entries in core's Ranking.universes. */
   ranked: number;
   /** The search budget ran out: ranks and contenders are among the best found, not the best. */
   approximate: boolean;
   /** Contenders among the ranked universes. */
   contenders: number;
-  /** Best universes overall, in rank order. */
+  /** Leading entries from core's Ranking.universes. */
   top: RankedUniverse[];
-  /** Best Pareto contenders, in rank order. */
+  /** Leading contender entries from core's Ranking.universes. */
   topContenders: RankedUniverse[];
 }
 

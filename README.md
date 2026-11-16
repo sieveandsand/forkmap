@@ -14,10 +14,10 @@ prompt for pros and cons one approach at a time:
   every universe consistent.
 - **Ranked by your priorities.** Tradeoffs are scored per priority axis and weighted by what the
   project cares about. Options another option beats on every axis are marked dominated, and the
-  universes nobody beats on every axis are the real contenders. Past 20,000 universes, forkmap
-  ranks the best 300 and counts contenders among them. That top 300 is exact unless the search
-  budget runs out on a heavily constrained graph, in which case the ranking is labelled
-  approximate.
+  universes nobody beats on every axis are the real contenders. If counting reaches its
+  20,000-universe limit or work budget, the total is shown as a lower bound with `+`, and forkmap
+  searches for up to 300 best universes and counts contenders among them. That ranking is exact
+  unless this separate search exhausts its budget, in which case it is labelled approximate.
 - **Fidelity rises where you look.** Every option records how well it is known: L0 sketch, L1
   grounded against the repo, L2 spiked with measured evidence, L3 built.
 
@@ -39,8 +39,8 @@ node packages/cli/dist/bin.js open examples/realtime-sync.forkmap.json
 whenever the graph file changes, so an agent can edit the JSON while you watch.
 
 ```sh
-forkmap open <graph.json> [--port 4870] [--no-open] [--no-watch]
-forkmap validate <graph.json> [--json]
+pnpm forkmap open <graph.json> [--port 4870] [--no-open] [--no-watch]
+pnpm forkmap validate <graph.json> [--json]
 ```
 
 Two example graphs ship in [`examples/`](examples):
@@ -55,7 +55,8 @@ Two example graphs ship in [`examples/`](examples):
 - Left to right: the feature, then one column per decision with its options. Conditional decisions
   appear right after the option that unlocks them.
 - The recommended universe is highlighted. Click options to build your own; the rest of the
-  universe re-solves around your picks and respects every constraint.
+  universe re-solves around your picks. Conflicting picks or an exhausted solver budget can leave
+  a result marked inconsistent.
 - The detail panel shows an option's tradeoffs with evidence, production concerns (failure modes,
   operations, security, migration), constraints and fidelity. Decisions show an options-by-priority
   matrix.

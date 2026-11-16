@@ -6,7 +6,7 @@ export interface GraphStats {
   options: number;
   universes: number;
   universesTruncated: boolean;
-  /** Universes ranked: all of them, or only the best when the count is truncated. */
+  /** Number of entries in core's Ranking.universes. */
   rankedUniverses: number;
   /** The search budget ran out, so the ranked universes are the best found, not the exact best. */
   rankingApproximate: boolean;

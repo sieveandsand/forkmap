@@ -168,8 +168,9 @@ export interface Enumeration {
 }
 
 /**
- * Enumerate every consistent universe: complete paths through the graph that take exactly one
- * option per applicable decision and violate no constraint.
+ * Enumerate consistent universes: complete paths through the graph that take exactly one
+ * option per applicable decision and violate no constraint. `truncated` means the result limit
+ * or work budget stopped enumeration; the returned count is then only a lower bound.
  */
 export function enumerateUniverses(index: GraphIndex, options: EnumerateOptions = {}): Enumeration {
   const { limit = 20_000 } = options;
@@ -326,8 +327,8 @@ export interface SolveResult {
 
 /**
  * Complete a universe from picks. Each unpicked decision takes its most preferred option that
- * keeps the universe consistent. If the picks themselves conflict, the result keeps them and
- * reports the violations.
+ * keeps the universe consistent. If no solution is found within the budget, keep valid picks
+ * and fill greedily; `consistent` is false and `violations` lists any broken constraints.
  */
 export function solveUniverse(index: GraphIndex, options: SolveOptions = {}): SolveResult {
   const picks = options.picks ?? {};
@@ -407,14 +408,14 @@ export interface RankedUniverse {
   score: UniverseScore;
   /** 1-based position after sorting by weighted score. */
   rank: number;
-  /** Not beaten on every axis by another universe: one of the real contenders. */
+  /** Not dominated by another ranked universe; see {@link rankUniverses} for scope. */
   contender: boolean;
 }
 
 export interface Ranking {
-  /** In rank order: every consistent universe, or the best {@link TOP_UNIVERSES} if `truncated`. */
+  /** In rank order; see {@link rankUniverses} for search limits and approximation. */
   universes: RankedUniverse[];
-  /** Consistent universes counted, up to the enumeration limit. */
+  /** Lower bound on the universe count when `truncated`; otherwise the exact count. */
   total: number;
   truncated: boolean;
   /**
@@ -560,9 +561,10 @@ function bestUniverses(index: GraphIndex, count: number): Best {
 }
 
 /**
- * Rank universes by the project's weighted priorities and mark the Pareto contenders. When there
- * are too many to enumerate, rank the exact best {@link TOP_UNIVERSES}. A universe that beats
- * another on every axis also outscores it, so a contender among the best is a contender overall;
+ * Rank universes by the project's weighted priorities and mark the Pareto contenders. When
+ * enumeration hits its result limit or work budget, rank up to {@link TOP_UNIVERSES} best results.
+ * A universe that beats another on every axis also outscores it, so a contender among the best
+ * is a contender overall;
  * only the contender count is partial. If the search budget runs out first, the ranking is the
  * best universes found and is marked `approximate`.
  */

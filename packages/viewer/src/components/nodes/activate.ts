@@ -1,5 +1,6 @@
 import { END_NODE_ID, FEATURE_NODE_ID } from '@forkmap/core';
 import { useViewer } from '../../state/store';
+import { revealNode } from '../Canvas';
 
 /**
  * What clicking (or pressing Enter on) a node does. Options join the current universe and open
@@ -20,10 +21,11 @@ export function activateNode(id: string): void {
   }
   if (index.decisions.has(id)) {
     state.select({ kind: 'decision', id });
-    return;
   }
   if (index.options.has(id)) {
     state.pick(id);
     if (state.panel !== 'compare') state.select({ kind: 'option', id });
   }
+  // A panel may have just opened and narrowed the canvas: keep the node in view.
+  requestAnimationFrame(() => requestAnimationFrame(() => revealNode(id)));
 }

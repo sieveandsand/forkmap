@@ -1,3 +1,4 @@
+import './zod-config';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/geist-mono';
 import '@xyflow/react/dist/base.css';

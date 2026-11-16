@@ -1,8 +1,16 @@
-import { axisScore, optionScore, type Option } from '@forkmap/core';
+import { axisScore, optionScore, type Decision, type Option } from '@forkmap/core';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { CornerDownRight, Flag, Split, Target } from 'lucide-react';
 import { memo, type CSSProperties, type KeyboardEvent } from 'react';
 import { formatCount, formatScore, IMPACT_LABEL, REVERSIBILITY_LABEL, STATUS_LABEL } from '../../model/format';
+import {
+  GROUP,
+  GROUP_WIDTH,
+  groupHeaderHeight,
+  groupHeight,
+  OPTION_SIZE,
+  optionOffset,
+} from '../../model/layout';
 import { useViewer } from '../../state/store';
 import { FidelityMeter, STATUS_ICON, Tooltip } from '../ui/primitives';
 import { activateNode } from './activate';
@@ -35,7 +43,7 @@ function stateClass({ onPath, onB, selected }: ReturnType<typeof useNodeState>) 
 }
 
 function barStyle(score: number): CSSProperties {
-  const height = `${score === 0 ? 2 : (Math.abs(score) / 2) * 9}px`;
+  const height = `${score === 0 ? 2 : (Math.abs(score) / 2) * 7}px`;
   return score >= 0 ? { height, bottom: '50%' } : { height, top: '50%' };
 }
 
@@ -82,11 +90,13 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
       <div className="fm-option-head">
         <Icon className="fm-option-status-icon" size={14} strokeWidth={2.25} aria-hidden />
         <span className="fm-option-title">{option.title}</span>
-        <FidelityMeter level={option.fidelity} showLabel={false} />
       </div>
       <p className="fm-option-summary">{option.summary}</p>
       <div className="fm-option-foot">
-        <span className={`fm-option-tag status-${option.status}`}>{STATUS_LABEL[option.status]}</span>
+        <span className="fm-option-meta">
+          <span className={`fm-option-tag status-${option.status}`}>{STATUS_LABEL[option.status]}</span>
+          <FidelityMeter level={option.fidelity} showLabel={false} />
+        </span>
         <span className="fm-option-metrics">
           <Fingerprint option={option} />
           <span className={`fm-option-score ${score > 0 ? 'is-pos' : score < 0 ? 'is-neg' : ''}`}>
@@ -112,14 +122,28 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
   );
 });
 
+function guidePath(decision: Decision, position: number): string {
+  const y = optionOffset(decision, position) + OPTION_SIZE.height / 2;
+  const r = 6;
+  return `M 0 ${GROUP.portY} L ${GROUP.guideX - r} ${GROUP.portY} Q ${GROUP.guideX} ${GROUP.portY} ${GROUP.guideX} ${GROUP.portY + r} L ${GROUP.guideX} ${y - r} Q ${GROUP.guideX} ${y} ${GROUP.guideX + r} ${y} L ${GROUP.insetLeft} ${y}`;
+}
+
+/** The decision column: its header plus guide lines from the incoming edge to each option. */
 export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
   const decision = useViewer((s) => s.index?.decisions.get(id));
   const unlockedBy = useViewer((s) =>
     decision?.appliesWhen?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId).join(' or '),
   );
+  const chosen = useViewer((s) => (s.path.nodes.has(id) ? s.current?.universe.choices[id] : undefined));
+  const chosenB = useViewer((s) =>
+    s.compareB && s.bPath.nodes.has(id) ? s.compareB.choices[id] : undefined,
+  );
   const state = useNodeState(id);
   if (!decision) return null;
   const conditional = decision.appliesWhen !== undefined;
+  const height = groupHeight(decision);
+  const chosenAt = decision.options.findIndex((o) => o.id === chosen);
+  const chosenBAt = decision.options.findIndex((o) => o.id === chosenB);
   return (
     <div
       className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${stateClass(state)}`}
@@ -130,27 +154,40 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
-      <div className="fm-decision-label">
-        {conditional ? (
-          <>
-            <CornerDownRight size={12} strokeWidth={2.25} aria-hidden />
-            <span className="fm-decision-condition">Only if {unlockedBy}</span>
-          </>
-        ) : (
-          <>
-            <Split size={12} strokeWidth={2.25} aria-hidden />
-            <span>Decision · {decision.options.length} options</span>
-          </>
-        )}
-      </div>
-      <div className="fm-decision-title">{decision.title}</div>
-      <div className="fm-decision-meta">
-        <span className={`impact-dot impact-${decision.impact}`} aria-hidden />
-        <span>{IMPACT_LABEL[decision.impact]}</span>
-        <span className="sep" aria-hidden>
-          ·
-        </span>
-        <span>{REVERSIBILITY_LABEL[decision.reversibility]}</span>
+      <svg className="fm-guides" width={GROUP_WIDTH} height={height} aria-hidden>
+        {decision.options.map((option, i) => (
+          <path
+            key={option.id}
+            d={guidePath(decision, i)}
+            className={`fm-guide${option.status === 'pruned' ? ' to-pruned' : ''}`}
+          />
+        ))}
+        {chosenBAt >= 0 && chosenBAt !== chosenAt ? <path d={guidePath(decision, chosenBAt)} className="fm-guide on-b" /> : null}
+        {chosenAt >= 0 ? <path d={guidePath(decision, chosenAt)} className="fm-guide on-path" /> : null}
+      </svg>
+      <div className="fm-decision-header" style={{ height: groupHeaderHeight(decision) }}>
+        <div className="fm-decision-label">
+          {conditional ? (
+            <>
+              <CornerDownRight size={12} strokeWidth={2.25} aria-hidden />
+              <span className="fm-decision-condition">Only if {unlockedBy}</span>
+            </>
+          ) : (
+            <>
+              <Split size={12} strokeWidth={2.25} aria-hidden />
+              <span>Decision</span>
+            </>
+          )}
+        </div>
+        <div className="fm-decision-title">{decision.title}</div>
+        <div className="fm-decision-meta">
+          <span className={`impact-dot impact-${decision.impact}`} aria-hidden />
+          <span>{IMPACT_LABEL[decision.impact]}</span>
+          <span className="sep" aria-hidden>
+            ·
+          </span>
+          <span>{REVERSIBILITY_LABEL[decision.reversibility]}</span>
+        </div>
       </div>
     </div>
   );

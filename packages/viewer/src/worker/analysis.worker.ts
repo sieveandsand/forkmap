@@ -1,3 +1,4 @@
+import '../zod-config';
 import type { ForkGraph } from '@forkmap/core';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { analyzeGraph } from '../model/analysis';

@@ -155,6 +155,7 @@ export function Canvas() {
         position: { x: node.x, y: node.y },
         width: node.width,
         height: node.height,
+        zIndex: node.kind === 'option' ? 1 : 0,
         data: {},
         draggable: false,
         selectable: false,
@@ -226,9 +227,10 @@ export function Canvas() {
   // A new function identity whenever a path changes makes the minimap repaint.
   const minimapColor = useCallback(
     (node: Node) => {
+      if (node.type === 'decision') return 'var(--minimap-group)';
       if (pathNodes.has(node.id)) return 'var(--accent)';
       if (comparing && bNodes.has(node.id)) return 'var(--b)';
-      return node.type === 'decision' || node.type === 'feature' ? 'var(--minimap-decision)' : 'var(--minimap-node)';
+      return node.type === 'feature' ? 'var(--minimap-decision)' : 'var(--minimap-node)';
     },
     [pathNodes, bNodes, comparing],
   );
@@ -261,6 +263,7 @@ export function Canvas() {
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="var(--grid)" />
         <MiniMap
           className="minimap"
+          style={{ width: 168, height: 112 }}
           pannable
           zoomable
           nodeColor={minimapColor}

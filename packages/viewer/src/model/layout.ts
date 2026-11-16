@@ -5,19 +5,33 @@ import {
   type Decision,
   type FlowEdge,
   type GraphIndex,
-  type Option,
 } from '@forkmap/core';
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 
+/*
+ * Layout model. Each decision is a column card ("group") with its options stacked inside, so a
+ * universe reads left to right as one highlighted option per column. ELK lays out the groups and
+ * routes edges from each option's port to the next decision; options are then placed inside their
+ * group at fixed offsets. All sizes are fixed so layout never has to measure the DOM.
+ */
+
 export type NodeKind = 'feature' | 'decision' | 'option' | 'end';
 
-/** Fixed node sizes: layout never has to measure the DOM. CSS uses the same numbers. */
-export const NODE_SIZE: Record<NodeKind, { width: number; height: number }> = {
-  feature: { width: 296, height: 128 },
-  decision: { width: 240, height: 84 },
-  option: { width: 264, height: 96 },
-  end: { width: 208, height: 64 },
+export const FEATURE_SIZE = { width: 280, height: 132 };
+export const END_SIZE = { width: 212, height: 60 };
+export const OPTION_SIZE = { width: 240, height: 88 };
+export const GROUP = {
+  insetLeft: 26,
+  insetRight: 12,
+  paddingBottom: 12,
+  optionGap: 8,
+  /** Where incoming edges meet the group, and where the inner guide starts. */
+  portY: 41,
+  /** x of the inner guide line that connects the port to each option. */
+  guideX: 13,
+  titleCharsPerLine: 30,
 };
+export const GROUP_WIDTH = GROUP.insetLeft + OPTION_SIZE.width + GROUP.insetRight;
 
 export interface Point {
   x: number;
@@ -45,24 +59,22 @@ export interface LayoutResult {
   height: number;
 }
 
-interface PlannedNode {
-  id: string;
-  kind: NodeKind;
-  decisionId?: string;
+/** Header height grows with the title: one or two lines. */
+export function groupHeaderHeight(decision: Decision): number {
+  const lines = decision.title.length > GROUP.titleCharsPerLine ? 2 : 1;
+  return 62 + 18 * lines;
 }
 
-/** Nodes in flow order: feature, then each decision followed by its options, then the end. */
-export function planNodes(index: GraphIndex): PlannedNode[] {
-  const nodes: PlannedNode[] = [{ id: FEATURE_NODE_ID, kind: 'feature' }];
-  for (const decisionId of index.sequence) {
-    const decision = index.decisions.get(decisionId) as Decision;
-    nodes.push({ id: decisionId, kind: 'decision' });
-    for (const option of decision.options) {
-      nodes.push({ id: option.id, kind: 'option', decisionId });
-    }
-  }
-  nodes.push({ id: END_NODE_ID, kind: 'end' });
-  return nodes;
+/** Offset of an option card's top edge inside its group. */
+export function optionOffset(decision: Decision, position: number): number {
+  return groupHeaderHeight(decision) + position * (OPTION_SIZE.height + GROUP.optionGap);
+}
+
+export function groupHeight(decision: Decision): number {
+  const n = decision.options.length;
+  return (
+    groupHeaderHeight(decision) + n * OPTION_SIZE.height + (n - 1) * GROUP.optionGap + GROUP.paddingBottom
+  );
 }
 
 const LAYOUT_OPTIONS: Record<string, string> = {
@@ -70,84 +82,114 @@ const LAYOUT_OPTIONS: Record<string, string> = {
   'elk.direction': 'RIGHT',
   'elk.edgeRouting': 'ORTHOGONAL',
   'elk.layered.mergeEdges': 'true',
-  'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
-  'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+  'elk.layered.nodePlacement.strategy': 'SIMPLE',
   'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
   'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '72',
-  'elk.layered.spacing.edgeNodeBetweenLayers': '28',
-  'elk.spacing.nodeNode': '18',
-  'elk.spacing.edgeNode': '18',
-  'elk.spacing.edgeEdge': '10',
+  'elk.layered.spacing.nodeNodeBetweenLayers': '64',
+  'elk.layered.spacing.edgeNodeBetweenLayers': '24',
+  'elk.spacing.nodeNode': '28',
+  'elk.spacing.edgeNode': '16',
+  'elk.spacing.edgeEdge': '8',
   'elk.padding': '[top=40,left=40,bottom=40,right=40]',
 };
 
+const inPort = (id: string) => `${id}::in`;
+const outPort = (id: string) => `${id}::out`;
+
+/** Edges drawn on the canvas: everything except decision → option, which the group draws itself. */
+export function drawnEdges(index: GraphIndex): FlowEdge[] {
+  return flowEdges(index).filter((edge) => edge.kind !== 'branch');
+}
+
 export function buildElkGraph(index: GraphIndex): { graph: ElkNode; edges: FlowEdge[] } {
-  const edges = flowEdges(index);
-  const children: ElkNode[] = planNodes(index).map((node) => {
-    const { width, height } = NODE_SIZE[node.kind];
-    return {
-      id: node.id,
-      width,
-      height,
+  const edges = drawnEdges(index);
+  const children: ElkNode[] = [
+    {
+      id: FEATURE_NODE_ID,
+      ...FEATURE_SIZE,
       layoutOptions: { 'elk.portConstraints': 'FIXED_POS' },
       ports: [
-        { id: `${node.id}::in`, x: 0, y: height / 2, width: 0, height: 0, layoutOptions: { 'elk.port.side': 'WEST' } },
-        { id: `${node.id}::out`, x: width, y: height / 2, width: 0, height: 0, layoutOptions: { 'elk.port.side': 'EAST' } },
+        { id: outPort(FEATURE_NODE_ID), x: FEATURE_SIZE.width, y: GROUP.portY, width: 0, height: 0 },
       ],
-    };
+    },
+  ];
+  for (const decisionId of index.sequence) {
+    const decision = index.decisions.get(decisionId) as Decision;
+    children.push({
+      id: decisionId,
+      width: GROUP_WIDTH,
+      height: groupHeight(decision),
+      layoutOptions: { 'elk.portConstraints': 'FIXED_POS' },
+      ports: [
+        { id: inPort(decisionId), x: 0, y: GROUP.portY, width: 0, height: 0 },
+        ...decision.options.map((option, i) => ({
+          id: outPort(option.id),
+          x: GROUP_WIDTH,
+          y: optionOffset(decision, i) + OPTION_SIZE.height / 2,
+          width: 0,
+          height: 0,
+        })),
+      ],
+    });
+  }
+  children.push({
+    id: END_NODE_ID,
+    ...END_SIZE,
+    layoutOptions: { 'elk.portConstraints': 'FIXED_POS' },
+    ports: [{ id: inPort(END_NODE_ID), x: 0, y: END_SIZE.height / 2, width: 0, height: 0 }],
   });
+
   const elkEdges: ElkExtendedEdge[] = edges.map((edge) => ({
     id: edge.id,
-    sources: [`${edge.source}::out`],
-    targets: [`${edge.target}::in`],
+    sources: [outPort(edge.source)],
+    targets: [inPort(edge.target)],
   }));
   return { graph: { id: 'root', layoutOptions: LAYOUT_OPTIONS, children, edges: elkEdges }, edges };
 }
 
 export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[]): LayoutResult {
-  const planned = new Map(planNodes(index).map((node) => [node.id, node]));
-  const positions = new Map<string, { x: number; y: number; width: number; height: number }>();
+  const boxes = new Map<string, { x: number; y: number; width: number; height: number }>();
   for (const child of laidOut.children ?? []) {
-    positions.set(child.id, {
-      x: child.x ?? 0,
-      y: child.y ?? 0,
-      width: child.width ?? 0,
-      height: child.height ?? 0,
-    });
+    boxes.set(child.id, { x: child.x ?? 0, y: child.y ?? 0, width: child.width ?? 0, height: child.height ?? 0 });
   }
   const nodes: LayoutNode[] = [];
-  for (const [id, plan] of planned) {
-    const position = positions.get(id);
-    if (!position) continue;
-    const node: LayoutNode = { id, kind: plan.kind, ...position };
-    if (plan.decisionId !== undefined) node.decisionId = plan.decisionId;
-    nodes.push(node);
+  const feature = boxes.get(FEATURE_NODE_ID);
+  if (feature) nodes.push({ id: FEATURE_NODE_ID, kind: 'feature', ...feature });
+  for (const decisionId of index.sequence) {
+    const decision = index.decisions.get(decisionId) as Decision;
+    const group = boxes.get(decisionId);
+    if (!group) continue;
+    nodes.push({ id: decisionId, kind: 'decision', ...group });
+    decision.options.forEach((option, i) => {
+      nodes.push({
+        id: option.id,
+        kind: 'option',
+        decisionId,
+        x: group.x + GROUP.insetLeft,
+        y: group.y + optionOffset(decision, i),
+        ...OPTION_SIZE,
+      });
+    });
   }
+  const end = boxes.get(END_NODE_ID);
+  if (end) nodes.push({ id: END_NODE_ID, kind: 'end', ...end });
+
+  const byId = new Map(nodes.map((node) => [node.id, node]));
   const routes = new Map<string, Point[]>();
   for (const edge of laidOut.edges ?? []) {
     const section = edge.sections?.[0];
-    if (!section) continue;
-    routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
+    if (section) routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
   }
   const layoutEdges: LayoutEdge[] = edges.map((edge) => {
-    const points = routes.get(edge.id) ?? straightRoute(positions, edge);
+    let points = routes.get(edge.id) ?? [];
+    const source = byId.get(edge.source);
+    // Edges leave from the option card itself, not from the group border beside it.
+    if (source?.kind === 'option' && points[0]) {
+      points = [{ x: source.x + source.width, y: points[0].y }, ...points];
+    }
     return { ...edge, points };
   });
   return { nodes, edges: layoutEdges, width: laidOut.width ?? 0, height: laidOut.height ?? 0 };
-}
-
-function straightRoute(
-  positions: Map<string, { x: number; y: number; width: number; height: number }>,
-  edge: FlowEdge,
-): Point[] {
-  const source = positions.get(edge.source);
-  const target = positions.get(edge.target);
-  if (!source || !target) return [];
-  return [
-    { x: source.x + source.width, y: source.y + source.height / 2 },
-    { x: target.x, y: target.y + target.height / 2 },
-  ];
 }
 
 /** An SVG path through orthogonal points with rounded corners. */
@@ -182,16 +224,4 @@ export function roundedPath(points: readonly Point[], radius = 10): string {
   const last = clean[clean.length - 1] as Point;
   if (clean.length > 1) d += ` L ${last.x} ${last.y}`;
   return d;
-}
-
-/** Look up the decision or option behind a layout node. */
-export function entityOf(
-  index: GraphIndex,
-  id: string,
-): { decision?: Decision; option?: Option } {
-  const decision = index.decisions.get(id);
-  if (decision) return { decision };
-  const option = index.options.get(id);
-  if (option) return { option };
-  return {};
 }

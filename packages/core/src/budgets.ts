@@ -35,6 +35,13 @@ export interface BudgetCheck {
   status: 'within' | 'exceeded' | 'unknown';
   reason: string;
 }
+function exactQuantity(value: number, unit: string): [bigint, bigint] {
+  const [mantissa, exponent = '0'] = String(value).split('e');
+  const decimals = mantissa!.split('.')[1]?.length ?? 0;
+  const power = Number(exponent) - decimals;
+  const coefficient = BigInt(mantissa!.replace('.', '')) * BigInt(UNITS[unit]!.scale);
+  return [coefficient * 10n ** BigInt(Math.max(power, 0)), 10n ** BigInt(Math.max(-power, 0))];
+}
 export function checkOptionBudgets(
   graph: ForkGraph,
   decision: string,
@@ -64,7 +71,10 @@ export function checkOptionBudgets(
           status: 'unknown',
           reason: `${limit} — estimate ${measurement.value} ${measurement.unit}; compliance unverified.`,
         };
-      const within = budget.operator === '<=' ? value <= budget.value : value >= budget.value;
+      const [amount, amountDenominator] = exactQuantity(measurement.value, measurement.unit);
+      const [limitAmount, limitDenominator] = exactQuantity(budget.value, budget.unit);
+      const difference = amount * limitDenominator - limitAmount * amountDenominator;
+      const within = budget.operator === '<=' ? difference <= 0n : difference >= 0n;
       return {
         budget,
         status: within ? 'within' : 'exceeded',

@@ -74,6 +74,63 @@ describe('per-decision hard budgets', () => {
     expect(checkOptionBudgets(g, 'd', g.decisions[0]!.options[0]!)[0]?.status).toBe('exceeded');
   });
 
+  it.each([
+    [1001, 'us', 1.001, 'ms'],
+    [1001, 'ns', 1.001, 'us'],
+    [1001, 'ms', 1.001, 's'],
+    [1001, 'uA', 1.001, 'mA'],
+    [1001, 'mA', 1.001, 'A'],
+    [1001, 'uW', 1.001, 'mW'],
+    [1001, 'mW', 1.001, 'W'],
+    [1001, 'B', 1.001, 'kB'],
+    [1001, 'kB', 1.001, 'MB'],
+    [128, 'B', 0.125, 'KiB'],
+    [128, 'KiB', 0.125, 'MiB'],
+    [1024, 'kB', 0.9765625, 'MiB'],
+    [1e-7, 's', 100, 'ns'],
+    [1e21, 'ns', 1e12, 's'],
+    [0, 'us', 0, 'ms'],
+    [-1001, 'us', -1.001, 'ms'],
+  ] as const)('preserves unit-defined equality: %s %s = %s %s', (a, aUnit, b, bUnit) => {
+    for (const [value, unit, limit, limitUnit] of [
+      [a, aUnit, b, bUnit],
+      [b, bUnit, a, aUnit],
+    ] as const) {
+      for (const operator of ['<=', '>='] as const) {
+        for (const basis of ['measured', 'documented'] as const) {
+          const g = fixture([measured(value, unit, basis)], {
+            ...budget,
+            operator,
+            value: limit,
+            unit: limitUnit,
+          });
+          expect(checkOptionBudgets(g, 'd', g.decisions[0]!.options[0]!)[0]?.status).toBe('within');
+          const index = indexGraph(g);
+          expect(index.options.get('o0')?.status).toBe('candidate');
+          expect(enumerateUniverses(index).universes).toEqual([{ choices: { d: 'o0' } }]);
+          expect(universeBudgetChecks(index, { choices: { d: 'o0' } })[0]?.status).toBe('within');
+        }
+      }
+    }
+  });
+
+  it.each([
+    ['<=', 1001.0000000000001, 'us', 1.001, 'ms'],
+    ['>=', 1000.9999999999999, 'us', 1.001, 'ms'],
+    ['<=', 1.0010000000000001, 'ms', 1001, 'us'],
+    ['>=', 1.0009999999999997, 'ms', 1001, 'us'],
+    ['>=', 0.9999999999999999, 'ms', 1, 'ms'],
+  ] as const)('rejects a genuine %s excess at %s %s', (operator, value, unit, limit, limitUnit) => {
+    const g = fixture([measured(value, unit)], {
+      ...budget,
+      operator,
+      value: limit,
+      unit: limitUnit,
+    });
+    expect(checkOptionBudgets(g, 'd', g.decisions[0]!.options[0]!)[0]?.status).toBe('exceeded');
+    expect(indexGraph(g).options.get('o0')?.status).toBe('pruned');
+  });
+
   it('converts compatible units and preserves binary versus decimal memory meanings', () => {
     expect(convertBudgetUnit(1000, 'us', 'ms')).toBe(1);
     expect(convertBudgetUnit(1, 'KiB', 'B')).toBe(1024);

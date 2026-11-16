@@ -37,8 +37,9 @@ export function EmptyState() {
         <Logo />
         <h1>Map every way to build it</h1>
         <p className="state-lead">
-          forkmap shows a feature's implementation approaches as parallel universes: a few high-impact decisions, the
-          options for each, and the tradeoffs that make one path better than another.
+          forkmap shows a feature's implementation approaches as parallel universes: a few
+          high-impact decisions, the options for each, and the tradeoffs that make one path better
+          than another.
         </p>
         <div className="state-command">
           <span className="muted">Open a graph from your terminal</span>
@@ -51,7 +52,12 @@ export function EmptyState() {
         <div className="state-examples">
           <span className="eyebrow">Examples</span>
           {EXAMPLES.map((example) => (
-            <button key={example.id} type="button" className="example" onClick={() => void openExample(example.id)}>
+            <button
+              key={example.id}
+              type="button"
+              className="example"
+              onClick={() => void openExample(example.id)}
+            >
               <strong>{example.title}</strong>
               <span className="muted">{example.blurb}</span>
             </button>
@@ -66,13 +72,18 @@ export function LoadingState() {
   const payload = useViewer((s) => s.payload);
   const count =
     payload?.status === 'ok'
-      ? payload.graph.decisions.length + payload.graph.decisions.reduce((n, d) => n + d.options.length, 0)
+      ? payload.graph.decisions.length +
+        payload.graph.decisions.reduce((n, d) => n + d.options.length, 0)
       : 0;
   return (
     <div className="state is-loading" aria-busy="true">
       <div className="skeleton" aria-hidden>
         {[0, 1, 2, 3].map((column) => (
-          <div className="skeleton-column" key={column} style={{ animationDelay: `${column * 90}ms` }}>
+          <div
+            className="skeleton-column"
+            key={column}
+            style={{ animationDelay: `${column * 90}ms` }}
+          >
             <span className="skeleton-node is-decision" />
             {[0, 1, 2].map((row) => (
               <span className="skeleton-node" key={row} />
@@ -101,7 +112,8 @@ export function InvalidState() {
         </div>
         <h1 id="invalid-title">This graph can't be shown yet</h1>
         <p className="state-lead">
-          <span className="mono">{payload.source.name}</span> has {plural(payload.errors.length, 'problem')}.
+          <span className="mono">{payload.source.name}</span> has{' '}
+          {plural(payload.errors.length, 'problem')}.
           {origin === 'server' ? ' Fix the file and save; forkmap reloads it automatically.' : ''}
         </p>
         <ul className="issue-list">
@@ -112,7 +124,9 @@ export function InvalidState() {
             </li>
           ))}
         </ul>
-        {payload.errors.length > 50 ? <p className="muted small">…and {payload.errors.length - 50} more.</p> : null}
+        {payload.errors.length > 50 ? (
+          <p className="muted small">…and {payload.errors.length - 50} more.</p>
+        ) : null}
         <div className="state-actions">
           <button
             type="button"

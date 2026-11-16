@@ -67,7 +67,10 @@ export function flowEdges(index: GraphIndex): FlowEdge[] {
 }
 
 /** Every combination of ancestor choices under which a conditional decision applies. */
-function ancestorContexts(index: GraphIndex, decisionId: DecisionId): Record<DecisionId, OptionId>[] {
+function ancestorContexts(
+  index: GraphIndex,
+  decisionId: DecisionId,
+): Record<DecisionId, OptionId>[] {
   let contexts: Record<DecisionId, OptionId>[] = [{}];
   let child = decisionId;
   for (const ancestor of ancestorsOf(index, decisionId)) {

@@ -261,9 +261,7 @@
             }
           ],
           "concerns": {
-            "operations": [
-              "Compaction jobs and document size alerts are new on-call surface."
-            ],
+            "operations": ["Compaction jobs and document size alerts are new on-call surface."],
             "migration": [
               "Every existing board is converted to a document once; the SQL tables become a projection."
             ]
@@ -275,9 +273,7 @@
           "summary": "Lock a card while someone edits it; collaborators see it read-only until the lock is released.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "o-server-ops"
-          ],
+          "dominatedBy": ["o-server-ops"],
           "statusReason": "Server-ordered operations are at least as good on every axis and avoid stale locks on flaky connections.",
           "tradeoffs": [
             {
@@ -346,9 +342,7 @@
       "whyItMatters": "The ordering point is both the throughput bottleneck and the failure domain for every board.",
       "impact": "high",
       "reversibility": "hard",
-      "appliesWhen": [
-        "o-server-ops"
-      ],
+      "appliesWhen": ["o-server-ops"],
       "options": [
         {
           "id": "o-order-db",
@@ -456,9 +450,7 @@
             "failureModes": [
               "A long transaction holding the board row stalls that board's writers."
             ],
-            "operations": [
-              "Alert on board_ops insert p99 and lock wait time."
-            ]
+            "operations": ["Alert on board_ops insert p99 and lock wait time."]
           }
         },
         {
@@ -588,9 +580,7 @@
       "whyItMatters": "With last-write-wins the clock is the conflict policy; skewed clocks silently discard newer edits.",
       "impact": "medium",
       "reversibility": "hard",
-      "appliesWhen": [
-        "o-lww"
-      ],
+      "appliesWhen": ["o-lww"],
       "options": [
         {
           "id": "o-clock-hlc",
@@ -696,9 +686,7 @@
       "whyItMatters": "The library fixes the binary format stored in Postgres and shipped to every client.",
       "impact": "medium",
       "reversibility": "hard",
-      "appliesWhen": [
-        "o-crdt"
-      ],
+      "appliesWhen": ["o-crdt"],
       "options": [
         {
           "id": "o-yjs",
@@ -930,12 +918,8 @@
             }
           ],
           "concerns": {
-            "failureModes": [
-              "Reconnect storms after a deploy; clients need jittered backoff."
-            ],
-            "security": [
-              "Check Origin on upgrade to stop cross-site WebSocket hijacking."
-            ]
+            "failureModes": ["Reconnect storms after a deploy; clients need jittered backoff."],
+            "security": ["Check Origin on upgrade to stop cross-site WebSocket hijacking."]
           }
         },
         {
@@ -997,9 +981,7 @@
           "summary": "Clients hold a request open until there is news, then immediately ask again.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "o-sse"
-          ],
+          "dominatedBy": ["o-sse"],
           "statusReason": "Server-sent events match it on operability and effort while cutting latency and request volume.",
           "tradeoffs": [
             {
@@ -1101,9 +1083,7 @@
             }
           ],
           "concerns": {
-            "security": [
-              "Board data leaves our infrastructure; needs a DPA and region pinning."
-            ]
+            "security": ["Board data leaves our infrastructure; needs a DPA and region pinning."]
           }
         },
         {
@@ -1158,9 +1138,7 @@
       "whyItMatters": "Processes that hold connections deploy, scale and fail differently from stateless API pods.",
       "impact": "medium",
       "reversibility": "moderate",
-      "appliesWhen": [
-        "o-ws"
-      ],
+      "appliesWhen": ["o-ws"],
       "options": [
         {
           "id": "o-ws-gateway",
@@ -1271,9 +1249,7 @@
           "summary": "Socket.IO with its Redis adapter and long-polling fallback.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "o-ws-inprocess"
-          ],
+          "dominatedBy": ["o-ws-inprocess"],
           "statusReason": "ws inside the API is as good or better everywhere; the fallback transport is not needed for our browser matrix.",
           "tradeoffs": [
             {
@@ -1309,11 +1285,7 @@
       "whyItMatters": "The API runs several replicas; without fan-out, collaborators on different pods never see each other.",
       "impact": "high",
       "reversibility": "moderate",
-      "appliesWhen": [
-        "o-ws",
-        "o-sse",
-        "o-polling"
-      ],
+      "appliesWhen": ["o-ws", "o-sse", "o-polling"],
       "options": [
         {
           "id": "o-fanout-redis",
@@ -1437,9 +1409,7 @@
           "summary": "A NATS cluster carries per-board subjects between instances.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "o-fanout-redis"
-          ],
+          "dominatedBy": ["o-fanout-redis"],
           "statusReason": "Redis pub/sub matches its latency and cost without a new cluster to run.",
           "tradeoffs": [
             {
@@ -1518,9 +1488,7 @@
       "whyItMatters": "The vendor fixes pricing at scale, data residency, and the client SDK in the bundle.",
       "impact": "medium",
       "reversibility": "moderate",
-      "appliesWhen": [
-        "o-managed"
-      ],
+      "appliesWhen": ["o-managed"],
       "options": [
         {
           "id": "o-vendor-ably",
@@ -1719,9 +1687,7 @@
             }
           ],
           "concerns": {
-            "operations": [
-              "Partition board_ops by month and archive cold partitions."
-            ]
+            "operations": ["Partition board_ops by month and archive cold partitions."]
           }
         },
         {
@@ -1883,9 +1849,7 @@
           "summary": "Store ops in EventStoreDB and project board state from it.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "o-store-oplog"
-          ],
+          "dominatedBy": ["o-store-oplog"],
           "statusReason": "The Postgres op log gives the same guarantees with no new database.",
           "tradeoffs": [
             {
@@ -1943,9 +1907,7 @@
       "whyItMatters": "Missed notifications show up as stale boards; duplicated ones as double-applied edits.",
       "impact": "medium",
       "reversibility": "easy",
-      "appliesWhen": [
-        "o-store-oplog"
-      ],
+      "appliesWhen": ["o-store-oplog"],
       "options": [
         {
           "id": "o-notify-app",
@@ -2412,9 +2374,7 @@
             }
           ],
           "concerns": {
-            "security": [
-              "Revocation waits for expiry; keep the TTL short."
-            ]
+            "security": ["Revocation waits for expiry; keep the TTL short."]
           }
         },
         {
@@ -2488,74 +2448,56 @@
       "id": "order-db-needs-oplog",
       "kind": "requires",
       "from": "o-order-db",
-      "to": [
-        "o-store-oplog"
-      ],
+      "to": ["o-store-oplog"],
       "reason": "The per-board sequence is the op log's seq column."
     },
     {
       "id": "crdt-not-snapshot",
       "kind": "excludes",
       "from": "o-crdt",
-      "to": [
-        "o-store-snapshot"
-      ],
+      "to": ["o-store-snapshot"],
       "reason": "Current-state rows drop CRDT metadata; documents must be stored as updates or merged binaries."
     },
     {
       "id": "server-clock-no-replay",
       "kind": "excludes",
       "from": "o-clock-server",
-      "to": [
-        "o-offline-queue"
-      ],
+      "to": ["o-offline-queue"],
       "reason": "Replayed offline edits would get a fresh server timestamp and overwrite newer edits by others."
     },
     {
       "id": "localfirst-needs-cdc",
       "kind": "requires",
       "from": "o-offline-localfirst",
-      "to": [
-        "o-store-cdc"
-      ],
+      "to": ["o-store-cdc"],
       "reason": "Sync engines read changes from Postgres logical replication."
     },
     {
       "id": "notify-needs-postgres",
       "kind": "requires",
       "from": "o-fanout-pg",
-      "to": [
-        "o-store-oplog",
-        "o-store-snapshot",
-        "o-store-cdc"
-      ],
+      "to": ["o-store-oplog", "o-store-snapshot", "o-store-cdc"],
       "reason": "NOTIFY fires from Postgres transactions; with Redis Streams as the source of truth there is nothing to notify from."
     },
     {
       "id": "vendor-auth-needs-vendor",
       "kind": "requires",
       "from": "o-auth-vendor",
-      "to": [
-        "o-managed"
-      ],
+      "to": ["o-managed"],
       "reason": "Vendor tokens only exist when a managed realtime service carries the events."
     },
     {
       "id": "token-auth-not-vendor",
       "kind": "excludes",
       "from": "o-auth-token",
-      "to": [
-        "o-managed"
-      ],
+      "to": ["o-managed"],
       "reason": "These tokens are verified by our own realtime layer; with a vendor, use vendor token auth."
     },
     {
       "id": "session-auth-not-vendor",
       "kind": "excludes",
       "from": "o-auth-session",
-      "to": [
-        "o-managed"
-      ],
+      "to": ["o-managed"],
       "reason": "Browsers connect to the vendor directly, so our session cookie never reaches a check we control."
     }
   ],

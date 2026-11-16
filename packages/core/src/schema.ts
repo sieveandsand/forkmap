@@ -7,13 +7,22 @@ const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 const Id = z
   .string()
-  .regex(ID_PATTERN, 'ids start with a letter or digit and use only letters, digits, ".", "_" or "-"');
+  .regex(
+    ID_PATTERN,
+    'ids start with a letter or digit and use only letters, digits, ".", "_" or "-"',
+  );
 
 const Text = z.string().trim().min(1, 'must not be empty');
 
 export const EVIDENCE_KINDS = ['reasoning', 'repo', 'spike', 'benchmark', 'document'] as const;
 export const FIDELITY_LEVELS = ['L0', 'L1', 'L2', 'L3'] as const;
-export const OPTION_STATUSES = ['candidate', 'recommended', 'dominated', 'pruned', 'chosen'] as const;
+export const OPTION_STATUSES = [
+  'candidate',
+  'recommended',
+  'dominated',
+  'pruned',
+  'chosen',
+] as const;
 export const IMPACT_LEVELS = ['low', 'medium', 'high'] as const;
 export const REVERSIBILITY_LEVELS = ['easy', 'moderate', 'hard', 'irreversible'] as const;
 export const CONSTRAINT_KINDS = ['requires', 'excludes'] as const;

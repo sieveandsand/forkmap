@@ -7,7 +7,13 @@ import { Notice, SearchPalette, ShortcutsDialog, TopBar } from './components/chr
 import { ComparePanel } from './components/panels/ComparePanel';
 import { DetailPanel } from './components/panels/DetailPanel';
 import { UniverseRail } from './components/panels/UniverseRail';
-import { DropOverlay, EmptyState, ErrorState, InvalidState, LoadingState } from './components/states/states';
+import {
+  DropOverlay,
+  EmptyState,
+  ErrorState,
+  InvalidState,
+  LoadingState,
+} from './components/states/states';
 import { TooltipProvider } from './components/ui/primitives';
 import { useViewer } from './state/store';
 
@@ -32,7 +38,9 @@ function Workspace() {
   if (phase === 'error') return <ErrorState />;
   if (phase === 'loading') return <LoadingState />;
   return (
-    <div className={`workspace${railOpen ? ' has-rail' : ''}${panel ? ` has-panel panel-${panel}` : ''}`}>
+    <div
+      className={`workspace${railOpen ? ' has-rail' : ''}${panel ? ` has-panel panel-${panel}` : ''}`}
+    >
       {railOpen ? <UniverseRail /> : null}
       <main className="stage" aria-label="Graph">
         <Canvas />

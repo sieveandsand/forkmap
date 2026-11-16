@@ -219,9 +219,16 @@ export function scoreUniverse(index: GraphIndex, universe: Universe): UniverseSc
       score += value;
       if (value !== 0) contributions.push({ decision, option: option.id, score: value });
     }
-    return { axis: priority.axis, label: priority.label, weight: priority.weight, score, contributions };
+    return {
+      axis: priority.axis,
+      label: priority.label,
+      weight: priority.weight,
+      score,
+      contributions,
+    };
   });
-  const weighted = axes.reduce((sum, axis) => sum + axis.weight * axis.score, 0) / totalWeight(index);
+  const weighted =
+    axes.reduce((sum, axis) => sum + axis.weight * axis.score, 0) / totalWeight(index);
   return { axes, weighted };
 }
 
@@ -393,7 +400,13 @@ export function rankUniverses(index: GraphIndex, options: EnumerateOptions = {})
     const vector = entry.score.axes.map((axis) => axis.score);
     const dominated = frontier.some((other) => dominatesVector(other, vector));
     if (!dominated) frontier.push(vector);
-    return { key: entry.key, universe: entry.universe, score: entry.score, rank: i + 1, contender: !dominated };
+    return {
+      key: entry.key,
+      universe: entry.universe,
+      score: entry.score,
+      rank: i + 1,
+      contender: !dominated,
+    };
   });
   return { universes: ranked, truncated, contenders: frontier.length };
 }

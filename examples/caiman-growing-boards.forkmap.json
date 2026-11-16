@@ -616,9 +616,7 @@
           "summary": "Mark individual parts as partly described (pins not modeled yet) instead of a board-level list.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "d3-free-text"
-          ],
+          "dominatedBy": ["d3-free-text"],
           "statusReason": "Cannot describe parts that are absent, which is the main gap; the free-text list is at least as good on every axis. It can still be added later as notes without schema changes.",
           "tradeoffs": [
             {
@@ -810,9 +808,7 @@
           "summary": "People name each revision (\"display-added\"), the way hardware versions are named.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "d4-system-numbered"
-          ],
+          "dominatedBy": ["d4-system-numbered"],
           "statusReason": "Revision notes already carry the meaning a label would; system numbers are at least as good on every axis and keep I-7 intact.",
           "tradeoffs": [
             {
@@ -878,9 +874,7 @@
           "summary": "Identify revisions by manifest digest alone; no numbers.",
           "fidelity": "L0",
           "status": "dominated",
-          "dominatedBy": [
-            "d4-system-numbered"
-          ],
+          "dominatedBy": ["d4-system-numbered"],
           "statusReason": "Same storage as numbered revisions but nothing readable to cite; numbering is at least as good on every axis.",
           "tradeoffs": [
             {
@@ -991,10 +985,7 @@
       "id": "empty-needs-board-coverage",
       "kind": "requires",
       "from": "d2-zero-with-coverage",
-      "to": [
-        "d3-free-text",
-        "d3-taxonomy"
-      ],
+      "to": ["d3-free-text", "d3-taxonomy"],
       "reason": "An empty board is allowed only when a board-level coverage list says what is not modeled yet; part-level notes have no part to attach to."
     }
   ],

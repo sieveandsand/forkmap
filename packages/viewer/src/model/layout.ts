@@ -73,7 +73,10 @@ export function optionOffset(decision: Decision, position: number): number {
 export function groupHeight(decision: Decision): number {
   const n = decision.options.length;
   return (
-    groupHeaderHeight(decision) + n * OPTION_SIZE.height + (n - 1) * GROUP.optionGap + GROUP.paddingBottom
+    groupHeaderHeight(decision) +
+    n * OPTION_SIZE.height +
+    (n - 1) * GROUP.optionGap +
+    GROUP.paddingBottom
   );
 }
 
@@ -109,7 +112,13 @@ export function buildElkGraph(index: GraphIndex): { graph: ElkNode; edges: FlowE
       ...FEATURE_SIZE,
       layoutOptions: { 'elk.portConstraints': 'FIXED_POS' },
       ports: [
-        { id: outPort(FEATURE_NODE_ID), x: FEATURE_SIZE.width, y: GROUP.portY, width: 0, height: 0 },
+        {
+          id: outPort(FEATURE_NODE_ID),
+          x: FEATURE_SIZE.width,
+          y: GROUP.portY,
+          width: 0,
+          height: 0,
+        },
       ],
     },
   ];
@@ -150,7 +159,12 @@ export function buildElkGraph(index: GraphIndex): { graph: ElkNode; edges: FlowE
 export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[]): LayoutResult {
   const boxes = new Map<string, { x: number; y: number; width: number; height: number }>();
   for (const child of laidOut.children ?? []) {
-    boxes.set(child.id, { x: child.x ?? 0, y: child.y ?? 0, width: child.width ?? 0, height: child.height ?? 0 });
+    boxes.set(child.id, {
+      x: child.x ?? 0,
+      y: child.y ?? 0,
+      width: child.width ?? 0,
+      height: child.height ?? 0,
+    });
   }
   const nodes: LayoutNode[] = [];
   const feature = boxes.get(FEATURE_NODE_ID);
@@ -178,7 +192,8 @@ export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[
   const routes = new Map<string, Point[]>();
   for (const edge of laidOut.edges ?? []) {
     const section = edge.sections?.[0];
-    if (section) routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
+    if (section)
+      routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
   }
   const layoutEdges: LayoutEdge[] = edges.map((edge) => {
     let points = routes.get(edge.id) ?? [];

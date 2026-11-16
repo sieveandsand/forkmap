@@ -428,9 +428,7 @@
   gap: 8px;
   padding: 12px 14px;
   border-color: var(--border-strong);
-  background:
-    linear-gradient(135deg, var(--accent-soft), transparent 60%),
-    var(--surface);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--surface);
 }
 
 .fm-feature-label {

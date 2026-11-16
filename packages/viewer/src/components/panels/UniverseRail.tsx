@@ -94,7 +94,9 @@ function CurrentUniverse() {
             <dt>{axis.label}</dt>
             <dd>
               <ScoreBar value={axis.score} max={maxAbs} label={`${axis.label} ${axis.score}`} />
-              <span className={`axis-value ${axis.score > 0 ? 'is-pos' : axis.score < 0 ? 'is-neg' : ''}`}>
+              <span
+                className={`axis-value ${axis.score > 0 ? 'is-pos' : axis.score < 0 ? 'is-neg' : ''}`}
+              >
                 {formatScore(axis.score)}
               </span>
             </dd>
@@ -117,7 +119,12 @@ function UniverseRow({ ranked }: { ranked: RankedUniverse }) {
   const isRecommended = ranked.key === recommendedKey;
   return (
     <li className={`universe-item${active ? ' is-active' : ''}${isB ? ' is-b' : ''}`}>
-      <button type="button" className="universe-row" onClick={() => setUniverse(ranked.universe)} aria-current={active}>
+      <button
+        type="button"
+        className="universe-row"
+        onClick={() => setUniverse(ranked.universe)}
+        aria-current={active}
+      >
         <span className="universe-rank">{ranked.rank}</span>
         <span className="universe-body">
           <span className="universe-title">
@@ -130,12 +137,18 @@ function UniverseRow({ ranked }: { ranked: RankedUniverse }) {
             )}
             {ranked.contender ? null : <span className="universe-tag">beaten</span>}
           </span>
-          <span className="universe-diffs">{isRecommended ? 'Chosen and recommended options' : diffs.join(' · ')}</span>
+          <span className="universe-diffs">
+            {isRecommended ? 'Chosen and recommended options' : diffs.join(' · ')}
+          </span>
         </span>
         <span className="universe-score">{formatScore(ranked.score.weighted, 2)}</span>
       </button>
       <Tooltip content="Compare with current" side="right">
-        <IconButton label={`Compare universe ${ranked.rank} with the current universe`} className="universe-compare" onClick={() => openCompare(ranked.universe)}>
+        <IconButton
+          label={`Compare universe ${ranked.rank} with the current universe`}
+          className="universe-compare"
+          onClick={() => openCompare(ranked.universe)}
+        >
           <Columns2 size={13} />
         </IconButton>
       </Tooltip>

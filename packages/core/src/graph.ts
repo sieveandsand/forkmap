@@ -1,4 +1,12 @@
-import type { Constraint, Decision, DecisionId, ForkGraph, Option, OptionId, Priority } from './types.js';
+import type {
+  Constraint,
+  Decision,
+  DecisionId,
+  ForkGraph,
+  Option,
+  OptionId,
+  Priority,
+} from './types.js';
 
 /** Lookup tables over a validated graph. Build once per graph with {@link indexGraph}. */
 export interface GraphIndex {

@@ -74,9 +74,7 @@ export function formatIssues(issues: readonly GraphIssue[]): string {
 }
 
 function fromZodIssue(issue: z.core.$ZodIssue, input: unknown): GraphIssue {
-  const path = issue.path.filter(
-    (segment): segment is PathSegment => typeof segment !== 'symbol',
-  );
+  const path = issue.path.filter((segment): segment is PathSegment => typeof segment !== 'symbol');
   let message = issue.message;
   if (issue.code === 'invalid_type' && valueAt(input, path) === undefined) {
     message = `is required (expected ${issue.expected})`;
@@ -147,7 +145,10 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
     decision.options.forEach((option, oi) => {
       const taken = seenIds.get(option.id);
       if (taken) {
-        error(['decisions', di, 'options', oi, 'id'], `id "${option.id}" is already used by ${taken}`);
+        error(
+          ['decisions', di, 'options', oi, 'id'],
+          `id "${option.id}" is already used by ${taken}`,
+        );
       }
       seenIds.set(option.id, `option "${option.id}"`);
       optionDecision.set(option.id, decision.id);
@@ -158,10 +159,19 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
     let chosen = 0;
     let recommended = 0;
     decision.options.forEach((option, oi) => {
-      const at = (...rest: PathSegment[]): PathSegment[] => ['decisions', di, 'options', oi, ...rest];
+      const at = (...rest: PathSegment[]): PathSegment[] => [
+        'decisions',
+        di,
+        'options',
+        oi,
+        ...rest,
+      ];
       if (option.status === 'chosen') chosen += 1;
       if (option.status === 'recommended') recommended += 1;
-      if ((option.status === 'pruned' || option.status === 'dominated') && !option.statusReason?.trim()) {
+      if (
+        (option.status === 'pruned' || option.status === 'dominated') &&
+        !option.statusReason?.trim()
+      ) {
         error(at('statusReason'), `is required when status is "${option.status}"`);
       }
       if (option.dominatedBy) {
@@ -184,17 +194,24 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
           );
         }
         if (axesSeen.has(tradeoff.axis)) {
-          error(at('tradeoffs', ti, 'axis'), `axis "${tradeoff.axis}" already has a tradeoff on this option`);
+          error(
+            at('tradeoffs', ti, 'axis'),
+            `axis "${tradeoff.axis}" already has a tradeoff on this option`,
+          );
         }
         axesSeen.add(tradeoff.axis);
       });
     });
-    if (chosen > 1) error(['decisions', di], `has ${chosen} chosen options; at most one can be chosen`);
+    if (chosen > 1)
+      error(['decisions', di], `has ${chosen} chosen options; at most one can be chosen`);
     if (recommended > 1) {
       error(['decisions', di], `has ${recommended} recommended options; recommend at most one`);
     }
     if (decision.options.every((option) => option.status === 'pruned')) {
-      warn(['decisions', di], 'every option is pruned, so no universe can pass through this decision');
+      warn(
+        ['decisions', di],
+        'every option is pruned, so no universe can pass through this decision',
+      );
     }
 
     if (decision.appliesWhen) {
@@ -204,7 +221,10 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
         if (owner === undefined) {
           error(['decisions', di, 'appliesWhen', ri], `"${ref}" is not an option id`);
         } else if (owner === decision.id) {
-          error(['decisions', di, 'appliesWhen', ri], `a decision cannot depend on its own option "${ref}"`);
+          error(
+            ['decisions', di, 'appliesWhen', ri],
+            `a decision cannot depend on its own option "${ref}"`,
+          );
         } else {
           parents.add(owner);
         }
@@ -227,7 +247,10 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
       while (current !== undefined) {
         trail.push(current);
         if (current === decision.id) {
-          error(['decisions', di, 'appliesWhen'], `conditional decisions form a cycle: ${trail.join(' → ')}`);
+          error(
+            ['decisions', di, 'appliesWhen'],
+            `conditional decisions form a cycle: ${trail.join(' → ')}`,
+          );
           break;
         }
         current = index.parentOf.get(current);
@@ -235,9 +258,14 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
     });
     graph.decisions.forEach((decision, di) => {
       if (!decision.appliesWhen) return;
-      const live = decision.appliesWhen.filter((ref) => index.options.get(ref)?.status !== 'pruned');
+      const live = decision.appliesWhen.filter(
+        (ref) => index.options.get(ref)?.status !== 'pruned',
+      );
       if (live.length === 0) {
-        warn(['decisions', di, 'appliesWhen'], 'every option that unlocks this decision is pruned, so it never applies');
+        warn(
+          ['decisions', di, 'appliesWhen'],
+          'every option that unlocks this decision is pruned, so it never applies',
+        );
       }
     });
   }
@@ -246,21 +274,28 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
   (graph.constraints ?? []).forEach((constraint, ci) => {
     const at = (...rest: PathSegment[]): PathSegment[] => ['constraints', ci, ...rest];
     if (constraint.id !== undefined) {
-      if (constraintIds.has(constraint.id)) error(at('id'), `duplicate constraint id "${constraint.id}"`);
+      if (constraintIds.has(constraint.id))
+        error(at('id'), `duplicate constraint id "${constraint.id}"`);
       constraintIds.add(constraint.id);
     }
     const fromDecision = optionDecision.get(constraint.from);
     if (fromDecision === undefined) {
-      error(at('from'), decisionIds.has(constraint.from)
-        ? `"${constraint.from}" is a decision; constraints connect options`
-        : `"${constraint.from}" is not an option id`);
+      error(
+        at('from'),
+        decisionIds.has(constraint.from)
+          ? `"${constraint.from}" is a decision; constraints connect options`
+          : `"${constraint.from}" is not an option id`,
+      );
     }
     constraint.to.forEach((ref, ri) => {
       const toDecision = optionDecision.get(ref);
       if (toDecision === undefined) {
-        error(at('to', ri), decisionIds.has(ref)
-          ? `"${ref}" is a decision; constraints connect options`
-          : `"${ref}" is not an option id`);
+        error(
+          at('to', ri),
+          decisionIds.has(ref)
+            ? `"${ref}" is a decision; constraints connect options`
+            : `"${ref}" is not an option id`,
+        );
       } else if (ref === constraint.from) {
         error(at('to', ri), 'an option cannot constrain itself');
       } else if (toDecision === fromDecision) {

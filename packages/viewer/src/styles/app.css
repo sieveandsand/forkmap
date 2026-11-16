@@ -1480,9 +1480,7 @@ a.evidence-chip:hover {
   min-height: 0;
   padding: 32px 16px;
   overflow-y: auto;
-  background:
-    radial-gradient(circle at 50% 0%, var(--accent-soft), transparent 55%),
-    var(--canvas);
+  background: radial-gradient(circle at 50% 0%, var(--accent-soft), transparent 55%), var(--canvas);
 }
 
 .state-card {

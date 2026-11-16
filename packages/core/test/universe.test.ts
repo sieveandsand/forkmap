@@ -32,12 +32,22 @@ function fixture() {
           { id: 'kv', scores: { speed: 2, safety: 0 } },
           { id: 'files', status: 'pruned', scores: { speed: 2 } },
         ]),
-        decision('orm', [{ id: 'prisma', scores: { speed: 1 } }, { id: 'raw', scores: { speed: 2, safety: -1 } }], ['sql']),
+        decision(
+          'orm',
+          [
+            { id: 'prisma', scores: { speed: 1 } },
+            { id: 'raw', scores: { speed: 2, safety: -1 } },
+          ],
+          ['sql'],
+        ),
         decision('api', [
           { id: 'rest', scores: { speed: 0, safety: 1 } },
           { id: 'grpc', scores: { speed: 1, safety: 0 } },
         ]),
-        decision('cache', [{ id: 'none', scores: { safety: 1 } }, { id: 'redis', scores: { speed: 2 } }]),
+        decision('cache', [
+          { id: 'none', scores: { safety: 1 } },
+          { id: 'redis', scores: { speed: 2 } },
+        ]),
       ],
       {
         constraints: [
@@ -49,8 +59,10 @@ function fixture() {
   );
 }
 
-const keys = (index: ReturnType<typeof fixture>, universes: { choices: Record<string, string> }[]) =>
-  universes.map((u) => universeKey(index, u)).sort();
+const keys = (
+  index: ReturnType<typeof fixture>,
+  universes: { choices: Record<string, string> }[],
+) => universes.map((u) => universeKey(index, u)).sort();
 
 describe('flow order', () => {
   it('places conditional decisions right after their parent', () => {
@@ -94,13 +106,19 @@ describe('enumerateUniverses', () => {
 describe('checkUniverse', () => {
   it('reports missing, extraneous and violating choices', () => {
     const index = fixture();
-    const check = checkUniverse(index, { choices: { storage: 'kv', orm: 'raw', api: 'rest', cache: 'none' } });
+    const check = checkUniverse(index, {
+      choices: { storage: 'kv', orm: 'raw', api: 'rest', cache: 'none' },
+    });
     expect(check.consistent).toBe(false);
     expect(check.extraneous).toEqual(['orm']);
     expect(check.violations.map((v) => v.message)).toEqual([
       'Option kv requires Option redis: kv needs a cache',
     ]);
-    expect(checkUniverse(index, { choices: { storage: 'sql' } }).missing).toEqual(['orm', 'api', 'cache']);
+    expect(checkUniverse(index, { choices: { storage: 'sql' } }).missing).toEqual([
+      'orm',
+      'api',
+      'cache',
+    ]);
   });
 });
 
@@ -195,7 +213,9 @@ describe('compareUniverses', () => {
 describe('flow graph', () => {
   it('connects options to the next applicable decision and ends pruned branches', () => {
     const index = fixture();
-    const edges = flowEdges(index).map((e) => `${e.source}->${e.target}${e.unlocks ? ' (unlocks)' : ''}`);
+    const edges = flowEdges(index).map(
+      (e) => `${e.source}->${e.target}${e.unlocks ? ' (unlocks)' : ''}`,
+    );
     expect(edges).toEqual([
       `${FEATURE_NODE_ID}->storage`,
       'storage->sql',
@@ -222,7 +242,18 @@ describe('flow graph', () => {
     const index = fixture();
     const universe = { choices: { storage: 'sql', orm: 'raw', api: 'grpc', cache: 'redis' } };
     const path = universePath(index, universe);
-    expect(path.nodes).toEqual([FEATURE_NODE_ID, 'storage', 'sql', 'orm', 'raw', 'api', 'grpc', 'cache', 'redis', END_NODE_ID]);
+    expect(path.nodes).toEqual([
+      FEATURE_NODE_ID,
+      'storage',
+      'sql',
+      'orm',
+      'raw',
+      'api',
+      'grpc',
+      'cache',
+      'redis',
+      END_NODE_ID,
+    ]);
     const ids = new Set(flowEdges(index).map((e) => e.id));
     for (const edge of path.edges) expect(ids.has(edge)).toBe(true);
   });

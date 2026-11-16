@@ -2,7 +2,13 @@ import { axisScore, optionScore, type Decision, type Option } from '@forkmap/cor
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { CornerDownRight, Flag, Split, Target } from 'lucide-react';
 import { memo, type CSSProperties, type KeyboardEvent } from 'react';
-import { formatCount, formatScore, IMPACT_LABEL, REVERSIBILITY_LABEL, STATUS_LABEL } from '../../model/format';
+import {
+  formatCount,
+  formatScore,
+  IMPACT_LABEL,
+  REVERSIBILITY_LABEL,
+  STATUS_LABEL,
+} from '../../model/format';
 import {
   GROUP,
   GROUP_WIDTH,
@@ -50,7 +56,9 @@ function barStyle(score: number): CSSProperties {
 /** Tiny per-axis bars: the shape of an option's tradeoffs at a glance. */
 export function Fingerprint({ option }: { option: Option }) {
   const priorities = useViewer((s) => s.graph?.priorities ?? []);
-  const label = priorities.map((p) => `${p.label} ${formatScore(axisScore(option, p.axis))}`).join(' · ');
+  const label = priorities
+    .map((p) => `${p.label} ${formatScore(axisScore(option, p.axis))}`)
+    .join(' · ');
   return (
     <span className="fingerprint" title={label} aria-label={label} role="img">
       {priorities.map((priority) => {
@@ -94,7 +102,9 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
       <p className="fm-option-summary">{option.summary}</p>
       <div className="fm-option-foot">
         <span className="fm-option-meta">
-          <span className={`fm-option-tag status-${option.status}`}>{STATUS_LABEL[option.status]}</span>
+          <span className={`fm-option-tag status-${option.status}`}>
+            {STATUS_LABEL[option.status]}
+          </span>
           <FidelityMeter level={option.fidelity} showLabel={false} />
         </span>
         <span className="fm-option-metrics">
@@ -132,9 +142,13 @@ function guidePath(decision: Decision, position: number): string {
 export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
   const decision = useViewer((s) => s.index?.decisions.get(id));
   const unlockedBy = useViewer((s) =>
-    decision?.appliesWhen?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId).join(' or '),
+    decision?.appliesWhen
+      ?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId)
+      .join(' or '),
   );
-  const chosen = useViewer((s) => (s.path.nodes.has(id) ? s.current?.universe.choices[id] : undefined));
+  const chosen = useViewer((s) =>
+    s.path.nodes.has(id) ? s.current?.universe.choices[id] : undefined,
+  );
   const chosenB = useViewer((s) =>
     s.compareB && s.bPath.nodes.has(id) ? s.compareB.choices[id] : undefined,
   );
@@ -162,8 +176,12 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
             className={`fm-guide${option.status === 'pruned' ? ' to-pruned' : ''}`}
           />
         ))}
-        {chosenBAt >= 0 && chosenBAt !== chosenAt ? <path d={guidePath(decision, chosenBAt)} className="fm-guide on-b" /> : null}
-        {chosenAt >= 0 ? <path d={guidePath(decision, chosenAt)} className="fm-guide on-path" /> : null}
+        {chosenBAt >= 0 && chosenBAt !== chosenAt ? (
+          <path d={guidePath(decision, chosenBAt)} className="fm-guide on-b" />
+        ) : null}
+        {chosenAt >= 0 ? (
+          <path d={guidePath(decision, chosenAt)} className="fm-guide on-path" />
+        ) : null}
       </svg>
       <div className="fm-decision-header" style={{ height: groupHeaderHeight(decision) }}>
         <div className="fm-decision-label">

@@ -33,7 +33,9 @@ describe('example graphs', () => {
   it.each(files)('%s marks exactly the computed dominated options as dominated', (file) => {
     const graph = load(file);
     const computed = new Set(computeDominance(graph).map((finding) => finding.option));
-    const authored = graph.decisions.flatMap((d) => d.options).filter((o) => o.status === 'dominated');
+    const authored = graph.decisions
+      .flatMap((d) => d.options)
+      .filter((o) => o.status === 'dominated');
     expect(authored.map((o) => o.id).sort()).toEqual(
       [...computed].filter((id) => authored.some((o) => o.id === id)).sort(),
     );
@@ -85,7 +87,8 @@ describe('Real-time sync', () => {
   const index = indexGraph(graph);
 
   it('is a 40–80 node graph with conditional decisions and constraints', () => {
-    const nodes = graph.decisions.length + graph.decisions.reduce((n, d) => n + d.options.length, 0);
+    const nodes =
+      graph.decisions.length + graph.decisions.reduce((n, d) => n + d.options.length, 0);
     expect(nodes).toBeGreaterThanOrEqual(40);
     expect(nodes).toBeLessThanOrEqual(80);
     expect(graph.decisions.filter((d) => d.appliesWhen).length).toBeGreaterThanOrEqual(3);

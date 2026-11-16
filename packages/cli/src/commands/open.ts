@@ -25,13 +25,19 @@ export const registerOpen: CommandRegistrar = (program, { io }) => {
     .command('open')
     .description('Open a graph in the viewer, served locally on 127.0.0.1')
     .argument('<graph>', 'path to a forkmap graph JSON file')
-    .option('-p, --port <port>', `port to listen on (default ${DEFAULT_PORT}, or a free one)`, parsePort)
+    .option(
+      '-p, --port <port>',
+      `port to listen on (default ${DEFAULT_PORT}, or a free one)`,
+      parsePort,
+    )
     .option('--no-open', 'do not open a browser')
     .option('--no-watch', 'do not reload the viewer when the file changes')
     .action(async (graphPath: string, options: OpenOptions) => {
       const viewer = resolveViewerDir();
       if (!viewer.found) {
-        io.err(style.yellow(`Viewer assets not found at ${viewer.dir}. Build them with \`pnpm build\`.`));
+        io.err(
+          style.yellow(`Viewer assets not found at ${viewer.dir}. Build them with \`pnpm build\`.`),
+        );
       }
       const server = await startServer({
         graphPath,
@@ -78,7 +84,9 @@ export const registerOpen: CommandRegistrar = (program, { io }) => {
           const { default: openBrowser } = await import('open');
           await openBrowser(server.url);
         } catch (error) {
-          io.err(`Could not open a browser: ${error instanceof Error ? error.message : String(error)}`);
+          io.err(
+            `Could not open a browser: ${error instanceof Error ? error.message : String(error)}`,
+          );
         }
       }
 

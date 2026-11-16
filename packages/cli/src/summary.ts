@@ -34,7 +34,9 @@ export function describeIssues(payload: GraphPayload): string {
     lines.push(formatIssues(payload.errors));
   }
   if (payload.warnings.length > 0) {
-    lines.push(style.yellow(`${payload.warnings.length} warning${payload.warnings.length === 1 ? '' : 's'}`));
+    lines.push(
+      style.yellow(`${payload.warnings.length} warning${payload.warnings.length === 1 ? '' : 's'}`),
+    );
     lines.push(formatIssues(payload.warnings));
   }
   return lines.join('\n');

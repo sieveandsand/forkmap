@@ -14,7 +14,8 @@ function setExampleParam(id: string | null): void {
 async function fetchServerPayload(): Promise<GraphPayload | null> {
   try {
     const response = await fetch('/api/graph', { headers: { Accept: 'application/json' } });
-    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return null;
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
+      return null;
     return (await response.json()) as GraphPayload;
   } catch {
     return null;

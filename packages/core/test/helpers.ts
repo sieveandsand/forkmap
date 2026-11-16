@@ -23,7 +23,8 @@ export function option(spec: OptionSpec): Option {
     })),
   };
   const reason =
-    spec.statusReason ?? (status === 'pruned' || status === 'dominated' ? 'test reason' : undefined);
+    spec.statusReason ??
+    (status === 'pruned' || status === 'dominated' ? 'test reason' : undefined);
   if (reason !== undefined) result.statusReason = reason;
   return result;
 }

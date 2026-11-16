@@ -89,7 +89,12 @@ function EvidenceChip({ evidence }: { evidence: Evidence }) {
   return (
     <span className="evidence">
       {evidence.url ? (
-        <a className={`evidence-chip kind-${evidence.kind}`} href={evidence.url} target="_blank" rel="noreferrer noopener">
+        <a
+          className={`evidence-chip kind-${evidence.kind}`}
+          href={evidence.url}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
           {content}
         </a>
       ) : (
@@ -113,7 +118,15 @@ function EvidenceChip({ evidence }: { evidence: Evidence }) {
   );
 }
 
-function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) {
   return (
     <section className="panel-section">
       <h3>
@@ -135,7 +148,11 @@ function constraintLines(index: GraphIndex, optionId: string): ConstraintLine[] 
   const lines: ConstraintLine[] = [];
   for (const constraint of index.constraints) {
     if (constraint.from === optionId) {
-      lines.push({ constraint, relation: constraint.kind === 'requires' ? 'Requires' : 'Excludes', others: constraint.to });
+      lines.push({
+        constraint,
+        relation: constraint.kind === 'requires' ? 'Requires' : 'Excludes',
+        others: constraint.to,
+      });
     } else if (constraint.to.includes(optionId)) {
       lines.push({
         constraint,
@@ -160,11 +177,15 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
   const violated = new Set(
     current ? constraintViolations(index, current.universe.choices).map((v) => v.constraint) : [],
   );
-  const concerns = CONCERN_KINDS.map((kind) => ({ kind, items: option.concerns?.[kind] ?? [] })).filter(
-    (group) => group.items.length > 0,
-  );
+  const concerns = CONCERN_KINDS.map((kind) => ({
+    kind,
+    items: option.concerns?.[kind] ?? [],
+  })).filter((group) => group.items.length > 0);
   const tradeoffs = priorities
-    .map((priority) => ({ priority, tradeoff: option.tradeoffs.find((t) => t.axis === priority.axis) }))
+    .map((priority) => ({
+      priority,
+      tradeoff: option.tradeoffs.find((t) => t.axis === priority.axis),
+    }))
     .filter((row) => row.tradeoff !== undefined);
   const silentAxes = priorities.filter((p) => !option.tradeoffs.some((t) => t.axis === p.axis));
   const score = optionScore(index, option);
@@ -231,7 +252,9 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
                     ×{priority.weight}
                   </span>
                   <ScoreBar value={tradeoff.score} label={`${priority.label} ${tradeoff.score}`} />
-                  <span className={`tradeoff-score ${tradeoff.score > 0 ? 'is-pos' : tradeoff.score < 0 ? 'is-neg' : ''}`}>
+                  <span
+                    className={`tradeoff-score ${tradeoff.score > 0 ? 'is-pos' : tradeoff.score < 0 ? 'is-neg' : ''}`}
+                  >
                     {formatScore(tradeoff.score)}
                   </span>
                 </div>
@@ -246,7 +269,9 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
           )}
         </ul>
         {silentAxes.length ? (
-          <p className="muted small">No claim on {silentAxes.map((p) => p.label).join(', ')} (scored neutral).</p>
+          <p className="muted small">
+            No claim on {silentAxes.map((p) => p.label).join(', ')} (scored neutral).
+          </p>
         ) : null}
       </Section>
 
@@ -341,9 +366,12 @@ function DecisionDetail({ decision }: { decision: Decision }) {
         <p className="panel-question">{decision.question}</p>
         <div className="panel-badges">
           <span className={`chip impact-${decision.impact}`}>
-            <span className={`impact-dot impact-${decision.impact}`} aria-hidden /> {IMPACT_LABEL[decision.impact]}
+            <span className={`impact-dot impact-${decision.impact}`} aria-hidden />{' '}
+            {IMPACT_LABEL[decision.impact]}
           </span>
-          <span className={`chip reversibility-${decision.reversibility}`}>{REVERSIBILITY_LABEL[decision.reversibility]}</span>
+          <span className={`chip reversibility-${decision.reversibility}`}>
+            {REVERSIBILITY_LABEL[decision.reversibility]}
+          </span>
         </div>
       </div>
       {parent && decision.appliesWhen ? (
@@ -381,9 +409,17 @@ function DecisionDetail({ decision }: { decision: Decision }) {
             ))}
           </div>
           {decision.options.map((option) => (
-            <div role="row" key={option.id} className={`matrix-row status-${option.status}${chosen === option.id ? ' is-current' : ''}`}>
+            <div
+              role="row"
+              key={option.id}
+              className={`matrix-row status-${option.status}${chosen === option.id ? ' is-current' : ''}`}
+            >
               <span role="cell" className="matrix-option">
-                <button type="button" className="matrix-option-button" onClick={() => activateNode(option.id)}>
+                <button
+                  type="button"
+                  className="matrix-option-button"
+                  onClick={() => activateNode(option.id)}
+                >
                   <span className="matrix-option-title">{option.title}</span>
                   <StatusBadge status={option.status} compact />
                 </button>
@@ -391,7 +427,12 @@ function DecisionDetail({ decision }: { decision: Decision }) {
               {priorities.map((p) => {
                 const score = axisScore(option, p.axis);
                 return (
-                  <span role="cell" key={p.axis} className={`matrix-cell score-${score}`} aria-label={`${p.label} ${score}`}>
+                  <span
+                    role="cell"
+                    key={p.axis}
+                    className={`matrix-cell score-${score}`}
+                    aria-label={`${p.label} ${score}`}
+                  >
                     {formatScore(score)}
                   </span>
                 );
@@ -451,7 +492,8 @@ function OverviewDetail() {
           </div>
         </dl>
         <p className="muted small">
-          {plural(conditional, 'conditional decision')} · {plural(graph.constraints?.length ?? 0, 'constraint')}
+          {plural(conditional, 'conditional decision')} ·{' '}
+          {plural(graph.constraints?.length ?? 0, 'constraint')}
           {graph.repo ? ` · repo ${graph.repo.name}` : ''}
         </p>
       </Section>
@@ -482,7 +524,9 @@ function OverviewDetail() {
           </ul>
         </Section>
       ) : null}
-      {payload?.source ? <p className="panel-source mono">{payload.source.path ?? payload.source.name}</p> : null}
+      {payload?.source ? (
+        <p className="panel-source mono">{payload.source.path ?? payload.source.name}</p>
+      ) : null}
     </>
   );
 }
@@ -513,7 +557,11 @@ export function DetailPanel() {
     <aside className="panel" aria-labelledby="panel-title">
       <div className="panel-bar">
         <span className="panel-kind">
-          {selection.kind === 'option' ? 'Option' : selection.kind === 'decision' ? 'Decision' : 'Overview'}
+          {selection.kind === 'option'
+            ? 'Option'
+            : selection.kind === 'decision'
+              ? 'Decision'
+              : 'Overview'}
         </span>
         {option ? <Fingerprint option={option} /> : null}
         <IconButton label="Close panel" onClick={closePanel} className="panel-close">

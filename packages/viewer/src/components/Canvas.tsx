@@ -104,7 +104,8 @@ function neighbor(id: string, key: string): string | undefined {
     const at = pathNodes.indexOf(id);
     return at === -1 ? undefined : pathNodes[at + offset];
   };
-  const firstEdge = (match: (e: LayoutResult['edges'][number]) => boolean) => layout.edges.find(match);
+  const firstEdge = (match: (e: LayoutResult['edges'][number]) => boolean) =>
+    layout.edges.find(match);
   if (id === FEATURE_NODE_ID) return key === 'ArrowRight' ? index.sequence[0] : undefined;
   if (id === END_NODE_ID) return key === 'ArrowLeft' ? along(-1) : undefined;
   const decision = index.decisions.get(id);

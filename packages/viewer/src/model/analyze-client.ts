@@ -10,7 +10,9 @@ const pending = new Map<number, { resolve: (a: Analysis) => void; reject: (e: Er
 function getWorker(): Worker | null {
   if (worker !== undefined) return worker;
   try {
-    worker = new Worker(new URL('../worker/analysis.worker.ts', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('../worker/analysis.worker.ts', import.meta.url), {
+      type: 'module',
+    });
     worker.addEventListener('message', (event: MessageEvent<Reply>) => {
       const reply = event.data;
       const entry = pending.get(reply.id);

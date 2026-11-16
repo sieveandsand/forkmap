@@ -128,7 +128,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     }
     if (await serveStatic(viewerDir, path, method, res)) return;
     if (path === '/' || path === '/index.html') {
-      res.writeHead(503, { ...BASE_HEADERS, ...HTML_SECURITY_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(503, {
+        ...BASE_HEADERS,
+        ...HTML_SECURITY_HEADERS,
+        'Content-Type': 'text/plain; charset=utf-8',
+      });
       res.end(`forkmap viewer assets were not found in ${viewerDir}. Run \`pnpm build\` first.`);
       return;
     }

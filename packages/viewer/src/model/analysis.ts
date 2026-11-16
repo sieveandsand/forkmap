@@ -20,7 +20,9 @@ export interface Analysis {
 }
 
 interface ElkLike {
-  layout: (graph: ReturnType<typeof buildElkGraph>['graph']) => Promise<ReturnType<typeof buildElkGraph>['graph']>;
+  layout: (
+    graph: ReturnType<typeof buildElkGraph>['graph'],
+  ) => Promise<ReturnType<typeof buildElkGraph>['graph']>;
 }
 
 /** Layout and ranking: the two expensive steps, run once per graph (in a worker when possible). */

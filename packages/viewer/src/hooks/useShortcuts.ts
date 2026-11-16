@@ -7,7 +7,11 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /** Global single-key shortcuts. Arrow-key navigation lives on the canvas. */
-export function useShortcuts(actions: { fit: () => void; zoomIn: () => void; zoomOut: () => void }): void {
+export function useShortcuts(actions: {
+  fit: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+}): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const state = useViewer.getState();

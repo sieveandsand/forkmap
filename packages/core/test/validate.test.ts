@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatIssues, parseGraphJson, validateGraph, assertGraph, GraphValidationError } from '../src/index.js';
+import {
+  formatIssues,
+  parseGraphJson,
+  validateGraph,
+  assertGraph,
+  GraphValidationError,
+} from '../src/index.js';
 import { decision, graph } from './helpers.js';
 
 function errorsOf(input: unknown) {
@@ -79,7 +85,9 @@ describe('validateGraph', () => {
   it('detects cycles between conditional decisions', () => {
     const g = graph([decision('d1', ['a', 'b'], ['c']), decision('d2', ['c', 'd'], ['a'])]);
     const errors = errorsOf(g);
-    expect(errors).toContain('decisions["d1"].appliesWhen: conditional decisions form a cycle: d1 → d2 → d1');
+    expect(errors).toContain(
+      'decisions["d1"].appliesWhen: conditional decisions form a cycle: d1 → d2 → d1',
+    );
   });
 
   it('validates constraint references', () => {
@@ -97,8 +105,15 @@ describe('validateGraph', () => {
   });
 
   it('allows at most one chosen option per decision', () => {
-    const g = graph([decision('d1', [{ id: 'a', status: 'chosen' }, { id: 'b', status: 'chosen' }])]);
-    expect(errorsOf(g)).toEqual(['decisions["d1"]: has 2 chosen options; at most one can be chosen']);
+    const g = graph([
+      decision('d1', [
+        { id: 'a', status: 'chosen' },
+        { id: 'b', status: 'chosen' },
+      ]),
+    ]);
+    expect(errorsOf(g)).toEqual([
+      'decisions["d1"]: has 2 chosen options; at most one can be chosen',
+    ]);
   });
 
   it('warns about candidates that another option beats on every axis', () => {

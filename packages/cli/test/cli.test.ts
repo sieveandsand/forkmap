@@ -16,9 +16,14 @@ function capture(): Io & { stdout: string[]; stderr: string[] } {
 describe('forkmap validate', () => {
   it('accepts the example graphs', async () => {
     const io = capture();
-    const code = await run(['node', 'forkmap', 'validate', join(examples, 'realtime-sync.forkmap.json')], io);
+    const code = await run(
+      ['node', 'forkmap', 'validate', join(examples, 'realtime-sync.forkmap.json')],
+      io,
+    );
     expect(code).toBe(0);
-    expect(io.stdout.join('\n')).toMatch(/12 decisions · 41 options · [\d,]+ universes · \d+ contenders/);
+    expect(io.stdout.join('\n')).toMatch(
+      /12 decisions · 41 options · [\d,]+ universes · \d+ contenders/,
+    );
   });
 
   it('fails with readable errors for an invalid graph', async () => {
@@ -35,7 +40,10 @@ describe('forkmap validate', () => {
 
   it('prints machine-readable results with --json', async () => {
     const io = capture();
-    const code = await run(['node', 'forkmap', 'validate', '--json', join(dir(), 'missing.json')], io);
+    const code = await run(
+      ['node', 'forkmap', 'validate', '--json', join(dir(), 'missing.json')],
+      io,
+    );
     expect(code).toBe(1);
     const result = JSON.parse(io.stdout.join('')) as { ok: boolean; errors: { message: string }[] };
     expect(result.ok).toBe(false);

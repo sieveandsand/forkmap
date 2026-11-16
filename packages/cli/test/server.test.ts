@@ -47,7 +47,11 @@ describe('forkmap server', () => {
     expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     const response = await fetch(`${server.url}/api/graph`);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    const body = (await response.json()) as { status: string; graph: { id: string }; version: number };
+    const body = (await response.json()) as {
+      status: string;
+      graph: { id: string };
+      version: number;
+    };
     expect(body.status).toBe('ok');
     expect(body.graph.id).toBe('caiman-growing-boards');
     expect(body.version).toBe(1);
@@ -74,7 +78,12 @@ describe('forkmap server', () => {
   });
 
   it('never serves files outside the viewer directory', async () => {
-    for (const path of ['/../secret.txt', '/%2e%2e/secret.txt', '/..%2fsecret.txt', '/assets/..%2f..%2fsecret.txt']) {
+    for (const path of [
+      '/../secret.txt',
+      '/%2e%2e/secret.txt',
+      '/..%2fsecret.txt',
+      '/assets/..%2f..%2fsecret.txt',
+    ]) {
       const response = await rawGet(server.port, path);
       expect(response.body).not.toContain('top secret');
     }
@@ -120,7 +129,9 @@ describe('forkmap server', () => {
     await waitFor('event: graph');
     expect(text).toContain('"status":"ok"');
     controller.abort();
-    const body = (await (await fetch(`${server.url}/api/graph`)).json()) as { graph: { title: string } };
+    const body = (await (await fetch(`${server.url}/api/graph`)).json()) as {
+      graph: { title: string };
+    };
     expect(body.graph.title).toBe('Renamed');
   });
 });

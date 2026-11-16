@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { forwardRef } from 'react';
-import { FIDELITY_DESCRIPTION, FIDELITY_LABEL, FIDELITY_STEP, STATUS_LABEL } from '../../model/format';
+import {
+  FIDELITY_DESCRIPTION,
+  FIDELITY_LABEL,
+  FIDELITY_STEP,
+  STATUS_LABEL,
+} from '../../model/format';
 
 export const STATUS_ICON: Record<OptionStatus, LucideIcon> = {
   chosen: CircleCheck,
@@ -20,7 +25,13 @@ export const STATUS_ICON: Record<OptionStatus, LucideIcon> = {
   pruned: CircleSlash,
 };
 
-export function StatusBadge({ status, compact = false }: { status: OptionStatus; compact?: boolean }) {
+export function StatusBadge({
+  status,
+  compact = false,
+}: {
+  status: OptionStatus;
+  compact?: boolean;
+}) {
   const Icon = STATUS_ICON[status];
   return (
     <span className={`status-badge status-${status}${compact ? ' is-compact' : ''}`}>
@@ -30,10 +41,20 @@ export function StatusBadge({ status, compact = false }: { status: OptionStatus;
   );
 }
 
-export function FidelityMeter({ level, showLabel = true }: { level: FidelityLevel; showLabel?: boolean }) {
+export function FidelityMeter({
+  level,
+  showLabel = true,
+}: {
+  level: FidelityLevel;
+  showLabel?: boolean;
+}) {
   const step = FIDELITY_STEP[level];
   return (
-    <span className="fidelity" title={FIDELITY_DESCRIPTION[level]} aria-label={`${level} ${FIDELITY_LABEL[level]}`}>
+    <span
+      className="fidelity"
+      title={FIDELITY_DESCRIPTION[level]}
+      aria-label={`${level} ${FIDELITY_LABEL[level]}`}
+    >
       <span className="fidelity-level">{level}</span>
       <span className="fidelity-bars" aria-hidden>
         {[1, 2, 3, 4].map((i) => (
@@ -61,11 +82,17 @@ export function ScoreBar({
   const width = max === 0 ? 0 : (Math.abs(clamped) / max) * 50;
   const sign = clamped > 0 ? 'pos' : clamped < 0 ? 'neg' : 'zero';
   return (
-    <span className={`score-bar${tone ? ` tone-${tone}` : ''}`} role="img" aria-label={label ?? `score ${value}`}>
+    <span
+      className={`score-bar${tone ? ` tone-${tone}` : ''}`}
+      role="img"
+      aria-label={label ?? `score ${value}`}
+    >
       <span className="score-bar-axis" />
       <span
         className={`score-bar-fill is-${sign}`}
-        style={clamped >= 0 ? { left: '50%', width: `${width}%` } : { right: '50%', width: `${width}%` }}
+        style={
+          clamped >= 0 ? { left: '50%', width: `${width}%` } : { right: '50%', width: `${width}%` }
+        }
       />
     </span>
   );

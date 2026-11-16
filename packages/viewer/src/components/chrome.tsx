@@ -1,5 +1,14 @@
 import { Command } from 'cmdk';
-import { Columns2, CornerDownRight, Keyboard, Moon, PanelLeft, Search, Split, Sun } from 'lucide-react';
+import {
+  Columns2,
+  CornerDownRight,
+  Keyboard,
+  Moon,
+  PanelLeft,
+  Search,
+  Split,
+  Sun,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { STATUS_LABEL } from '../model/format';
 import { useViewer } from '../state/store';
@@ -13,7 +22,13 @@ export function Logo() {
   return (
     <svg className="logo" viewBox="0 0 32 32" aria-hidden>
       <rect width="32" height="32" rx="8" className="logo-bg" />
-      <g fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="logo-stroke">
+      <g
+        fill="none"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="logo-stroke"
+      >
         <path d="M9 16h5" />
         <path d="M14 16c3 0 3-6 7-6" />
         <path d="M14 16c3 0 3 6 7 6" />
@@ -52,7 +67,11 @@ export function TopBar() {
         </a>
         {ready ? (
           <Tooltip content={railOpen ? 'Hide universes  [' : 'Show universes  ['}>
-            <IconButton label="Toggle universes panel" active={railOpen} onClick={() => setRailOpen(!railOpen)}>
+            <IconButton
+              label="Toggle universes panel"
+              active={railOpen}
+              onClick={() => setRailOpen(!railOpen)}
+            >
               <PanelLeft size={15} />
             </IconButton>
           </Tooltip>
@@ -97,7 +116,10 @@ export function TopBar() {
           </>
         ) : null}
         <Tooltip content={`${theme === 'dark' ? 'Light' : 'Dark'} theme  T`}>
-          <IconButton label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          <IconButton
+            label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </IconButton>
         </Tooltip>
@@ -149,7 +171,11 @@ export function SearchPalette() {
                 keywords={[decision.question]}
                 onSelect={() => go('decision', id)}
               >
-                {decision.appliesWhen ? <CornerDownRight size={14} aria-hidden /> : <Split size={14} aria-hidden />}
+                {decision.appliesWhen ? (
+                  <CornerDownRight size={14} aria-hidden />
+                ) : (
+                  <Split size={14} aria-hidden />
+                )}
                 <span className="palette-item-text">
                   <span>{decision.title}</span>
                   <span className="muted">{decision.question}</span>
@@ -167,7 +193,11 @@ export function SearchPalette() {
                 <Command.Item
                   key={option.id}
                   value={`option ${option.id} ${option.title}`}
-                  keywords={[option.summary, decision?.title ?? '', ...option.tradeoffs.map((t) => t.claim)]}
+                  keywords={[
+                    option.summary,
+                    decision?.title ?? '',
+                    ...option.tradeoffs.map((t) => t.claim),
+                  ]}
                   onSelect={() => go('option', option.id)}
                 >
                   <Icon size={14} aria-hidden className={`status-icon status-${option.status}`} />
@@ -175,7 +205,9 @@ export function SearchPalette() {
                     <span>{option.title}</span>
                     <span className="muted">{decision?.title}</span>
                   </span>
-                  <span className={`palette-status status-${option.status}`}>{STATUS_LABEL[option.status]}</span>
+                  <span className={`palette-status status-${option.status}`}>
+                    {STATUS_LABEL[option.status]}
+                  </span>
                 </Command.Item>
               );
             });

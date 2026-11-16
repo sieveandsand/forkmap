@@ -160,7 +160,9 @@ export const useViewer = create<ViewerState>()((set, get) => ({
           bPath = pathOf(index, compareB);
         }
         const selection =
-          live && previous.selection && stillExists(index, previous.selection) ? previous.selection : null;
+          live && previous.selection && stillExists(index, previous.selection)
+            ? previous.selection
+            : null;
         set({
           phase: 'ready',
           payload,
@@ -177,7 +179,11 @@ export const useViewer = create<ViewerState>()((set, get) => ({
           compareB,
           bPath,
           selection,
-          panel: selection ? previous.panel : previous.panel === 'compare' && compareB ? 'compare' : null,
+          panel: selection
+            ? previous.panel
+            : previous.panel === 'compare' && compareB
+              ? 'compare'
+              : null,
         });
       },
       (error: unknown) => {
@@ -201,6 +207,20 @@ export const useViewer = create<ViewerState>()((set, get) => ({
       return;
     }
     const next = { ...picks, [decision]: optionId };
+    // Picking inside a conditional decision also picks what unlocks it, up the parent chain.
+    const choices = get().current?.universe.choices ?? {};
+    let child = decision;
+    let parent = index.parentOf.get(child);
+    while (parent !== undefined) {
+      const unlocking = index.decisions.get(child)?.appliesWhen ?? [];
+      const chosen = next[parent] ?? choices[parent];
+      if (chosen === undefined || !unlocking.includes(chosen)) {
+        const live = unlocking.find((id) => index.options.get(id)?.status !== 'pruned');
+        if (live !== undefined) next[parent] = live;
+      }
+      child = parent;
+      parent = index.parentOf.get(child);
+    }
     set({ picks: next, ...solveFor(index, next) });
   },
 
@@ -217,7 +237,8 @@ export const useViewer = create<ViewerState>()((set, get) => ({
     set({ picks: {}, ...solveFor(index, {}) });
   },
 
-  select: (selection) => set({ selection, panel: selection ? 'detail' : get().panel === 'detail' ? null : get().panel }),
+  select: (selection) =>
+    set({ selection, panel: selection ? 'detail' : get().panel === 'detail' ? null : get().panel }),
 
   openCompare: (b) => {
     const { index, ranking, current } = get();

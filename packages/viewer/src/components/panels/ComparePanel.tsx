@@ -39,7 +39,8 @@ export function ComparePanel() {
   const [showSame, setShowSame] = useState(false);
 
   const comparison = useMemo(
-    () => (index && current && compareB ? compareUniverses(index, current.universe, compareB) : null),
+    () =>
+      index && current && compareB ? compareUniverses(index, current.universe, compareB) : null,
     [index, current, compareB],
   );
   const choices = useMemo(() => {
@@ -77,7 +78,13 @@ export function ComparePanel() {
             <span className="side-label">
               <span className="side-swatch" aria-hidden /> A · current
             </span>
-            <strong>{aKey === recommendedKey ? 'Recommended' : aRank ? `Universe #${aRank}` : 'Custom universe'}</strong>
+            <strong>
+              {aKey === recommendedKey
+                ? 'Recommended'
+                : aRank
+                  ? `Universe #${aRank}`
+                  : 'Custom universe'}
+            </strong>
             <span className="side-score">{formatScore(comparison.weighted.a, 2)}</span>
           </div>
           <Tooltip content="Swap A and B">
@@ -98,7 +105,9 @@ export function ComparePanel() {
                   if (next) setCompareB(next.universe);
                 }}
               >
-                {choices.some((u) => u.key === bKey) ? null : <option value={bKey}>Custom universe</option>}
+                {choices.some((u) => u.key === bKey) ? null : (
+                  <option value={bKey}>Custom universe</option>
+                )}
                 {choices.map((u) => (
                   <option key={u.key} value={u.key}>
                     {universeLabel(u, recommendedKey)}
@@ -135,13 +144,21 @@ export function ComparePanel() {
                   <span className="muted"> ×{axis.weight}</span>
                 </span>
                 <span className="axis-compare-bars" role="cell">
-                  <span className="hbar side-a" style={{ width: `${(Math.max(0, axis.a) / maxAbs) * 100}%` }} />
-                  <span className="hbar side-b" style={{ width: `${(Math.max(0, axis.b) / maxAbs) * 100}%` }} />
+                  <span
+                    className="hbar side-a"
+                    style={{ width: `${(Math.max(0, axis.a) / maxAbs) * 100}%` }}
+                  />
+                  <span
+                    className="hbar side-b"
+                    style={{ width: `${(Math.max(0, axis.b) / maxAbs) * 100}%` }}
+                  />
                 </span>
                 <span className="axis-compare-values" role="cell">
                   <span className="value-a">{formatScore(axis.a)}</span>
                   <span className="value-b">{formatScore(axis.b)}</span>
-                  <span className={`delta ${axis.delta > 0 ? 'is-pos' : axis.delta < 0 ? 'is-neg' : ''}`}>
+                  <span
+                    className={`delta ${axis.delta > 0 ? 'is-pos' : axis.delta < 0 ? 'is-neg' : ''}`}
+                  >
                     {axis.delta === 0 ? '=' : formatScore(axis.delta)}
                   </span>
                 </span>
@@ -158,7 +175,9 @@ export function ComparePanel() {
           <ul className="diff-list">
             {changed.map((diff) => (
               <li key={diff.decision} className={`diff kind-${diff.kind}`}>
-                <span className="diff-decision">{index.decisions.get(diff.decision)?.title ?? diff.decision}</span>
+                <span className="diff-decision">
+                  {index.decisions.get(diff.decision)?.title ?? diff.decision}
+                </span>
                 <span className="diff-options">
                   <span className="diff-a">
                     <OptionName id={diff.a} />
@@ -173,7 +192,10 @@ export function ComparePanel() {
                 {diff.axisDeltas.length ? (
                   <span className="diff-deltas">
                     {diff.axisDeltas.map((d) => (
-                      <span key={d.axis} className={`delta-chip ${d.delta > 0 ? 'is-pos' : 'is-neg'}`}>
+                      <span
+                        key={d.axis}
+                        className={`delta-chip ${d.delta > 0 ? 'is-pos' : 'is-neg'}`}
+                      >
                         {formatScore(d.delta)} {priorities.get(d.axis) ?? d.axis}
                       </span>
                     ))}
@@ -186,7 +208,12 @@ export function ComparePanel() {
           </ul>
           {same.length ? (
             <>
-              <button type="button" className="disclosure" aria-expanded={showSame} onClick={() => setShowSame(!showSame)}>
+              <button
+                type="button"
+                className="disclosure"
+                aria-expanded={showSame}
+                onClick={() => setShowSame(!showSame)}
+              >
                 <ChevronDown size={13} aria-hidden className={showSame ? 'is-open' : undefined} />
                 {plural(same.length, 'shared decision')}
               </button>
@@ -194,7 +221,9 @@ export function ComparePanel() {
                 <ul className="diff-list is-same">
                   {same.map((diff) => (
                     <li key={diff.decision} className="diff kind-same">
-                      <span className="diff-decision">{index.decisions.get(diff.decision)?.title ?? diff.decision}</span>
+                      <span className="diff-decision">
+                        {index.decisions.get(diff.decision)?.title ?? diff.decision}
+                      </span>
                       <span className="diff-options">
                         <OptionName id={diff.a} />
                       </span>
@@ -207,8 +236,8 @@ export function ComparePanel() {
         </section>
         <p className="muted small compare-legend">
           <span className="legend-swatch side-a" aria-hidden /> A is drawn in the accent colour,{' '}
-          <span className="legend-swatch side-b" aria-hidden /> B in amber where it diverges. Click options on the canvas to
-          change A.
+          <span className="legend-swatch side-b" aria-hidden /> B in amber where it diverges. Click
+          options on the canvas to change A.
         </p>
       </div>
     </aside>

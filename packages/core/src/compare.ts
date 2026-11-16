@@ -57,7 +57,8 @@ export function compareUniverses(index: GraphIndex, a: Universe, b: Universe): U
       const right = optionB === undefined ? undefined : index.options.get(optionB);
       for (const priority of index.priorities) {
         const delta =
-          (right ? axisScore(right, priority.axis) : 0) - (left ? axisScore(left, priority.axis) : 0);
+          (right ? axisScore(right, priority.axis) : 0) -
+          (left ? axisScore(left, priority.axis) : 0);
         if (delta !== 0) axisDeltas.push({ axis: priority.axis, delta });
       }
     }

@@ -95,3 +95,53 @@ it('resets exploration when a different server graph replaces the invalid graph'
     graphGeneration: generation + 1,
   });
 });
+
+it('shows derived budget pruning and refuses the same options the solver excludes', async () => {
+  const g = graph([decision('d', ['a', 'b'])], {
+    budgets: [
+      {
+        id: 'memory',
+        label: 'Memory',
+        decision: 'd',
+        axis: 'speed',
+        metric: 'memory',
+        operator: '<=',
+        value: 1,
+        unit: 'KiB',
+        description: 'One option only.',
+      },
+    ],
+  });
+  g.decisions[0]!.options[0]!.measurements = [
+    {
+      metric: 'memory',
+      value: 2,
+      unit: 'KiB',
+      basis: 'documented',
+      evidence: [{ kind: 'repo', ref: 'Fixed allocation' }],
+    },
+  ];
+  g.decisions[0]!.options[1]!.measurements = [
+    {
+      metric: 'memory',
+      value: 1,
+      unit: 'KiB',
+      basis: 'documented',
+      evidence: [{ kind: 'repo', ref: 'Fixed allocation' }],
+    },
+  ];
+  const payload: GraphPayload = {
+    status: 'ok',
+    graph: g,
+    warnings: [],
+    source: { name: 'budget.json' },
+  };
+  useViewer.getState().showPayload(payload, 'file');
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  expect(useViewer.getState().graph?.decisions[0]?.options[0]?.status).toBe('pruned');
+  expect(useViewer.getState().current?.universe.choices.d).toBe('b');
+  useViewer.getState().pick('a');
+  expect(useViewer.getState().notice?.text).toContain('is pruned');
+  expect(useViewer.getState().current?.universe.choices.d).toBe('b');
+  expect(g.decisions[0]!.options[0]!.status).toBe('candidate');
+});

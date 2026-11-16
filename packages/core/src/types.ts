@@ -1,5 +1,7 @@
 import type { z } from 'zod';
 import type {
+  BudgetSchema,
+  BudgetMeasurementSchema,
   CONCERN_KINDS,
   ConstraintSchema,
   DecisionSchema,
@@ -17,6 +19,8 @@ import type {
   TradeoffSchema,
 } from './schema.js';
 
+export type Budget = z.infer<typeof BudgetSchema>;
+export type BudgetMeasurement = z.infer<typeof BudgetMeasurementSchema>;
 export type ForkGraph = z.infer<typeof GraphSchema>;
 export type Decision = z.infer<typeof DecisionSchema>;
 export type Option = z.infer<typeof OptionSchema>;

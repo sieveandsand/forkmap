@@ -1,0 +1,1414 @@
+{
+  "schema": "forkmap.graph/v2",
+  "id": "s32k344-keyless-entry",
+  "title": "S32K344 · Wireless keyless entry",
+  "feature": {
+    "request": "Add wireless keyless entry to an NXP S32K344 automotive zonal controller, with deliberate proximity defense, low parked current and a recoverable credential lifecycle.",
+    "context": "Architecture exploration, not a production design or certification. NXP public sources checked 2026-11-16; part variants, restricted radio documentation and software licenses need supplier confirmation. Ordinal scores and recommendations are engineering judgments. Current estimates are unverified; no prototype has been measured. The S32K344 is the controller, not an integrated BLE/UWB radio. Per-decision limits prune known violations. Estimates remain unverified; this graph does not compute system-wide resource totals."
+  },
+  "domainPacks": ["embedded"],
+  "priorities": [
+    {
+      "axis": "correctness-safety",
+      "label": "Correctness and safety",
+      "weight": 5,
+      "category": "correctness-safety"
+    },
+    {
+      "axis": "unlock-latency",
+      "label": "Unlock latency",
+      "weight": 4,
+      "category": "performance",
+      "description": "Project-specific axis: end-to-end user intent to authorized unlock; latency target must be measured on the vehicle."
+    },
+    {
+      "axis": "operability",
+      "label": "Operability",
+      "weight": 3,
+      "category": "operability"
+    },
+    {
+      "axis": "delivery-effort",
+      "label": "Delivery effort",
+      "weight": 2,
+      "category": "delivery-effort"
+    },
+    {
+      "axis": "risk",
+      "label": "Risk",
+      "weight": 5,
+      "category": "risk"
+    },
+    {
+      "axis": "embedded.power",
+      "label": "Power budget",
+      "weight": 5,
+      "category": "resource-footprint"
+    },
+    {
+      "axis": "embedded.flash-ram",
+      "label": "Flash / RAM",
+      "weight": 3,
+      "category": "resource-footprint"
+    },
+    {
+      "axis": "embedded.determinism",
+      "label": "Real-time determinism",
+      "weight": 4,
+      "category": "performance"
+    },
+    {
+      "axis": "embedded.unit-cost",
+      "label": "Volume unit cost",
+      "weight": 2,
+      "category": "resource-footprint"
+    },
+    {
+      "axis": "embedded.certification",
+      "label": "Certification considerations",
+      "weight": 4,
+      "category": "risk"
+    },
+    {
+      "axis": "embedded.supply-chain",
+      "label": "Supply chain",
+      "weight": 2,
+      "category": "risk"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "access",
+      "title": "Access technology",
+      "question": "Which credentials and radios unlock the vehicle?",
+      "whyItMatters": "This choice determines phone compatibility, fob fallback, antenna placement and the attack surface.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "access-lf",
+          "title": "UHF / LF passive entry",
+          "summary": "Keep a dedicated fob: LF challenge and UHF response. Select the vehicle UHF receiver and market frequency plan with the supplier.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "delivery-effort",
+              "score": 2,
+              "claim": "A conventional fob path limits phone ecosystem integration.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A conventional fob path limits phone ecosystem integration."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP NCF29A1MHN product page, Overview; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/products/security-and-authentication/secure-car-access/tiny-single-chip-passive-keyless-entry-go-solution:NCF29A1MHN",
+                  "note": "NCF29A1 combines a PKE LF interface, UHF transmitter and security transponder on the fob side. A compatible vehicle-side UHF receiver remains to be selected."
+                }
+              ]
+            },
+            {
+              "axis": "risk",
+              "score": -1,
+              "claim": "A cryptographically valid relayed response is not proof that the fob is nearby.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A cryptographically valid relayed response is not proof that the fob is nearby."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.unit-cost",
+              "score": 1,
+              "claim": "Fewer digital-key radio nodes may reduce the BOM; no supplier quote exists.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Fewer digital-key radio nodes may reduce the BOM; no supplier quote exists."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "access-digital",
+          "title": "BLE / UWB digital key",
+          "summary": "Use a KW45-class BLE companion for discovery and NCJ29D6 UWB anchors for proximity; S32K344 remains the zonal controller.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "correctness-safety",
+              "score": 2,
+              "claim": "Authenticated ranging supplies proximity evidence beyond BLE signal strength.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Authenticated ranging supplies proximity evidence beyond BLE signal strength."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP NCJ29D6 fact sheet Rev. 2 (2025), Product specifications",
+                  "url": "https://www.nxp.com/docs/en/fact-sheet/NCJ29D6UWBFS.pdf",
+                  "note": "NCJ29D6 supports IEEE 802.15.4z UWB ranging, has an integrated CAN FD controller, and offers separately available MAC software. No claim of complete-vehicle certification follows."
+                }
+              ]
+            },
+            {
+              "axis": "delivery-effort",
+              "score": -1,
+              "claim": "Phone interoperability, credential lifecycle and radio firmware add integration work.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Phone interoperability, credential lifecycle and radio firmware add integration work."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP KW45 product page, Features / Communication interfaces; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/products/KW45#features",
+                  "note": "KW45 provides Bluetooth LE, LPSPI and LPUART; CAN FD availability depends on the selected orderable variant. Verify the final variant and firmware release."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.supply-chain",
+              "score": -1,
+              "claim": "Two radio families and restricted documentation create sourcing and enablement dependencies.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Two radio families and restricted documentation create sourcing and enablement dependencies."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "access-hybrid",
+          "title": "Hybrid digital key + fob",
+          "summary": "Offer BLE/UWB phone access with a separate LF/UHF fob path. Explicitly gate the weaker fallback so it cannot bypass proximity policy.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "A second credential path improves serviceability and phone-loss recovery.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A second credential path improves serviceability and phone-loss recovery."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP Digital Key Reference Design block diagram, vehicle/access ECU interfaces; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/assets/block-diagram/en/DIGITAL-KEY-RD.pdf",
+                  "note": "The reference architecture shows separate BLE/UWB nodes and an access ECU connected through CAN FD. It is an architectural reference, not a validated S32K344 implementation."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.unit-cost",
+              "score": -2,
+              "claim": "Duplicate antennas, radios and validation raise volume cost; estimate only.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Duplicate antennas, radios and validation raise volume cost; estimate only."
+                }
+              ]
+            },
+            {
+              "axis": "risk",
+              "score": -1,
+              "claim": "The fallback policy can defeat the stronger path if downgrade is automatic.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. The fallback policy can defeat the stronger path if downgrade is automatic."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lf-policy",
+      "title": "Fob fallback policy",
+      "question": "When may the LF/UHF path authorize entry?",
+      "whyItMatters": "Only relevant for architectures retaining a fob. Authenticity and proximity are separate properties.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "lf-confirm",
+          "title": "Button-confirmed fallback",
+          "summary": "Require an explicit fob action for fallback; retain mechanical emergency entry as a separate vehicle requirement.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "risk",
+              "score": 1,
+              "claim": "User intent reduces unattended passive relay exposure; it does not make RF relays impossible.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. User intent reduces unattended passive relay exposure; it does not make RF relays impossible."
+                }
+              ]
+            },
+            {
+              "axis": "unlock-latency",
+              "score": -1,
+              "claim": "The user must press a button rather than walk up hands-free.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. The user must press a button rather than walk up hands-free."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "lf-passive",
+          "title": "Passive fob with motion timeout",
+          "summary": "Permit passive entry while the fob is recently moving, with a sleep timeout and retry limits.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "unlock-latency",
+              "score": 2,
+              "claim": "Passive entry preserves walk-up convenience.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Passive entry preserves walk-up convenience."
+                }
+              ]
+            },
+            {
+              "axis": "risk",
+              "score": -2,
+              "claim": "Motion timeout is a mitigation, not distance bounding; residual relay exposure requires explicit threat acceptance.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Motion timeout is a mitigation, not distance bounding; residual relay exposure requires explicit threat acceptance."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": [
+              "Validate motion sensor failure and timeout bypass; never describe this as relay-proof."
+            ]
+          }
+        }
+      ],
+      "appliesWhen": ["access-lf", "access-hybrid"]
+    },
+    {
+      "id": "anchor-topology",
+      "title": "Digital-key radio placement",
+      "question": "Where do the BLE/UWB nodes live?",
+      "whyItMatters": "Antenna geometry and vehicle body shielding can dominate ranging quality more than MCU choice.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "anchors-distributed",
+          "title": "Distributed door / cabin anchors",
+          "summary": "Place radio nodes near the exterior and cabin zones; carry timestamped results to the zonal controller.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness-safety",
+              "score": 2,
+              "claim": "Multiple observation locations support inside/outside discrimination; vehicle calibration is still required.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Multiple observation locations support inside/outside discrimination; vehicle calibration is still required."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP NCJ29D6 fact sheet Rev. 2 (2025), Product specifications",
+                  "url": "https://www.nxp.com/docs/en/fact-sheet/NCJ29D6UWBFS.pdf",
+                  "note": "NCJ29D6 supports IEEE 802.15.4z UWB ranging, has an integrated CAN FD controller, and offers separately available MAC software. No claim of complete-vehicle certification follows."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.unit-cost",
+              "score": -2,
+              "claim": "Additional nodes, harness and calibration increase unit cost.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Additional nodes, harness and calibration increase unit cost."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "anchors-central",
+          "title": "Central radio module",
+          "summary": "Cluster the radio module near the zonal ECU and validate coverage for the intended vehicle body.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "embedded.unit-cost",
+              "score": 1,
+              "claim": "Fewer distributed modules simplify the harness.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Fewer distributed modules simplify the harness."
+                }
+              ]
+            },
+            {
+              "axis": "risk",
+              "score": -1,
+              "claim": "Body shadowing and ambiguous inside/outside geometry may require architectural rework.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Body shadowing and ambiguous inside/outside geometry may require architectural rework."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "appliesWhen": ["access-digital", "access-hybrid"]
+    },
+    {
+      "id": "relay-defense",
+      "title": "Relay-attack defense",
+      "question": "What evidence is sufficient before an unlock request?",
+      "whyItMatters": "Successful challenge-response proves possession of a secret, not physical proximity.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "defense-ranging",
+          "title": "Authenticated UWB ranging",
+          "summary": "Bind ranging sessions to fresh credential authentication and require location policy before unlock.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness-safety",
+              "score": 2,
+              "claim": "Secure ranging provides a stronger proximity input.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Secure ranging provides a stronger proximity input."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP NCJ29D6 fact sheet Rev. 2 (2025), Product specifications",
+                  "url": "https://www.nxp.com/docs/en/fact-sheet/NCJ29D6UWBFS.pdf",
+                  "note": "NCJ29D6 supports IEEE 802.15.4z UWB ranging, has an integrated CAN FD controller, and offers separately available MAC software. No claim of complete-vehicle certification follows."
+                }
+              ]
+            },
+            {
+              "axis": "delivery-effort",
+              "score": -1,
+              "claim": "Session binding, calibration, error handling and adversarial tests remain application work.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Session binding, calibration, error handling and adversarial tests remain application work."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "defense-confirm",
+          "title": "Explicit user confirmation",
+          "summary": "Require explicit phone or fob confirmation and freshness checks when proximity cannot be trusted.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "delivery-effort",
+              "score": 1,
+              "claim": "An explicit-intent path is feasible without UWB on the LF-only architecture.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. An explicit-intent path is feasible without UWB on the LF-only architecture."
+                }
+              ]
+            },
+            {
+              "axis": "unlock-latency",
+              "score": -2,
+              "claim": "Confirmation adds user interaction and may depend on a reachable phone.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Confirmation adds user interaction and may depend on a reachable phone."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "defense-rssi",
+          "title": "RSSI-only passive unlock",
+          "summary": "Infer proximity from received signal strength alone.",
+          "fidelity": "L1",
+          "status": "pruned",
+          "tradeoffs": [
+            {
+              "axis": "delivery-effort",
+              "score": 2,
+              "claim": "Signal-strength thresholds are easy to prototype.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Signal-strength thresholds are easy to prototype."
+                }
+              ]
+            },
+            {
+              "axis": "risk",
+              "score": -2,
+              "claim": "Amplification, multipath and relay can defeat an RSSI-only policy.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Amplification, multipath and relay can defeat an RSSI-only policy."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": [
+              "Excluded from this example’s production candidate set: RSSI alone is insufficient for the stated proximity policy."
+            ]
+          },
+          "statusReason": "Architecture requirement: passive unlock needs authenticated proximity evidence; RSSI alone does not establish it. This is a reasoning-based constraint, not a certification finding."
+        }
+      ]
+    },
+    {
+      "id": "key-logic",
+      "title": "Key-logic placement",
+      "question": "Who owns the authoritative credential and access state machine?",
+      "whyItMatters": "Placement sets the offline behavior, trust boundaries and recovery path.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "logic-local",
+          "title": "Local authorization on S32K344",
+          "summary": "Keep the access state machine and cached authorization in the zonal controller; treat radio messages as untrusted inputs.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "unlock-latency",
+              "score": 2,
+              "claim": "Local authorization avoids a round trip to a central ECU.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Local authorization avoids a round trip to a central ECU."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP S32K3xx data sheet Rev. 14, 10 April 2026, Figure 9 (S32K344), p. 7; Table 1, pp. 12–14",
+                  "url": "https://www.nxp.com/docs/en/data-sheet/S32K3xx.pdf#page=7",
+                  "note": "S32K344 has a 160 MHz lockstep Cortex-M7, 4 MB program flash, 512 KB RAM including TCM, HSE-B, LPSPI and CAN FD; package and pin multiplexing still need review."
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "Revocation and lifecycle state must synchronize safely across power loss.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Revocation and lifecycle state must synchronize safely across power loss."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "logic-central",
+          "title": "Central authority; zonal enforcement",
+          "summary": "Send authenticated credential events to a central access ECU; the S32K344 enforces short-lived authenticated grants.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "Central policy simplifies fleet credential lifecycle and audit.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Central policy simplifies fleet credential lifecycle and audit."
+                }
+              ]
+            },
+            {
+              "axis": "unlock-latency",
+              "score": -1,
+              "claim": "Network or central-ECU unavailability must have an explicit degraded-access policy.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Network or central-ECU unavailability must have an explicit degraded-access policy."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security-engine",
+      "title": "Hardware security engine",
+      "question": "How are keys, boot trust and cryptographic services isolated?",
+      "whyItMatters": "HSE is a capability to integrate and provision; it is not an automatic application security guarantee.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "hse-local",
+          "title": "S32K344 HSE-backed services",
+          "summary": "Use HSE for the zonal boot trust chain and supported cryptographic key operations; validate service and lifecycle configuration.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness-safety",
+              "score": 2,
+              "claim": "HSE-backed services reduce exposure of key material to application code.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. HSE-backed services reduce exposure of key material to application code."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP AN13465, S32K3xx Secure Boot, Configuration; updated 2026-01-02",
+                  "url": "https://docs.nxp.com/bundle/AN13465/page/topics/configuration.html",
+                  "note": "S32K344 secure-boot configuration uses HSE authentication services and lifecycle-dependent provisioning. Installing HSE firmware alone does not establish a secure production boot chain."
+                }
+              ]
+            },
+            {
+              "axis": "delivery-effort",
+              "score": -1,
+              "claim": "Provisioning, debug lockdown, authenticated updates and recovery need production procedures.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Provisioning, debug lockdown, authenticated updates and recovery need production procedures."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hse-plus-se",
+          "title": "HSE plus external credential element",
+          "summary": "Retain HSE for zonal trust and use a separately qualified credential element where the digital-key ecosystem requires it.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "risk",
+              "score": 1,
+              "claim": "A separate credential boundary can match ecosystem requirements; select and review an actual part.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A separate credential boundary can match ecosystem requirements; select and review an actual part."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.unit-cost",
+              "score": -1,
+              "claim": "Another component and provisioning flow add cost and dependencies.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Another component and provisioning flow add cost and dependencies."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "radio-interface",
+      "title": "Transceiver interfaces",
+      "question": "How does S32K344 exchange commands and events with radio companions?",
+      "whyItMatters": "Physical interface support does not establish an application protocol, timing contract or trusted channel.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "interface-spi",
+          "title": "Local SPI + interrupt lines",
+          "summary": "Use LPSPI and dedicated ready/wake interrupts for a co-located radio companion; finalize per-device protocol with vendor documentation.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "embedded.determinism",
+              "score": 2,
+              "claim": "Bounded transfers and explicit ready interrupts support schedulable service.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Bounded transfers and explicit ready interrupts support schedulable service."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP S32K3xx data sheet Rev. 14, 10 April 2026, Figure 9 (S32K344), p. 7; Table 1, pp. 12–14",
+                  "url": "https://www.nxp.com/docs/en/data-sheet/S32K3xx.pdf#page=7",
+                  "note": "S32K344 has a 160 MHz lockstep Cortex-M7, 4 MB program flash, 512 KB RAM including TCM, HSE-B, LPSPI and CAN FD; package and pin multiplexing still need review."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP KW45 product page, Features / Communication interfaces; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/products/KW45#features",
+                  "note": "KW45 provides Bluetooth LE, LPSPI and LPUART; CAN FD availability depends on the selected orderable variant. Verify the final variant and firmware release."
+                }
+              ]
+            },
+            {
+              "axis": "delivery-effort",
+              "score": -1,
+              "claim": "DMA ownership, retry rules, firmware compatibility and wake sequencing need integration.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. DMA ownership, retry rules, firmware compatibility and wake sequencing need integration."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "interface-can",
+          "title": "CAN FD radio nodes",
+          "summary": "Use networked radio nodes with CAN FD variants; add transceivers and an authenticated event protocol.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 1,
+              "claim": "A network boundary supports distributed-node diagnostics.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A network boundary supports distributed-node diagnostics."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP NCJ29D6 fact sheet Rev. 2 (2025), Product specifications",
+                  "url": "https://www.nxp.com/docs/en/fact-sheet/NCJ29D6UWBFS.pdf",
+                  "note": "NCJ29D6 supports IEEE 802.15.4z UWB ranging, has an integrated CAN FD controller, and offers separately available MAC software. No claim of complete-vehicle certification follows."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP KW45 product page, Features / Communication interfaces; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/products/KW45#features",
+                  "note": "KW45 provides Bluetooth LE, LPSPI and LPUART; CAN FD availability depends on the selected orderable variant. Verify the final variant and firmware release."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.determinism",
+              "score": -1,
+              "claim": "Arbitration and bus load enter the latency budget; a CAN controller is not a physical transceiver.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Arbitration and bus load enter the latency budget; a CAN controller is not a physical transceiver."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vehicle-network",
+      "title": "Vehicle network",
+      "question": "Which backbone carries access requests and diagnostics?",
+      "whyItMatters": "Both alternatives require message authenticity, freshness and controlled diagnostic privileges.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "network-can",
+          "title": "CAN FD with partial networking",
+          "summary": "Connect the zonal controller through an automotive CAN FD transceiver; use selective wake when the vehicle network supports it.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "embedded.power",
+              "score": 2,
+              "claim": "Selective wake can avoid waking unrelated ECUs.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Selective wake can avoid waking unrelated ECUs."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP TJA1445 product page, Overview / Features / Advanced ECU power management; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/products/TJA1445#features",
+                  "note": "TJA1445 supports CAN FD and selective wake-up for partial networking; wake-frame filtering reduces unnecessary node wakeups but does not authenticate access requests."
+                }
+              ]
+            },
+            {
+              "axis": "unlock-latency",
+              "score": -1,
+              "claim": "Worst-case arbitration and gateway latency require vehicle-level analysis.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Worst-case arbitration and gateway latency require vehicle-level analysis."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "network-ethernet",
+          "title": "100BASE-T1 via external PHY",
+          "summary": "Use the S32K344 Ethernet MAC with a selected automotive PHY and gateway policy; retain an independent wake source.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "Ethernet can consolidate diagnostics and larger audit transfers.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Ethernet can consolidate diagnostics and larger audit transfers."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP S32K3xx data sheet Rev. 14, 10 April 2026, Figure 9 (S32K344), p. 7; Table 1, pp. 12–14",
+                  "url": "https://www.nxp.com/docs/en/data-sheet/S32K3xx.pdf#page=7",
+                  "note": "S32K344 has a 160 MHz lockstep Cortex-M7, 4 MB program flash, 512 KB RAM including TCM, HSE-B, LPSPI and CAN FD; package and pin multiplexing still need review."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.power",
+              "score": -1,
+              "claim": "PHY sleep and wake behavior must be included in the parked-vehicle current measurement.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. PHY sleep and wake behavior must be included in the parked-vehicle current measurement."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wake-strategy",
+      "title": "Low-power wake strategy",
+      "question": "What stays powered while the vehicle is parked?",
+      "whyItMatters": "Illustrative target: <= 500 uA at the 12 V battery input for the access subsystem, parked, no nearby key, 25 °C. All current values below are unconfirmed architecture estimates; warm/hot and wake-storm tests remain necessary.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "wake-event",
+          "title": "Event-driven sleep + selective wake",
+          "summary": "Sleep the zonal MCU between qualified handle, radio and network events; gate UWB until discovery and authentication justify it.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "embedded.power",
+              "score": 2,
+              "claim": "Keeping the main core and UWB idle may reduce standby draw.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Keeping the main core and UWB idle may reduce standby draw."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP S32K3xx data sheet Rev. 14, section 6.7 Supply currents, Tables 15–17, pp. 50–66",
+                  "url": "https://www.nxp.com/docs/en/data-sheet/S32K3xx.pdf#page=50",
+                  "note": "Device supply-current tables depend on mode, voltage and temperature. They are not the battery-input current of an assembled zonal controller."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP TJA1445 product page, Overview / Features / Advanced ECU power management; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/products/TJA1445#features",
+                  "note": "TJA1445 supports CAN FD and selective wake-up for partial networking; wake-frame filtering reduces unnecessary node wakeups but does not authenticate access requests."
+                }
+              ]
+            },
+            {
+              "axis": "unlock-latency",
+              "score": -1,
+              "claim": "Power sequencing and secure boot/restore add wake latency.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Power sequencing and secure boot/restore add wake latency."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Missed handle wake; stuck interrupt; repetitive adversarial discovery wakes."
+            ],
+            "operations": [
+              "Measure battery-input current across temperature, voltage, key proximity and wake storms."
+            ]
+          },
+          "measurements": [
+            {
+              "metric": "parked-current",
+              "value": 250,
+              "unit": "uA",
+              "basis": "estimate",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unconfirmed engineering placeholder at 12 V battery input, 25 °C, parked/no nearby key; includes assumed regulator and radio overhead. Not a vendor specification or bench result."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wake-periodic",
+          "title": "Periodic discovery windows",
+          "summary": "Wake on a timer for brief discovery windows, with bounded retry duty cycle.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "delivery-effort",
+              "score": 1,
+              "claim": "A periodic schedule is straightforward to instrument.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A periodic schedule is straightforward to instrument."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.power",
+              "score": -1,
+              "claim": "Duty-cycle energy can dominate leakage; the estimate is not validated.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Duty-cycle energy can dominate leakage; the estimate is not validated."
+                }
+              ]
+            }
+          ],
+          "measurements": [
+            {
+              "metric": "parked-current",
+              "value": 600,
+              "unit": "uA",
+              "basis": "estimate",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unconfirmed engineering placeholder at 12 V battery input, 25 °C, parked/no nearby key; includes assumed regulator and radio overhead. Not a vendor specification or bench result."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "wake-always",
+          "title": "Always-on controller and discovery",
+          "summary": "Keep the controller and discovery path active for earliest response.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "unlock-latency",
+              "score": 2,
+              "claim": "Avoids the MCU wake transition in the nominal path.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Avoids the MCU wake transition in the nominal path."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.power",
+              "score": -2,
+              "claim": "Expected parked draw is much larger; needs measured evidence before treating a numerical budget failure as proven.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Expected parked draw is much larger; needs measured evidence before treating a numerical budget failure as proven."
+                }
+              ]
+            }
+          ],
+          "measurements": [
+            {
+              "metric": "parked-current",
+              "value": 15000,
+              "unit": "uA",
+              "basis": "estimate",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unconfirmed engineering placeholder at 12 V battery input, 25 °C, parked/no nearby key; includes assumed regulator and radio overhead. Not a vendor specification or bench result."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "software-stack",
+      "title": "Software stack",
+      "question": "How is the access state machine scheduled and integrated?",
+      "whyItMatters": "Driver availability does not establish application timing, memory fit or safety compliance.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "stack-rtd",
+          "title": "RTD + small RTOS state machine",
+          "summary": "Use S32K3 non-AUTOSAR RTD with a bounded event-driven access task and explicit watchdog supervision.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "delivery-effort",
+              "score": 2,
+              "claim": "A focused implementation reduces platform integration work.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A focused implementation reduces platform integration work."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP FRDM-A-S32K344 product page, Software Features; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-A-S32K344",
+                  "note": "NXP offers S32K3 Real-Time Drivers for AUTOSAR and non-AUTOSAR use, security firmware and safety software. Application integration and assurance remain project responsibilities."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.certification",
+              "score": -1,
+              "claim": "The team must produce the application lifecycle and integration assurance evidence.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. The team must produce the application lifecycle and integration assurance evidence."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stack-autosar",
+          "title": "AUTOSAR Classic integration",
+          "summary": "Use the project AUTOSAR platform, MCAL/crypto drivers and established diagnostics and communication services.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "embedded.certification",
+              "score": 2,
+              "claim": "Existing process assets may simplify integration into an OEM program.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Existing process assets may simplify integration into an OEM program."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP FRDM-A-S32K344 product page, Software Features; accessed 2026-11-16",
+                  "url": "https://www.nxp.com/design/design-center/development-boards-and-designs/FRDM-A-S32K344",
+                  "note": "NXP offers S32K3 Real-Time Drivers for AUTOSAR and non-AUTOSAR use, security firmware and safety software. Application integration and assurance remain project responsibilities."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.flash-ram",
+              "score": -1,
+              "claim": "The exact platform configuration may consume more flash/RAM; only a linker map and stack analysis can establish fit.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. The exact platform configuration may consume more flash/RAM; only a linker map and stack analysis can establish fit."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "assurance",
+      "title": "Safety and cybersecurity",
+      "question": "How are unlock commands supervised and failures handled?",
+      "whyItMatters": "No ASIL, ISO 26262, ISO/SAE 21434 or digital-key certification is inferred from component choice. Item definition, HARA/TARA, safety goals and the OEM security concept determine obligations.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "assurance-local",
+          "title": "Local command supervisor",
+          "summary": "Separate credential acceptance from actuator permission; check vehicle state, command age and diagnostics locally before issuing unlock.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "correctness-safety",
+              "score": 2,
+              "claim": "Local interlocks can reject stale or unsafe requests even when a radio task fails.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Local interlocks can reject stale or unsafe requests even when a radio task fails."
+                }
+              ]
+            },
+            {
+              "axis": "delivery-effort",
+              "score": -1,
+              "claim": "Fault injection, independence analysis and emergency-egress behavior must be validated.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Fault injection, independence analysis and emergency-egress behavior must be validated."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Brownout during unlock; corrupt retained authorization; actuator stuck; loss of network."
+            ],
+            "security": [
+              "TARA, relay and downgrade tests, secure update/rollback policy, key revocation and service-tool authorization."
+            ],
+            "migration": [
+              "Resolve mechanical egress and fail-operational requirements with the vehicle safety team; this graph does not assign an ASIL."
+            ]
+          }
+        },
+        {
+          "id": "assurance-remote",
+          "title": "Independent actuator ECU supervisor",
+          "summary": "Send fresh authenticated requests to a separate actuator ECU that owns vehicle-state interlocks and safe actuation.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "risk",
+              "score": 1,
+              "claim": "A separate enforcement boundary may contain zonal application faults.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A separate enforcement boundary may contain zonal application faults."
+                }
+              ]
+            },
+            {
+              "axis": "unlock-latency",
+              "score": -1,
+              "claim": "Loss of communication and replay prevention need an end-to-end timing and fault contract.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Loss of communication and replay prevention need an end-to-end timing and fault contract."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "event-storage",
+      "title": "Event buffering",
+      "question": "How much diagnostic event history stays in MCU RAM?",
+      "whyItMatters": "Buffer reservations are explicit design definitions, not measured total application footprints. Flash endurance, retained RAM and sensitive credential logging need separate treatment.",
+      "impact": "high",
+      "reversibility": "hard",
+      "options": [
+        {
+          "id": "buffer-bounded",
+          "title": "64 KiB bounded event ring",
+          "summary": "Reserve a 64 KiB event ring, drop oldest noncritical events and retain counters for loss.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "tradeoffs": [
+            {
+              "axis": "embedded.flash-ram",
+              "score": 2,
+              "claim": "A fixed ring puts a known bound on this allocation.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A fixed ring puts a known bound on this allocation."
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -1,
+              "claim": "Burst history is lost; dropped-event counters must remain observable.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Burst history is lost; dropped-event counters must remain observable."
+                }
+              ]
+            }
+          ],
+          "measurements": [
+            {
+              "metric": "event-buffer",
+              "value": 64,
+              "unit": "KiB",
+              "basis": "documented",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "examples/s32k344-keyless-entry-notes.md#event-buffer-reservations",
+                  "note": "Authored design reservation, not a benchmark or total firmware footprint."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "buffer-stream",
+          "title": "16 KiB queue + authenticated export",
+          "summary": "Reserve a 16 KiB transport queue and export redacted events when the vehicle is awake.",
+          "fidelity": "L1",
+          "status": "dominated",
+          "tradeoffs": [
+            {
+              "axis": "embedded.flash-ram",
+              "score": 2,
+              "claim": "The queue reservation is small and explicit.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. The queue reservation is small and explicit."
+                }
+              ]
+            },
+            {
+              "axis": "operability",
+              "score": -2,
+              "claim": "Network outages reduce available history; export must not keep the vehicle awake.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Network outages reduce available history; export must not keep the vehicle awake."
+                }
+              ]
+            }
+          ],
+          "measurements": [
+            {
+              "metric": "event-buffer",
+              "value": 16,
+              "unit": "KiB",
+              "basis": "documented",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "examples/s32k344-keyless-entry-notes.md#event-buffer-reservations",
+                  "note": "Authored design reservation, not a benchmark or total firmware footprint."
+                }
+              ]
+            }
+          ],
+          "dominatedBy": ["buffer-bounded"],
+          "statusReason": "Under the illustrative priorities, the alternatives score at least as well on every axis and better on one. This is an architectural judgment, not measured superiority."
+        },
+        {
+          "id": "buffer-large",
+          "title": "640 KiB in-RAM trace reserve",
+          "summary": "Reserve ten 64 KiB trace blocks in internal RAM to keep detailed radio and access events.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "operability",
+              "score": 2,
+              "claim": "A larger trace history could help fault diagnosis.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A larger trace history could help fault diagnosis."
+                }
+              ]
+            },
+            {
+              "axis": "embedded.flash-ram",
+              "score": -2,
+              "claim": "The declared reservation alone exceeds the S32K344 internal RAM capacity; no whole-application estimate is needed.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. The declared reservation alone exceeds the S32K344 internal RAM capacity; no whole-application estimate is needed."
+                },
+                {
+                  "kind": "document",
+                  "ref": "NXP S32K3xx data sheet Rev. 14, 10 April 2026, Figure 9 (S32K344), p. 7; Table 1, pp. 12–14",
+                  "url": "https://www.nxp.com/docs/en/data-sheet/S32K3xx.pdf#page=7",
+                  "note": "S32K344 has a 160 MHz lockstep Cortex-M7, 4 MB program flash, 512 KB RAM including TCM, HSE-B, LPSPI and CAN FD; package and pin multiplexing still need review."
+                }
+              ]
+            }
+          ],
+          "measurements": [
+            {
+              "metric": "event-buffer",
+              "value": 640,
+              "unit": "KiB",
+              "basis": "documented",
+              "evidence": [
+                {
+                  "kind": "repo",
+                  "ref": "examples/s32k344-keyless-entry-notes.md#event-buffer-reservations",
+                  "note": "Authored design reservation, not a benchmark or total firmware footprint."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "kind": "requires",
+      "to": ["access-digital", "access-hybrid"],
+      "reason": "Authenticated UWB ranging needs a digital-key radio path.",
+      "from": "defense-ranging"
+    },
+    {
+      "kind": "requires",
+      "to": ["defense-confirm"],
+      "reason": "The LF-only architecture in this graph lacks an authenticated distance-bounding radio.",
+      "from": "access-lf"
+    },
+    {
+      "kind": "excludes",
+      "to": ["lf-passive"],
+      "reason": "A passive LF fallback would bypass the selected UWB proximity policy.",
+      "from": "defense-ranging"
+    },
+    {
+      "kind": "requires",
+      "to": ["interface-can"],
+      "reason": "This distributed-node design uses CAN FD between radio nodes and the zone; it does not route board-level SPI across the vehicle.",
+      "from": "anchors-distributed"
+    },
+    {
+      "kind": "requires",
+      "to": ["anchors-central", "access-lf"],
+      "reason": "The local SPI design assumes a co-located digital radio module, or a local fob receiver bridge whose protocol still needs confirmation.",
+      "from": "interface-spi"
+    },
+    {
+      "kind": "requires",
+      "to": ["network-can"],
+      "reason": "This option specifically uses CAN selective wake; the Ethernet architecture needs the independent periodic/always-on wake variants shown here.",
+      "from": "wake-event"
+    }
+  ],
+  "defaults": [
+    {
+      "topic": "Credential logs",
+      "choice": "Redact secrets and identifiers; log bounded event codes.",
+      "rationale": "Never store raw keys or complete authentication transcripts in the diagnostic ring."
+    },
+    {
+      "topic": "Certification",
+      "choice": "Derive system obligations from the vehicle item and threat analysis.",
+      "rationale": "Component safety/security claims and reference software do not certify this feature."
+    }
+  ],
+  "meta": {
+    "notes": "L1 means grounded in cited public documents, not validated hardware. Budget checks are per option within a named decision, not accumulated system totals. All current estimates remain unverified."
+  },
+  "budgets": [
+    {
+      "id": "event-buffer-cap",
+      "label": "Event-buffer RAM allocation",
+      "axis": "embedded.flash-ram",
+      "decision": "event-storage",
+      "metric": "event-buffer",
+      "operator": "<=",
+      "value": 384,
+      "unit": "KiB",
+      "description": "Per event-storage option: allocation cap for its diagnostic buffer only. This does not certify total firmware RAM fit; leave headroom for other zonal functions and validate SRAM/TCM placement."
+    },
+    {
+      "id": "parked-current-cap",
+      "label": "Wake-strategy parked current",
+      "axis": "embedded.power",
+      "decision": "wake-strategy",
+      "metric": "parked-current",
+      "operator": "<=",
+      "value": 500,
+      "unit": "uA",
+      "description": "Per wake-strategy candidate under its assumed access-subsystem configuration: 12 V battery input, 25 °C, parked, no nearby key. Estimates are unverified; no sum across radio/network/stack choices is performed."
+    }
+  ]
+}

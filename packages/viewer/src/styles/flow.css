@@ -60,6 +60,7 @@
 /* Option */
 .fm-option {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 18px 32px 16px;
   gap: 3px;
   padding: 8px 11px;
@@ -145,6 +146,9 @@
 
 .fm-option-metrics {
   display: inline-flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
 }
@@ -163,6 +167,17 @@
   align-items: stretch;
   gap: 2px;
   height: 16px;
+}
+
+/* Keep many domain axes inside the fixed-width option card. */
+.fm-option .fingerprint {
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.fm-option .fingerprint-cell {
+  min-width: 1px;
+  flex: 0 1 5px;
 }
 
 .fingerprint-cell {

@@ -186,7 +186,7 @@ export const useViewer = create<ViewerState>()((set, get) => ({
           loadError: null,
           payload,
           origin,
-          graph,
+          graph: index.graph,
           index,
           layout,
           ranking,

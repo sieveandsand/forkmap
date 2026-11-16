@@ -1,4 +1,6 @@
 import type { z } from 'zod';
+import { axisCatalog, DOMAIN_PACK_IDS, DOMAIN_PACKS } from './categories.js';
+import { BUDGET_UNITS, checkOptionBudgets } from './budgets.js';
 import { computeDominance } from './dominance.js';
 import { indexGraph } from './graph.js';
 import { GraphSchema } from './schema.js';
@@ -115,6 +117,18 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
       error(['priorities', i, 'axis'], `duplicate priority axis "${priority.axis}"`);
     }
     axes.add(priority.axis);
+    const known = axisCatalog(DOMAIN_PACK_IDS).find((item) => item.axis === priority.axis);
+    if (known && priority.category && priority.category !== known.category) {
+      error(['priorities', i, 'category'], `built-in axis maps to ${known.category}`);
+    }
+    for (const pack of DOMAIN_PACK_IDS) {
+      if (
+        DOMAIN_PACKS[pack].some((item) => item.axis === priority.axis) &&
+        !graph.domainPacks?.includes(pack)
+      ) {
+        error(['priorities', i, 'axis'], `enable the ${pack} domain pack to use this axis`);
+      }
+    }
   });
 
   // Ids share one namespace across decisions and options so references are unambiguous.
@@ -137,6 +151,17 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
       seenIds.set(option.id, `option "${option.id}"`);
       optionDecision.set(option.id, decision.id);
     });
+  });
+
+  const budgetIds = new Set<string>();
+  (graph.budgets ?? []).forEach((budget, bi) => {
+    const at = (...rest: PathSegment[]): PathSegment[] => ['budgets', bi, ...rest];
+    if (budgetIds.has(budget.id)) error(at('id'), 'duplicate budget id');
+    budgetIds.add(budget.id);
+    if (!axes.has(budget.axis)) error(at('axis'), 'must name a priority axis');
+    if (!decisionIds.has(budget.decision)) error(at('decision'), 'must name a decision');
+    if (!BUDGET_UNITS.includes(budget.unit))
+      error(at('unit'), `unsupported budget unit; use one of ${BUDGET_UNITS.join(', ')}`);
   });
 
   graph.decisions.forEach((decision, di) => {
@@ -168,6 +193,35 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
             error(at('dominatedBy', ri), `"${ref}" is not an option of decision "${decision.id}"`);
           }
         });
+      }
+      const metricsSeen = new Set<string>();
+      option.measurements?.forEach((measurement, mi) => {
+        if (metricsSeen.has(measurement.metric))
+          error(at('measurements', mi, 'metric'), 'duplicate metric on this option');
+        metricsSeen.add(measurement.metric);
+        if (
+          measurement.basis === 'measured' &&
+          !measurement.evidence.some((e) => e.kind === 'spike' || e.kind === 'benchmark')
+        ) {
+          error(
+            at('measurements', mi, 'evidence'),
+            'measured values need spike or benchmark evidence',
+          );
+        }
+        if (
+          measurement.basis === 'documented' &&
+          !measurement.evidence.some((e) => e.kind === 'document' || e.kind === 'repo')
+        ) {
+          error(
+            at('measurements', mi, 'evidence'),
+            'documented values need document or repo evidence',
+          );
+        }
+      });
+      for (const check of checkOptionBudgets(graph, decision.id, option)) {
+        if (check.status === 'unknown') warn(at('measurements'), check.reason);
+        if (check.status === 'exceeded')
+          warn(at('measurements'), `Pruned by budget: ${check.reason}`);
       }
       const axesSeen = new Set<string>();
       option.tradeoffs.forEach((tradeoff, ti) => {

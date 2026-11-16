@@ -1,3 +1,4 @@
+import { applyBudgets } from './budgets.js';
 import type {
   Constraint,
   Decision,
@@ -29,6 +30,7 @@ export interface GraphIndex {
 }
 
 export function indexGraph(graph: ForkGraph): GraphIndex {
+  graph = applyBudgets(graph);
   const decisions = new Map<DecisionId, Decision>();
   const options = new Map<OptionId, Option>();
   const decisionOf = new Map<OptionId, DecisionId>();

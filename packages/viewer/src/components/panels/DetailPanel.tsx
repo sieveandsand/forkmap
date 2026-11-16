@@ -1,6 +1,8 @@
 import {
   axisScore,
   CONCERN_KINDS,
+  checkOptionBudgets,
+  CORE_CATEGORIES,
   constraintViolations,
   optionScore,
   type Constraint,
@@ -255,6 +257,34 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
         )}
       </div>
 
+      {index.graph.budgets?.some((b) => b.decision === decision.id) ? (
+        <Section title="Hard budgets">
+          <ul className="priority-detail">
+            {checkOptionBudgets(index.graph, decision.id, option).map((check) => (
+              <li key={check.budget.id}>
+                <strong>
+                  {check.status === 'unknown'
+                    ? 'Unverified'
+                    : check.status === 'exceeded'
+                      ? 'Pruned by budget'
+                      : 'Within this limit'}
+                </strong>
+                <span className="muted">{check.reason}</span>
+                <span className="muted small">{check.budget.description}</span>
+                {option.measurements
+                  ?.find((m) => m.metric === check.budget.metric)
+                  ?.evidence.map((e, i) => (
+                    <EvidenceChip key={i} evidence={e} />
+                  ))}
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Checks apply to this decision only. Unknowns remain eligible; a consistent universe is
+            not proof of budget compliance.
+          </p>
+        </Section>
+      ) : null}
       <Section title="Tradeoffs" count={tradeoffs.length}>
         <ul className="tradeoff-list">
           {tradeoffs.map(({ priority, tradeoff }) =>
@@ -448,6 +478,7 @@ function OptionMatrix({ decision, chosen }: { decision: Decision; chosen: string
               <span className="tooltip-reason">
                 <strong>Priority · weight {p.weight}</strong>
                 {p.label}
+                <span className="muted small">{CORE_CATEGORIES[p.category]}</span>
                 {p.description ? <span className="muted">{p.description}</span> : null}
               </span>
             }
@@ -607,6 +638,9 @@ function OverviewDetail() {
           {graph.repo ? ` · repo ${graph.repo.name}` : ''}
         </p>
       </Section>
+      {graph.domainPacks?.length ? (
+        <p className="muted small">Domain packs: {graph.domainPacks.join(', ')}</p>
+      ) : null}
       <Section title="Priorities" count={graph.priorities.length}>
         <ul className="priority-detail">
           {graph.priorities.map((p) => (
@@ -615,11 +649,33 @@ function OverviewDetail() {
                 <strong>{p.label}</strong>
                 <span className="muted">weight {p.weight}</span>
               </span>
+              <span className="muted small">{CORE_CATEGORIES[p.category]}</span>
               {p.description ? <span className="muted">{p.description}</span> : null}
             </li>
           ))}
         </ul>
       </Section>
+      {graph.budgets?.length ? (
+        <Section title="Hard budgets" count={graph.budgets.length}>
+          <ul className="priority-detail">
+            {graph.budgets.map((b) => (
+              <li key={b.id}>
+                <strong>
+                  {b.label} {b.operator} {b.value} {b.unit}
+                </strong>
+                <span className="muted">
+                  {graph.decisions.find((d) => d.id === b.decision)?.title} · {b.description}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Known violations are pruned before ranking. Estimates and missing measurements remain
+            unverified. Limits apply separately to each named decision, without summing across
+            decisions.
+          </p>
+        </Section>
+      ) : null}
       {graph.defaults?.length ? (
         <Section title="Sensible defaults" count={graph.defaults.length}>
           <p className="muted small">Low-impact or easily reversed choices that do not branch.</p>

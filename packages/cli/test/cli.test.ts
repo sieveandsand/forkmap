@@ -17,13 +17,37 @@ describe('forkmap validate', () => {
   it('accepts the example graphs', async () => {
     const io = capture();
     const code = await run(
-      ['node', 'forkmap', 'validate', join(examples, 'realtime-sync.forkmap.json')],
+      ['node', 'forkmap', 'validate', join(examples, 's32k344-keyless-entry.forkmap.json')],
       io,
     );
     expect(code).toBe(0);
     expect(io.stdout.join('\n')).toMatch(
-      /12 decisions · 41 options · [\d,]+ universes · \d+ contenders/,
+      /12 decisions · 28 options · [\d,]+ universes · \d+ contenders/,
     );
+  });
+
+  it('exposes budget pruning and unverified estimates in text and JSON output', async () => {
+    const file = join(examples, 's32k344-keyless-entry.forkmap.json');
+    const io = capture();
+    expect(await run(['node', 'forkmap', 'validate', file], io)).toBe(0);
+    expect(io.stdout.join('\n')).toContain('Pruned by budget: Event-buffer RAM allocation');
+    expect(io.stdout.join('\n')).toContain('estimate 250 uA; compliance unverified');
+    const json = capture();
+    expect(await run(['node', 'forkmap', 'validate', '--json', file], json)).toBe(0);
+    const result = JSON.parse(json.stdout.join('')) as {
+      ok: boolean;
+      warnings: { message: string }[];
+      stats: { universes: number };
+    };
+    expect(result.ok).toBe(true);
+    expect(result.warnings.filter((w) => w.message.startsWith('Pruned by budget:'))).toHaveLength(
+      1,
+    );
+    expect(result.warnings.filter((w) => w.message.includes('compliance unverified'))).toHaveLength(
+      3,
+    );
+    // 4,560 original coherent paths, with one of three independent buffer choices removed.
+    expect(result.stats.universes).toBe(3040);
   });
 
   it('labels contenders as among the top universes when the count is truncated', async () => {
@@ -74,7 +98,7 @@ describe('forkmap validate', () => {
   it('fails with readable errors for an invalid graph', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
     const file = join(dir, 'bad.json');
-    writeFileSync(file, JSON.stringify({ schema: 'forkmap.graph/v1', id: 'x' }));
+    writeFileSync(file, JSON.stringify({ schema: 'forkmap.graph/v2', id: 'x' }));
     const io = capture();
     const code = await run(['node', 'forkmap', 'validate', file], io);
     expect(code).toBe(1);
@@ -117,13 +141,13 @@ function wideGraph(count = 8, constraints: unknown[] = []) {
     evidence: [{ kind: 'reasoning', ref: 'r' }],
   });
   return {
-    schema: 'forkmap.graph/v1',
+    schema: 'forkmap.graph/v2',
     id: 'wide',
     title: 'Wide',
     feature: { request: 'Rank more universes than can be enumerated.' },
     priorities: [
-      { axis: 'speed', label: 'Speed', weight: 2 },
-      { axis: 'safety', label: 'Safety', weight: 1 },
+      { axis: 'speed', category: 'performance', label: 'Speed', weight: 2 },
+      { axis: 'safety', category: 'correctness-safety', label: 'Safety', weight: 1 },
     ],
     decisions: Array.from({ length: count }, (_, d) => ({
       id: `d${d}`,

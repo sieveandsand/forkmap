@@ -15,9 +15,9 @@ export const EXAMPLES: ExampleInfo[] = [
     blurb: 'Four settled design decisions with the alternatives that lost, and why.',
   },
   {
-    id: 'realtime-sync',
-    title: 'Real-time sync',
-    blurb: 'Transport, conflict model, persistence and fan-out: 2,500 universes.',
+    id: 's32k344-keyless-entry',
+    title: 'S32K344 · Wireless keyless entry',
+    blurb: 'Radio access, relay defense, secure key logic and parked-vehicle power.',
   },
 ];
 

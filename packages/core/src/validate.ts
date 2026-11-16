@@ -80,6 +80,9 @@ function fromZodIssue(issue: z.core.$ZodIssue, input: unknown): GraphIssue {
   let message = issue.message;
   if (issue.code === 'invalid_type' && valueAt(input, path) === undefined) {
     message = `is required (expected ${issue.expected})`;
+  } else if (issue.code === 'invalid_value' && issue.values.length > 1) {
+    const values = issue.values.map((value) => JSON.stringify(value));
+    message = `must be one of ${values.slice(0, -1).join(', ')} or ${values[values.length - 1]}`;
   } else if (issue.code === 'unrecognized_keys') {
     const keys = issue.keys.map((key) => `"${key}"`).join(', ');
     message = `unknown ${issue.keys.length === 1 ? 'field' : 'fields'} ${keys}`;

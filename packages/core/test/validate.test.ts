@@ -32,7 +32,13 @@ describe('validateGraph', () => {
     expect(errors).toEqual(['(root): unknown field "decisons"']);
   });
 
-  it('rejects out-of-range scores and unknown enum values', () => {
+  it('lists the allowed values for an unknown enum value', () => {
+    const g = graph([decision('d1', ['a', 'b'])]);
+    const errors = errorsOf({ ...g, decisions: [{ ...g.decisions[0], impact: 'huge' }] });
+    expect(errors).toEqual(['decisions["d1"].impact: must be one of "low", "medium" or "high"']);
+  });
+
+  it('rejects out-of-range scores', () => {
     const g = graph([decision('d1', [{ id: 'a', scores: { speed: 3 } }, 'b'])]);
     const errors = errorsOf(g);
     expect(errors[0]).toMatch(/^decisions\["d1"\]\.options\["a"\]\.tradeoffs\[0\]\.score: /);

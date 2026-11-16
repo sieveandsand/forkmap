@@ -52,7 +52,9 @@ export const registerOpen: CommandRegistrar = (program, { io }) => {
 
       const payload = server.payload();
       const title = payload.status === 'ok' ? payload.graph.title : payload.source.name;
-      const shownPath = relative(process.cwd(), payload.source.path ?? graphPath) || graphPath;
+      const absolute = payload.source.path ?? graphPath;
+      const fromCwd = relative(process.cwd(), absolute);
+      const shownPath = fromCwd && !fromCwd.startsWith('..') ? fromCwd : absolute;
       io.out('');
       io.out(`  ${style.bold('forkmap')}  ${title}`);
       io.out(

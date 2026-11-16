@@ -63,7 +63,7 @@ export function TopBar() {
               /
             </span>
             <span className="crumb-title">{graph?.title ?? payload?.source.name}</span>
-            {payload?.source ? (
+            {payload?.source && graph ? (
               <span className="crumb-source" title={payload.source.path ?? payload.source.name}>
                 {origin === 'example' ? 'example' : payload.source.name}
               </span>
@@ -146,7 +146,7 @@ export function SearchPalette() {
               <Command.Item
                 key={id}
                 value={`decision ${id} ${decision.title}`}
-                keywords={[decision.question, decision.whyItMatters]}
+                keywords={[decision.question]}
                 onSelect={() => go('decision', id)}
               >
                 {decision.appliesWhen ? <CornerDownRight size={14} aria-hidden /> : <Split size={14} aria-hidden />}

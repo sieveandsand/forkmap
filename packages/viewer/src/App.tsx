@@ -2,7 +2,7 @@ import { ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { bootstrap, openFile } from './data/source';
 import { useShortcuts } from './hooks/useShortcuts';
-import { Canvas, fitGraph } from './components/Canvas';
+import { Canvas, fitAll, frameGraph } from './components/Canvas';
 import { Notice, SearchPalette, ShortcutsDialog, TopBar } from './components/chrome';
 import { ComparePanel } from './components/panels/ComparePanel';
 import { DetailPanel } from './components/panels/DetailPanel';
@@ -24,7 +24,8 @@ function Workspace() {
   const { zoomIn, zoomOut } = useReactFlow();
   const actions = useMemo(
     () => ({
-      fit: fitGraph,
+      fit: () => frameGraph(),
+      fitAll,
       zoomIn: () => void zoomIn({ duration: 160 }),
       zoomOut: () => void zoomOut({ duration: 160 }),
     }),

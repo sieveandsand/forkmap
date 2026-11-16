@@ -28,7 +28,15 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   CONCERN_LABEL,
   EVIDENCE_LABEL,
@@ -43,7 +51,7 @@ import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
 import { Fingerprint } from '../nodes/nodes';
-import { FidelityMeter, IconButton, ScoreBar, StatusBadge } from '../ui/primitives';
+import { FidelityMeter, IconButton, ScoreBar, StatusBadge, Tooltip } from '../ui/primitives';
 
 const EVIDENCE_ICON: Record<Evidence['kind'], LucideIcon> = {
   reasoning: Brain,
@@ -340,9 +348,135 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
   );
 }
 
+let measureContext: CanvasRenderingContext2D | null | undefined;
+
+function textWidth(text: string, font: string): number {
+  if (measureContext === undefined) {
+    measureContext = document.createElement('canvas').getContext('2d');
+  }
+  if (!measureContext) return text.length * 6;
+  measureContext.font = font;
+  return measureContext.measureText(text).width;
+}
+
+const HEADER_FONT = '560 11px "Inter Variable", Inter, system-ui, sans-serif';
+
+const VOWELS = /[aeiouy]/i;
+
+/**
+ * Shorten a word to fit `maxWidth`, cutting where an abbreviation reads naturally: after a
+ * consonant that starts a cluster ("correct." from "correctness"), else after any consonant.
+ */
+function abbreviate(word: string, maxWidth: number): string {
+  const fits = (n: number) => textWidth(`${word.slice(0, n)}.`, HEADER_FONT) <= maxWidth;
+  const consonantAt = (i: number) => /[a-z]/i.test(word[i] ?? '') && !VOWELS.test(word[i] ?? '');
+  for (const natural of [true, false]) {
+    for (let n = word.length - 1; n >= 4; n--) {
+      if (!fits(n) || !consonantAt(n - 1)) continue;
+      if (natural && !consonantAt(n)) continue;
+      return `${word.slice(0, n)}.`;
+    }
+  }
+  for (let n = word.length - 1; n >= 3; n--) if (fits(n)) return `${word.slice(0, n)}.`;
+  return `${word.slice(0, 3)}.`;
+}
+
+/** Shorten words that cannot fit a column on their own; the full label stays on hover. */
+export function fitLabel(label: string, maxWidth: number): string {
+  if (maxWidth <= 0) return label;
+  return label
+    .split(' ')
+    .map((word) => (textWidth(word, HEADER_FONT) <= maxWidth ? word : abbreviate(word, maxWidth)))
+    .join(' ');
+}
+
+/** Options by priority: each option's name on its own row, its scores in columns beneath. */
+function OptionMatrix({ decision, chosen }: { decision: Decision; chosen: string | undefined }) {
+  const priorities = useViewer((s) => s.graph?.priorities ?? []);
+  const grid = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = grid.current;
+    if (!element) return;
+    const update = () => setWidth(element.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  // Columns share the row after its padding (16) and gaps (4 each); cells pad 4px a side.
+  const column = width > 0 ? (width - 16 - 4 * (priorities.length - 1)) / priorities.length - 8 : 0;
+  const labels = useMemo(
+    () => priorities.map((p) => fitLabel(p.label, column)),
+    [priorities, column],
+  );
+  return (
+    <div
+      className="matrix"
+      role="table"
+      aria-label={`Options for ${decision.title} by priority`}
+      style={{ '--axes': priorities.length } as CSSProperties}
+    >
+      <div className="matrix-head" role="row" ref={grid}>
+        {priorities.map((p, i) => (
+          <Tooltip
+            key={p.axis}
+            side="top"
+            content={
+              <span className="tooltip-reason">
+                <strong>Priority · weight {p.weight}</strong>
+                {p.label}
+                {p.description ? <span className="muted">{p.description}</span> : null}
+              </span>
+            }
+          >
+            <span role="columnheader" className="matrix-axis" tabIndex={0} aria-label={p.label}>
+              {labels[i]}
+            </span>
+          </Tooltip>
+        ))}
+      </div>
+      {decision.options.map((option) => (
+        <div
+          role="rowgroup"
+          key={option.id}
+          className={`matrix-group status-${option.status}${chosen === option.id ? ' is-current' : ''}`}
+        >
+          <div role="row" className="matrix-title-row">
+            <span role="rowheader" aria-colspan={priorities.length} className="matrix-option">
+              <button
+                type="button"
+                className="matrix-option-button"
+                onClick={() => activateNode(option.id)}
+              >
+                <span className="matrix-option-title">{option.title}</span>
+                <StatusBadge status={option.status} compact />
+              </button>
+            </span>
+          </div>
+          <div role="row" className="matrix-scores">
+            {priorities.map((p) => {
+              const score = axisScore(option, p.axis);
+              return (
+                <span
+                  role="cell"
+                  key={p.axis}
+                  className={`matrix-cell score-${score}`}
+                  aria-label={`${option.title}: ${p.label} ${formatScore(score)}`}
+                >
+                  {formatScore(score)}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function DecisionDetail({ decision }: { decision: Decision }) {
   const index = useViewer((s) => s.index) as GraphIndex;
-  const priorities = useViewer((s) => s.graph?.priorities ?? []);
   const chosen = useViewer((s) => s.current?.universe.choices[decision.id]);
   const parentId = index.parentOf.get(decision.id);
   const parent = parentId ? index.decisions.get(parentId) : undefined;
@@ -392,54 +526,7 @@ function DecisionDetail({ decision }: { decision: Decision }) {
         <p className="panel-text">{decision.whyItMatters}</p>
       </Section>
       <Section title="Options" count={decision.options.length}>
-        <div
-          className="matrix"
-          role="table"
-          aria-label={`Options for ${decision.title} by priority`}
-          style={{ '--axes': priorities.length } as CSSProperties}
-        >
-          <div className="matrix-row matrix-head" role="row">
-            <span role="columnheader" className="matrix-option">
-              Option
-            </span>
-            {priorities.map((p) => (
-              <span role="columnheader" key={p.axis} className="matrix-axis" title={p.label}>
-                {p.label}
-              </span>
-            ))}
-          </div>
-          {decision.options.map((option) => (
-            <div
-              role="row"
-              key={option.id}
-              className={`matrix-row status-${option.status}${chosen === option.id ? ' is-current' : ''}`}
-            >
-              <span role="cell" className="matrix-option">
-                <button
-                  type="button"
-                  className="matrix-option-button"
-                  onClick={() => activateNode(option.id)}
-                >
-                  <span className="matrix-option-title">{option.title}</span>
-                  <StatusBadge status={option.status} compact />
-                </button>
-              </span>
-              {priorities.map((p) => {
-                const score = axisScore(option, p.axis);
-                return (
-                  <span
-                    role="cell"
-                    key={p.axis}
-                    className={`matrix-cell score-${score}`}
-                    aria-label={`${p.label} ${score}`}
-                  >
-                    {formatScore(score)}
-                  </span>
-                );
-              })}
-            </div>
-          ))}
-        </div>
+        <OptionMatrix decision={decision} chosen={chosen} />
         <p className="muted small">Click an option to put it in the current universe.</p>
       </Section>
     </>

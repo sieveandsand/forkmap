@@ -59,6 +59,10 @@ export interface ViewerState {
   shortcutsOpen: boolean;
   theme: Theme;
   notice: { id: number; text: string } | null;
+  /** Option under the pointer; its constraints are drawn on the canvas. */
+  hovered: string | null;
+  /** Draw every requires/excludes constraint, not just the hovered or selected option's. */
+  showConstraints: boolean;
 
   showPayload: (payload: GraphPayload, origin: GraphOrigin, options?: { live?: boolean }) => void;
   showEmpty: () => void;
@@ -76,6 +80,8 @@ export interface ViewerState {
   setShortcutsOpen: (open: boolean) => void;
   setTheme: (theme: Theme) => void;
   notify: (text: string) => void;
+  setHovered: (id: string | null) => void;
+  setShowConstraints: (show: boolean) => void;
 }
 
 function pathOf(index: GraphIndex, universe: Universe): PathSets {
@@ -133,6 +139,8 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   shortcutsOpen: false,
   theme: typeof document === 'undefined' ? 'dark' : initialTheme(),
   notice: null,
+  hovered: null,
+  showConstraints: false,
 
   showPayload: (payload, origin, options = {}) => {
     const token = ++analysisToken;
@@ -280,7 +288,39 @@ export const useViewer = create<ViewerState>()((set, get) => ({
     set({ theme });
   },
   notify: (text) => set({ notice: { id: ++noticeId, text } }),
+  setHovered: (hovered) => {
+    if (get().hovered !== hovered) set({ hovered });
+  },
+  setShowConstraints: (showConstraints) => set({ showConstraints }),
 }));
+
+export type ConstraintMark = 'requires' | 'excludes' | 'source';
+
+/** Options whose constraints are on display: all of them, or the hovered and selected option. */
+export function activeConstraintSources(state: ViewerState): Set<string> | 'all' {
+  if (state.showConstraints) return 'all';
+  const sources = new Set<string>();
+  if (state.hovered) sources.add(state.hovered);
+  if (state.selection?.kind === 'option') sources.add(state.selection.id);
+  return sources;
+}
+
+/** How an option relates to the constraints on display, for highlighting it on the canvas. */
+export function constraintMark(state: ViewerState, id: string): ConstraintMark | null {
+  const index = state.index;
+  if (!index || index.constraints.length === 0) return null;
+  const sources = activeConstraintSources(state);
+  if (sources !== 'all' && sources.size === 0) return null;
+  let mark: ConstraintMark | null = null;
+  for (const constraint of index.constraints) {
+    const fromActive = sources === 'all' || sources.has(constraint.from);
+    const toActive = sources !== 'all' && constraint.to.some((t) => sources.has(t));
+    if (!fromActive && !toActive) continue;
+    if (constraint.from === id) mark ??= 'source';
+    if (constraint.to.includes(id)) return constraint.kind;
+  }
+  return mark;
+}
 
 function stillExists(index: GraphIndex, selection: Selection): boolean {
   if (selection.kind === 'option') return index.options.has(selection.id);

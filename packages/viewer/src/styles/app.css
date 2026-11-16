@@ -870,89 +870,92 @@ a.evidence-chip:hover {
 
 /* Option matrix */
 .matrix {
-  display: grid;
-  gap: 1px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--border);
-}
-
-.matrix-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(var(--axes, 5), 38px);
   background: var(--surface);
 }
 
+.matrix-head,
+.matrix-scores {
+  display: grid;
+  grid-template-columns: repeat(var(--axes, 5), minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 8px;
+}
+
 .matrix-head {
+  border-bottom: 1px solid var(--border);
   background: var(--surface-2);
 }
 
 .matrix-axis {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  height: 104px;
-  padding: 8px 0;
-  overflow: hidden;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 46px;
+  padding: 8px 4px;
   color: var(--text-2);
   font-size: 11px;
   font-weight: 560;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  line-height: 1.25;
+  text-align: center;
+  cursor: help;
 }
 
-.matrix-head .matrix-option {
-  display: flex;
-  align-items: flex-end;
-  padding: 6px 10px;
-  color: var(--text-2);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.matrix-axis:hover {
+  color: var(--text);
+}
+
+.matrix-group + .matrix-group {
+  border-top: 1px solid var(--border);
+}
+
+.matrix-group.is-current {
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .matrix-option-button {
-  display: grid;
-  justify-items: start;
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   width: 100%;
-  height: 100%;
-  padding: 8px 10px;
+  padding: 9px 10px 6px;
   border: 0;
   background: transparent;
   text-align: left;
 }
 
-.matrix-option-button:hover {
-  background: var(--surface-hover);
+.matrix-option-button:hover .matrix-option-title {
+  color: var(--accent-text);
 }
 
 .matrix-option-title {
   font-size: 12.5px;
-  font-weight: 560;
+  font-weight: 600;
   line-height: 1.3;
 }
 
-.matrix-row.status-pruned .matrix-option-title,
-.matrix-row.status-dominated .matrix-option-title {
+.matrix-group.status-pruned .matrix-option-title,
+.matrix-group.status-dominated .matrix-option-title {
   color: var(--text-2);
 }
 
-.matrix-row.is-current .matrix-option-button {
-  box-shadow: inset 2px 0 0 var(--accent);
+.matrix-scores {
+  padding-bottom: 10px;
 }
 
 .matrix-cell {
   display: grid;
   place-items: center;
+  height: 26px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text-3);
 }
 
 .matrix-cell.score-2 {

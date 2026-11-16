@@ -9,6 +9,7 @@ function isTyping(target: EventTarget | null): boolean {
 /** Global single-key shortcuts. Arrow-key navigation lives on the canvas. */
 export function useShortcuts(actions: {
   fit: () => void;
+  fitAll: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
 }): void {
@@ -49,8 +50,14 @@ export function useShortcuts(actions: {
       if (!ready) return;
       switch (event.key) {
         case 'f':
-        case 'F':
           actions.fit();
+          return;
+        case 'F':
+          actions.fitAll();
+          return;
+        case 'l':
+        case 'L':
+          state.setShowConstraints(!state.showConstraints);
           return;
         case 'c':
         case 'C':

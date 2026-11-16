@@ -1,6 +1,6 @@
 import { axisScore, optionScore, type Decision, type Option } from '@forkmap/core';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { CornerDownRight, Flag, Split, Target } from 'lucide-react';
+import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
 import { memo, type CSSProperties, type KeyboardEvent } from 'react';
 import {
   formatCount,
@@ -17,7 +17,7 @@ import {
   OPTION_SIZE,
   optionOffset,
 } from '../../model/layout';
-import { useViewer } from '../../state/store';
+import { constraintMark, useViewer } from '../../state/store';
 import { FidelityMeter, STATUS_ICON, Tooltip } from '../ui/primitives';
 import { activateNode } from './activate';
 
@@ -80,13 +80,16 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
   const option = useViewer((s) => s.index?.options.get(id));
   const index = useViewer((s) => s.index);
   const state = useNodeState(id);
+  const mark = useViewer((s) => constraintMark(s, id));
   if (!option || !index) return null;
   const Icon = STATUS_ICON[option.status];
+  const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
+  const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
   const score = optionScore(index, option);
   const muted = option.status === 'dominated' || option.status === 'pruned';
   const body = (
     <div
-      className={`fm-node fm-option status-${option.status}${stateClass(state)}`}
+      className={`fm-node fm-option status-${option.status}${stateClass(state)}${mark ? ` mark-${mark}` : ''}`}
       data-fm-node={id}
       tabIndex={0}
       role="button"
@@ -100,12 +103,31 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
         <span className="fm-option-title">{option.title}</span>
       </div>
       <p className="fm-option-summary">{option.summary}</p>
+      {option.status !== 'pruned' ? <span className="fm-port fm-port-out" aria-hidden /> : null}
       <div className="fm-option-foot">
         <span className="fm-option-meta">
           <span className={`fm-option-tag status-${option.status}`}>
             {STATUS_LABEL[option.status]}
           </span>
           <FidelityMeter level={option.fidelity} showLabel={false} />
+          {requires > 0 ? (
+            <span
+              className="fm-option-constraint kind-requires"
+              title="Requires other options (hover to see)"
+            >
+              <Link2 size={11} strokeWidth={2.4} aria-hidden />
+              {requires > 1 ? requires : null}
+            </span>
+          ) : null}
+          {excludes > 0 ? (
+            <span
+              className="fm-option-constraint kind-excludes"
+              title="Excludes other options (hover to see)"
+            >
+              <Ban size={11} strokeWidth={2.4} aria-hidden />
+              {excludes > 1 ? excludes : null}
+            </span>
+          ) : null}
         </span>
         <span className="fm-option-metrics">
           <Fingerprint option={option} />
@@ -182,6 +204,12 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
         {chosenAt >= 0 ? (
           <path d={guidePath(decision, chosenAt)} className="fm-guide on-path" />
         ) : null}
+        <circle
+          cx={1}
+          cy={GROUP.portY + 1}
+          r={4.5}
+          className={`fm-port-in${chosenAt >= 0 ? ' on-path' : chosenBAt >= 0 ? ' on-b' : ''}${conditional ? ' is-conditional' : ''}`}
+        />
       </svg>
       <div className="fm-decision-header" style={{ height: groupHeaderHeight(decision) }}>
         <div className="fm-decision-label">

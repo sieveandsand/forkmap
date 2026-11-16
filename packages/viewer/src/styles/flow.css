@@ -508,9 +508,15 @@
 }
 
 /* Edges */
+.fm-markers {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
 .fm-edge {
   stroke: var(--edge);
-  stroke-width: 1.25;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   transition:
@@ -518,24 +524,178 @@
     stroke-width var(--dur) var(--ease-out);
 }
 
-.fm-edge.to-pruned {
-  stroke: var(--edge-muted);
-  stroke-dasharray: 3 4;
+/* An option that unlocks a conditional decision: the dependency reads as its own dashed line. */
+.fm-edge.is-unlock {
+  stroke: var(--unlock);
+  stroke-width: 1.75;
+  stroke-dasharray: 6 4;
 }
 
 .fm-edge.on-path {
   stroke: var(--accent);
-  stroke-width: 2.25;
+  stroke-width: 2.5;
+  stroke-dasharray: none;
 }
 
 .fm-edge.on-b {
   stroke: var(--b);
-  stroke-width: 2;
-  stroke-dasharray: 6 5;
+  stroke-width: 2.25;
+  stroke-dasharray: 7 5;
+}
+
+.fm-marker {
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.marker-base {
+  stroke: var(--edge-strong);
+}
+
+.marker-unlock {
+  stroke: var(--unlock);
+}
+
+.marker-path,
+.marker-requires {
+  stroke: var(--accent);
+}
+
+.marker-b {
+  stroke: var(--b);
+}
+
+.marker-excludes {
+  stroke: var(--bad);
 }
 
 .react-flow__edge {
   pointer-events: none;
+}
+
+/* Ports: where an option's edge leaves and where a decision's incoming edges arrive. */
+.fm-port {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--edge-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.fm-port-out {
+  right: -5px;
+}
+
+.fm-option.on-path .fm-port-out {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.fm-option.on-b:not(.on-path) .fm-port-out {
+  border-color: var(--b);
+  background: var(--b);
+}
+
+.fm-port-in {
+  fill: var(--surface-2);
+  stroke: var(--edge-strong);
+  stroke-width: 1.5;
+}
+
+.fm-port-in.is-conditional {
+  stroke: var(--unlock);
+}
+
+.fm-port-in.on-path {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.fm-port-in.on-b {
+  fill: var(--b);
+  stroke: var(--b);
+}
+
+/* Constraints */
+.fm-constraint {
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 1 5;
+  animation: constraint-in var(--dur-slow) var(--ease-out);
+}
+
+.fm-constraint.kind-requires {
+  stroke: var(--accent);
+}
+
+.fm-constraint.kind-excludes {
+  stroke: var(--bad);
+}
+
+.fm-constraint-label {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-sm);
+  pointer-events: all;
+  animation: fade-in var(--dur) ease;
+}
+
+.fm-constraint-label.kind-requires {
+  color: var(--accent-text);
+}
+
+.fm-constraint-label.kind-excludes {
+  color: var(--bad-text);
+}
+
+.fm-option.mark-requires {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+
+.fm-option.mark-excludes {
+  outline: 2px dashed var(--bad);
+  outline-offset: 4px;
+  opacity: 1;
+}
+
+.fm-option-constraint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.fm-option-constraint.kind-requires {
+  color: var(--accent-text);
+}
+
+.fm-option-constraint.kind-excludes {
+  color: var(--bad-text);
+}
+
+@keyframes constraint-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Minimap and zoom */

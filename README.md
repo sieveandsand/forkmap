@@ -57,8 +57,13 @@ Two example graphs ship in [`examples/`](examples):
   operations, security, migration), constraints and fidelity. Decisions show an options-by-priority
   matrix.
 - Compare any two universes side by side: which decisions differ and how each priority moves.
+- Dependencies stay visible: each option's edge runs to the decision that follows it, options
+  that unlock a conditional decision connect with a dashed line, and hovering or selecting an
+  option draws its `requires` and `excludes` links (<kbd>L</kbd> shows them all).
+- Opens at a readable zoom; the minimap and <kbd>Shift</kbd>+<kbd>F</kbd> show the whole graph.
 - Keyboard first: <kbd>⌘K</kbd> search, arrow keys between nodes, <kbd>Enter</kbd> to pick,
-  <kbd>C</kbd> compare, <kbd>F</kbd> fit, <kbd>T</kbd> theme, <kbd>?</kbd> for the full list.
+  <kbd>C</kbd> compare, <kbd>F</kbd> readable view, <kbd>T</kbd> theme, <kbd>?</kbd> for the full
+  list.
 - Dark and light themes.
 
 Without a server the viewer shows an empty state where you can open a file or try an example.

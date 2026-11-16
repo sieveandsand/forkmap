@@ -4,7 +4,7 @@ import { parseGraphJson, type Decision, type ForkGraph } from '@forkmap/core';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { describe, expect, it } from 'vitest';
 import { analyzeGraph } from '../src/model/analysis';
-import { GROUP_WIDTH, roundedPath, type LayoutNode } from '../src/model/layout';
+import { GROUP_WIDTH, type LayoutNode } from '../src/model/layout';
 
 const examples = join(import.meta.dirname, '..', '..', '..', 'examples');
 const elk = new ELK();
@@ -101,9 +101,10 @@ describe.each(['caiman-growing-boards.forkmap.json', 'realtime-sync.forkmap.json
         expect(edge.points.length).toBeGreaterThanOrEqual(2);
         const source = byId.get(edge.source)!;
         const target = byId.get(edge.target)!;
-        expect(edge.points[0]!.x).toBeCloseTo(source.x + source.width, 0);
+        const [startX] = edge.d.slice(2).split(' ').map(Number);
+        expect(startX).toBeCloseTo(source.x + source.width, 0);
         expect(edge.points[edge.points.length - 1]!.x).toBeCloseTo(target.x, 0);
-        expect(roundedPath(edge.points)).toMatch(/^M /);
+        expect(edge.d).toMatch(/ C /);
       }
     });
   },

@@ -23,8 +23,8 @@ export const OPTION_SIZE = { width: 240, height: 88 };
 export const GROUP = {
   insetLeft: 26,
   insetRight: 12,
-  paddingBottom: 12,
-  optionGap: 8,
+  paddingBottom: 14,
+  optionGap: 14,
   /** Where incoming edges meet the group, and where the inner guide starts. */
   portY: 41,
   /** x of the inner guide line that connects the port to each option. */
@@ -49,7 +49,10 @@ export interface LayoutNode {
 }
 
 export interface LayoutEdge extends FlowEdge {
+  /** Start, control and end points as ELK routed them (for tests and hit checks). */
   points: Point[];
+  /** SVG path data: a smooth spline from the source card to the target column's port. */
+  d: string;
 }
 
 export interface LayoutResult {
@@ -83,17 +86,18 @@ export function groupHeight(decision: Decision): number {
 const LAYOUT_OPTIONS: Record<string, string> = {
   'elk.algorithm': 'layered',
   'elk.direction': 'RIGHT',
-  'elk.edgeRouting': 'ORTHOGONAL',
-  'elk.layered.mergeEdges': 'true',
+  'elk.edgeRouting': 'SPLINES',
+  'elk.layered.edgeRouting.splines.mode': 'CONSERVATIVE',
   'elk.layered.nodePlacement.strategy': 'SIMPLE',
   'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
   'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '64',
-  'elk.layered.spacing.edgeNodeBetweenLayers': '24',
-  'elk.spacing.nodeNode': '28',
-  'elk.spacing.edgeNode': '16',
-  'elk.spacing.edgeEdge': '8',
-  'elk.padding': '[top=40,left=40,bottom=40,right=40]',
+  // Generous gaps so each option's edge into the next decision stays visible on its own.
+  'elk.layered.spacing.nodeNodeBetweenLayers': '150',
+  'elk.layered.spacing.edgeNodeBetweenLayers': '36',
+  'elk.spacing.nodeNode': '64',
+  'elk.spacing.edgeNode': '28',
+  'elk.spacing.edgeEdge': '14',
+  'elk.padding': '[top=48,left=48,bottom=48,right=48]',
 };
 
 const inPort = (id: string) => `${id}::in`;
@@ -192,19 +196,42 @@ export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[
   const routes = new Map<string, Point[]>();
   for (const edge of laidOut.edges ?? []) {
     const section = edge.sections?.[0];
-    if (section)
+    if (section) {
       routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
+    }
   }
   const layoutEdges: LayoutEdge[] = edges.map((edge) => {
-    let points = routes.get(edge.id) ?? [];
+    const points = routes.get(edge.id) ?? [];
     const source = byId.get(edge.source);
     // Edges leave from the option card itself, not from the group border beside it.
-    if (source?.kind === 'option' && points[0]) {
-      points = [{ x: source.x + source.width, y: points[0].y }, ...points];
-    }
-    return { ...edge, points };
+    const lead =
+      source?.kind === 'option' && points[0]
+        ? { x: source.x + source.width, y: points[0].y }
+        : undefined;
+    return { ...edge, points, d: splinePath(points, lead) };
   });
   return { nodes, edges: layoutEdges, width: laidOut.width ?? 0, height: laidOut.height ?? 0 };
+}
+
+/**
+ * SVG path data for an ELK spline route: the start point followed by cubic Bézier control
+ * points in groups of three. Falls back to a smooth curve between the ends otherwise.
+ */
+export function splinePath(points: readonly Point[], lead?: Point): string {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return '';
+  let d = lead ? `M ${lead.x} ${lead.y} L ${first.x} ${first.y}` : `M ${first.x} ${first.y}`;
+  const rest = points.slice(1);
+  if (rest.length > 0 && rest.length % 3 === 0) {
+    for (let i = 0; i < rest.length; i += 3) {
+      const [c1, c2, end] = [rest[i], rest[i + 1], rest[i + 2]] as [Point, Point, Point];
+      d += ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${end.x} ${end.y}`;
+    }
+    return d;
+  }
+  const mid = (first.x + last.x) / 2;
+  return `${d} C ${mid} ${first.y} ${mid} ${last.y} ${last.x} ${last.y}`;
 }
 
 /** An SVG path through orthogonal points with rounded corners. */

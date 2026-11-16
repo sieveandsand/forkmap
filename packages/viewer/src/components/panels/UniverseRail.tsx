@@ -7,7 +7,8 @@ import {
 } from '@forkmap/core';
 import { Columns2, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatCount, formatScore, plural } from '../../model/format';
+import { rankOf } from '../../model/analysis';
+import { formatCount, formatScore, formatUniverseCount, plural } from '../../model/format';
 import { useViewer } from '../../state/store';
 import { IconButton, ScoreBar, Tooltip } from '../ui/primitives';
 
@@ -39,7 +40,12 @@ function CurrentUniverse() {
   );
   if (!index || !current || !score || !ranking) return null;
   const isRecommended = currentKey === recommendedKey;
-  const rank = ranking.top.find((u) => u.key === currentKey)?.rank;
+  const rank = rankOf(ranking, currentKey);
+  const standing = !current.consistent
+    ? ''
+    : rank !== undefined
+      ? ` · #${rank} of ${formatUniverseCount(ranking)}`
+      : ` · outside the top ${formatCount(ranking.top.length)}`;
   const custom = Object.keys(picks).length > 0 && !isRecommended;
   const maxAbs = Math.max(2, ...score.axes.map((a) => Math.abs(a.score)));
 
@@ -73,9 +79,7 @@ function CurrentUniverse() {
       </div>
       <div className="current-universe-score">
         <span className="big-score">{formatScore(score.weighted, 2)}</span>
-        <span className="muted">
-          weighted score{rank ? ` · #${rank} of ${formatCount(ranking.total)}` : ''}
-        </span>
+        <span className="muted">weighted score{standing}</span>
       </div>
       {!current.consistent ? (
         <div className="callout is-bad" role="status">
@@ -163,6 +167,7 @@ export function UniverseRail() {
   if (!ranking || !graph) return null;
   const list = (filter === 'contenders' ? ranking.topContenders : ranking.top).slice(0, 30);
   const maxWeight = Math.max(...graph.priorities.map((p) => p.weight));
+  const top = `top ${formatCount(ranking.ranked)} of ${formatUniverseCount(ranking)}`;
 
   return (
     <aside className="rail" aria-label="Universes">
@@ -172,8 +177,7 @@ export function UniverseRail() {
           <div className="rail-section-head">
             <h2 id="ranked-heading">Ranked universes</h2>
             <span className="muted">
-              {formatCount(ranking.total)}
-              {ranking.truncated ? '+' : ''} total
+              {ranking.truncated ? top : `${formatUniverseCount(ranking)} total`}
             </span>
           </div>
           <div className="segmented" role="radiogroup" aria-label="Which universes to list">
@@ -198,8 +202,10 @@ export function UniverseRail() {
           </div>
           <p className="rail-hint">
             {filter === 'contenders'
-              ? 'Universes no other universe beats on every priority.'
-              : 'Every consistent universe, ranked by weighted priorities.'}
+              ? `Universes no other universe beats on every priority${ranking.truncated ? `, among the ${top}` : ''}.`
+              : ranking.truncated
+                ? `The ${top} consistent universes, ranked by weighted priorities.`
+                : 'Every consistent universe, ranked by weighted priorities.'}
           </p>
           <ol className="universe-list">
             {list.map((ranked) => (

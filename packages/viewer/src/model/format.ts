@@ -72,3 +72,18 @@ export function formatCount(value: number): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`;
 }
+
+/** "2,500", or "20,000+" when counting stopped at the enumeration limit. */
+export function formatUniverseCount(ranking: { total: number; truncated: boolean }): string {
+  return `${formatCount(ranking.total)}${ranking.truncated ? '+' : ''}`;
+}
+
+/** "84 contenders", or "12 contenders among the top 300" when only the best were ranked. */
+export function describeContenders(ranking: {
+  contenders: number;
+  truncated: boolean;
+  ranked: number;
+}): string {
+  const count = plural(ranking.contenders, 'contender');
+  return ranking.truncated ? `${count} among the top ${formatCount(ranking.ranked)}` : count;
+}

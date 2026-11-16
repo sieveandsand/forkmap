@@ -1,12 +1,21 @@
-import { indexGraph, rankUniverses, type ForkGraph, type RankedUniverse } from '@forkmap/core';
+import {
+  indexGraph,
+  rankUniverses,
+  TOP_UNIVERSES,
+  type ForkGraph,
+  type RankedUniverse,
+} from '@forkmap/core';
 import { buildElkGraph, readLayout, type LayoutResult } from './layout.js';
 
-/** How many ranked universes the viewer keeps; the rail only ever shows the top of the list. */
-const KEEP = 60;
+/** How many contenders the viewer keeps; the rail only ever shows the top of the list. */
+const KEEP_CONTENDERS = 60;
 
 export interface RankingSummary {
   total: number;
   truncated: boolean;
+  /** Universes ranked: all of them, or only the best when `truncated`. */
+  ranked: number;
+  /** Contenders among the ranked universes. */
   contenders: number;
   /** Best universes overall, in rank order. */
   top: RankedUniverse[];
@@ -35,11 +44,20 @@ export async function analyzeGraph(graph: ForkGraph, elk: ElkLike): Promise<Anal
   return {
     layout,
     ranking: {
-      total: ranking.universes.length,
+      total: ranking.total,
       truncated: ranking.truncated,
+      ranked: ranking.universes.length,
       contenders: ranking.contenders,
-      top: ranking.universes.slice(0, KEEP),
-      topContenders: ranking.universes.filter((u) => u.contender).slice(0, KEEP),
+      top: ranking.universes.slice(0, TOP_UNIVERSES),
+      topContenders: ranking.universes.filter((u) => u.contender).slice(0, KEEP_CONTENDERS),
     },
   };
+}
+
+/** Rank of a universe the viewer kept, from either list. */
+export function rankOf(ranking: RankingSummary, key: string | null): number | undefined {
+  if (key === null) return undefined;
+  return (
+    ranking.top.find((u) => u.key === key) ?? ranking.topContenders.find((u) => u.key === key)
+  )?.rank;
 }

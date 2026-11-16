@@ -78,18 +78,6 @@ export function indexGraph(graph: ForkGraph): GraphIndex {
   };
 }
 
-export function getDecision(index: GraphIndex, id: DecisionId): Decision {
-  const decision = index.decisions.get(id);
-  if (!decision) throw new Error(`Unknown decision "${id}"`);
-  return decision;
-}
-
-export function getOption(index: GraphIndex, id: OptionId): Option {
-  const option = index.options.get(id);
-  if (!option) throw new Error(`Unknown option "${id}"`);
-  return option;
-}
-
 /** Ancestors of a decision, nearest first. */
 export function ancestorsOf(index: GraphIndex, id: DecisionId): DecisionId[] {
   const chain: DecisionId[] = [];

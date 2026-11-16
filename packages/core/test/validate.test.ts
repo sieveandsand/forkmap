@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatIssues,
-  parseGraphJson,
-  validateGraph,
-  assertGraph,
-  GraphValidationError,
-} from '../src/index.js';
+import { parseGraphJson, validateGraph } from '../src/index.js';
 import { decision, graph } from './helpers.js';
 
 function errorsOf(input: unknown) {
@@ -90,6 +84,19 @@ describe('validateGraph', () => {
     );
   });
 
+  it('reports a cycle once per member and stops for decisions that hang off it', () => {
+    // t depends on b; b and c depend on each other. Walking up from t never returns to t.
+    const g = graph([
+      decision('t', ['t1', 't2'], ['b1']),
+      decision('b', ['b1', 'b2'], ['c1']),
+      decision('c', ['c1', 'c2'], ['b2']),
+    ]);
+    expect(errorsOf(g)).toEqual([
+      'decisions["b"].appliesWhen: conditional decisions form a cycle: b → c → b',
+      'decisions["c"].appliesWhen: conditional decisions form a cycle: c → b → c',
+    ]);
+  });
+
   it('validates constraint references', () => {
     const g = graph([decision('d1', ['a', 'b']), decision('d2', ['c', 'd'])], {
       constraints: [
@@ -138,19 +145,6 @@ describe('parseGraphJson', () => {
     if (!result.ok) {
       expect(result.errors[0]?.path).toBe('(file)');
       expect(result.errors[0]?.message).toMatch(/^Not valid JSON: /);
-    }
-  });
-});
-
-describe('assertGraph', () => {
-  it('throws a GraphValidationError with formatted issues', () => {
-    expect(() => assertGraph({})).toThrow(GraphValidationError);
-    try {
-      assertGraph({ schema: 'forkmap.graph/v1' });
-    } catch (error) {
-      expect(error).toBeInstanceOf(GraphValidationError);
-      const issues = (error as GraphValidationError).issues;
-      expect(formatIssues(issues)).toContain('error  id: is required');
     }
   });
 });

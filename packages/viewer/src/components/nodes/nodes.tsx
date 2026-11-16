@@ -3,8 +3,9 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
 import { memo, type CSSProperties, type KeyboardEvent } from 'react';
 import {
-  formatCount,
+  describeContenders,
   formatScore,
+  formatUniverseCount,
   IMPACT_LABEL,
   REVERSIBILITY_LABEL,
   STATUS_LABEL,
@@ -273,7 +274,7 @@ export const EndNode = memo(function EndNode({ id }: NodeProps) {
       data-fm-node={id}
       tabIndex={0}
       role="button"
-      aria-label={`${ranking.total} universes, ${ranking.contenders} contenders`}
+      aria-label={`${formatUniverseCount(ranking)} universes, ${describeContenders(ranking)}`}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
@@ -281,11 +282,8 @@ export const EndNode = memo(function EndNode({ id }: NodeProps) {
         <Flag size={14} strokeWidth={2.25} aria-hidden />
       </span>
       <span className="fm-end-text">
-        <strong>
-          {formatCount(ranking.total)}
-          {ranking.truncated ? '+' : ''} universes
-        </strong>
-        <span>{formatCount(ranking.contenders)} real contenders</span>
+        <strong>{formatUniverseCount(ranking)} universes</strong>
+        <span>{describeContenders(ranking)}</span>
       </span>
     </div>
   );

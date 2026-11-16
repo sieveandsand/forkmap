@@ -239,16 +239,11 @@ export function Canvas() {
         source: edge.source,
         target: edge.target,
         type: 'route',
-        data: {
-          d: edge.d,
-          kind: edge.kind,
-          unlocks: edge.unlocks,
-          toPruned: index?.options.get(edge.target)?.status === 'pruned',
-        },
+        data: { d: edge.d, kind: edge.kind, unlocks: edge.unlocks },
         selectable: false,
         focusable: false,
       })),
-    [layout, index],
+    [layout],
   );
 
   const constraintSources = useViewer((s) => {

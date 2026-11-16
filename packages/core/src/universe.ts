@@ -117,10 +117,6 @@ export function checkUniverse(index: GraphIndex, universe: Universe): UniverseCh
 }
 
 export interface EnumerateOptions {
-  /** Include pruned options. Off by default: a pruned option cannot be part of a real universe. */
-  includePruned?: boolean;
-  /** Include dominated options. On by default. */
-  includeDominated?: boolean;
   /** Stop after this many universes. Defaults to 20,000. */
   limit?: number;
 }
@@ -136,20 +132,17 @@ export interface Enumeration {
  * option per applicable decision and violate no constraint.
  */
 export function enumerateUniverses(index: GraphIndex, options: EnumerateOptions = {}): Enumeration {
-  const { includePruned = false, includeDominated = true, limit = 20_000 } = options;
+  const { limit = 20_000 } = options;
   const universes: Universe[] = [];
   let truncated = false;
   const choices: Record<DecisionId, OptionId> = {};
   const settled = new Set<DecisionId>();
   const sequence = index.sequence;
 
-  const allowed = (option: Option): boolean =>
-    (includePruned || option.status !== 'pruned') &&
-    (includeDominated || option.status !== 'dominated');
-
   const step = (position: number): void => {
     if (truncated) return;
     if (position === sequence.length) {
+      if (constraintViolations(index, choices).length > 0) return;
       if (universes.length >= limit) {
         truncated = true;
         return;
@@ -166,7 +159,7 @@ export function enumerateUniverses(index: GraphIndex, options: EnumerateOptions 
     }
     const decision = index.decisions.get(id);
     for (const option of decision?.options ?? []) {
-      if (!allowed(option)) continue;
+      if (option.status === 'pruned') continue;
       choices[id] = option.id;
       if (constraintViolations(index, choices, settled).length === 0) step(position + 1);
       delete choices[id];
@@ -258,9 +251,10 @@ export function preferredOptions(index: GraphIndex, decision: DecisionId): Optio
 export interface SolveOptions {
   /** Options the user has picked, by decision. Picks for decisions that do not apply are ignored. */
   picks?: Readonly<Record<DecisionId, OptionId>>;
-  /** Search step budget before falling back to a greedy fill. Defaults to 50,000. */
-  budget?: number;
 }
+
+/** Search steps {@link solveUniverse} takes before falling back to a greedy fill. */
+const SOLVE_BUDGET = 50_000;
 
 export interface SolveResult {
   universe: Universe;
@@ -277,7 +271,7 @@ export interface SolveResult {
  */
 export function solveUniverse(index: GraphIndex, options: SolveOptions = {}): SolveResult {
   const picks = options.picks ?? {};
-  let budget = options.budget ?? 50_000;
+  let budget = SOLVE_BUDGET;
   const sequence = index.sequence;
   const validPick = (decision: DecisionId): OptionId | undefined => {
     const pick = picks[decision];
@@ -296,7 +290,7 @@ export function solveUniverse(index: GraphIndex, options: SolveOptions = {}): So
   const choices: Record<DecisionId, OptionId> = {};
   const settled = new Set<DecisionId>();
   const search = (position: number): boolean => {
-    if (position === sequence.length) return true;
+    if (position === sequence.length) return constraintViolations(index, choices).length === 0;
     if (budget-- <= 0) return false;
     const id = sequence[position] as DecisionId;
     settled.add(id);
@@ -347,11 +341,6 @@ export function solveUniverse(index: GraphIndex, options: SolveOptions = {}): So
   return { universe, consistent: violations.length === 0 && solved, violations, ignoredPicks };
 }
 
-/** The universe forkmap highlights by default: chosen and recommended options, best fit elsewhere. */
-export function recommendedUniverse(index: GraphIndex): SolveResult {
-  return solveUniverse(index);
-}
-
 export interface RankedUniverse {
   key: string;
   universe: Universe;
@@ -363,24 +352,126 @@ export interface RankedUniverse {
 }
 
 export interface Ranking {
+  /** In rank order: every consistent universe, or the best {@link TOP_UNIVERSES} if `truncated`. */
   universes: RankedUniverse[];
+  /** Consistent universes counted, up to the enumeration limit. */
+  total: number;
+  /** There are more than `total` universes, so only the best of them were ranked. */
   truncated: boolean;
+  /** Contenders among the ranked universes. */
   contenders: number;
 }
+
+/** How many universes {@link rankUniverses} ranks when there are too many to enumerate. */
+export const TOP_UNIVERSES = 300;
+
+const PREFERENCE: Record<OptionStatus, number> = {
+  chosen: 2,
+  recommended: 1,
+  candidate: 0,
+  dominated: 0,
+  pruned: 0,
+};
 
 function preferenceCount(index: GraphIndex, universe: Universe): number {
   let count = 0;
   for (const option of Object.values(universe.choices)) {
     const status = index.options.get(option)?.status;
-    if (status === 'chosen') count += 2;
-    else if (status === 'recommended') count += 1;
+    if (status !== undefined) count += PREFERENCE[status];
   }
   return count;
 }
 
-/** Enumerate, score, and rank universes by the project's weighted priorities. */
-export function rankUniverses(index: GraphIndex, options: EnumerateOptions = {}): Ranking {
-  const { universes, truncated } = enumerateUniverses(index, options);
+/** Weighted scores are float sums; closer than this they are equal. */
+const EPSILON = 1e-9;
+
+interface Found {
+  choices: Record<DecisionId, OptionId>;
+  score: number;
+  preference: number;
+}
+
+function ranksAhead(score: number, preference: number, other: Found): boolean {
+  return (
+    score > other.score + EPSILON ||
+    (score >= other.score - EPSILON && preference > other.preference)
+  );
+}
+
+/**
+ * The best `count` consistent universes by weighted score, then by chosen and recommended
+ * options. Branch and bound in flow order: a branch is cut once even the best remaining option of
+ * every later decision could not rank it ahead of the current `count`-th universe.
+ */
+function bestUniverses(index: GraphIndex, count: number): Universe[] {
+  const sequence = index.sequence;
+  const candidates = sequence.map((id) =>
+    (index.decisions.get(id)?.options ?? [])
+      .filter((option) => option.status !== 'pruned')
+      .map((option) => ({
+        id: option.id,
+        score: optionScore(index, option),
+        preference: PREFERENCE[option.status],
+      }))
+      .sort((a, b) => b.score - a.score || b.preference - a.preference),
+  );
+  // The most the decisions from each position on can add; a conditional one may not apply at all.
+  const scoreBound = new Array<number>(sequence.length + 1).fill(0);
+  const preferenceBound = new Array<number>(sequence.length + 1).fill(0);
+  for (let i = sequence.length - 1; i >= 0; i--) {
+    const options = candidates[i] ?? [];
+    const floor = index.decisions.get(sequence[i] as DecisionId)?.appliesWhen ? 0 : -Infinity;
+    scoreBound[i] = (scoreBound[i + 1] ?? 0) + Math.max(floor, ...options.map((o) => o.score));
+    preferenceBound[i] =
+      (preferenceBound[i + 1] ?? 0) + Math.max(floor, ...options.map((o) => o.preference));
+  }
+
+  const best: Found[] = [];
+  const choices: Record<DecisionId, OptionId> = {};
+  const settled = new Set<DecisionId>();
+
+  const step = (position: number, score: number, preference: number): void => {
+    const last = best.length >= count ? best[best.length - 1] : undefined;
+    const reach = score + (scoreBound[position] ?? 0);
+    if (last && !ranksAhead(reach, preference + (preferenceBound[position] ?? 0), last)) return;
+    if (position === sequence.length) {
+      if (constraintViolations(index, choices).length > 0) return;
+      const at = best.findIndex((other) => ranksAhead(score, preference, other));
+      best.splice(at === -1 ? best.length : at, 0, { choices: { ...choices }, score, preference });
+      if (best.length > count) best.pop();
+      return;
+    }
+    const id = sequence[position] as DecisionId;
+    settled.add(id);
+    if (!isDecisionActive(index, id, choices)) {
+      step(position + 1, score, preference);
+    } else {
+      for (const option of candidates[position] ?? []) {
+        choices[id] = option.id;
+        if (constraintViolations(index, choices, settled).length === 0) {
+          step(position + 1, score + option.score, preference + option.preference);
+        }
+        delete choices[id];
+      }
+    }
+    settled.delete(id);
+  };
+
+  step(0, 0, 0);
+  return best.map((found) => ({ choices: found.choices }));
+}
+
+/**
+ * Rank universes by the project's weighted priorities and mark the Pareto contenders. When there
+ * are too many to enumerate, rank the exact best {@link TOP_UNIVERSES}. A universe that beats
+ * another on every axis also outscores it, so a contender among the best is a contender overall;
+ * only the contender count is partial.
+ */
+export function rankUniverses(index: GraphIndex): Ranking {
+  const enumeration = enumerateUniverses(index);
+  const universes = enumeration.truncated
+    ? bestUniverses(index, TOP_UNIVERSES)
+    : enumeration.universes;
   const scored = universes.map((universe) => ({
     key: universeKey(index, universe),
     universe,
@@ -408,7 +499,12 @@ export function rankUniverses(index: GraphIndex, options: EnumerateOptions = {})
       contender: !dominated,
     };
   });
-  return { universes: ranked, truncated, contenders: frontier.length };
+  return {
+    universes: ranked,
+    total: enumeration.universes.length,
+    truncated: enumeration.truncated,
+    contenders: frontier.length,
+  };
 }
 
 function dominatesVector(a: readonly number[], b: readonly number[]): boolean {

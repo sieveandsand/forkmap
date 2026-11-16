@@ -1,6 +1,7 @@
 import { compareUniverses, universeKey, type RankedUniverse } from '@forkmap/core';
 import { ArrowLeftRight, ChevronDown, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { rankOf } from '../../model/analysis';
 import { formatScore, plural } from '../../model/format';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
@@ -54,8 +55,8 @@ export function ComparePanel() {
   if (!index || !current || !compareB || !comparison) return null;
   const aKey = universeKey(index, current.universe);
   const bKey = universeKey(index, compareB);
-  const aRank = ranking?.top.find((u) => u.key === aKey)?.rank;
-  const bRank = ranking?.top.find((u) => u.key === bKey)?.rank;
+  const aRank = ranking ? rankOf(ranking, aKey) : undefined;
+  const bRank = ranking ? rankOf(ranking, bKey) : undefined;
   const changed = comparison.decisions.filter((d) => d.kind !== 'same');
   const same = comparison.decisions.filter((d) => d.kind === 'same');
   const maxAbs = Math.max(1, ...comparison.axes.flatMap((a) => [Math.abs(a.a), Math.abs(a.b)]));

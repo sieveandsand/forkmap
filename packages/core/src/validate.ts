@@ -53,22 +53,6 @@ export function parseGraphJson(text: string): ValidationResult {
   return validateGraph(value);
 }
 
-export class GraphValidationError extends Error {
-  readonly issues: GraphIssue[];
-  constructor(issues: GraphIssue[]) {
-    super(`Invalid forkmap graph:\n${formatIssues(issues)}`);
-    this.name = 'GraphValidationError';
-    this.issues = issues;
-  }
-}
-
-/** Validate and return the graph, throwing {@link GraphValidationError} when it is invalid. */
-export function assertGraph(input: unknown): ForkGraph {
-  const result = validateGraph(input);
-  if (!result.ok) throw new GraphValidationError(result.errors);
-  return result.graph;
-}
-
 export function formatIssues(issues: readonly GraphIssue[]): string {
   return issues.map((issue) => `  ${issue.severity}  ${issue.path}: ${issue.message}`).join('\n');
 }
@@ -242,18 +226,19 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
   if (errors.length === 0) {
     const index = indexGraph(graph);
     graph.decisions.forEach((decision, di) => {
-      let current = index.parentOf.get(decision.id);
       const trail = [decision.id];
-      while (current !== undefined) {
+      const seen = new Set(trail);
+      let current = index.parentOf.get(decision.id);
+      while (current !== undefined && !seen.has(current)) {
         trail.push(current);
-        if (current === decision.id) {
-          error(
-            ['decisions', di, 'appliesWhen'],
-            `conditional decisions form a cycle: ${trail.join(' → ')}`,
-          );
-          break;
-        }
+        seen.add(current);
         current = index.parentOf.get(current);
+      }
+      if (current === decision.id) {
+        error(
+          ['decisions', di, 'appliesWhen'],
+          `conditional decisions form a cycle: ${[...trail, current].join(' → ')}`,
+        );
       }
     });
     graph.decisions.forEach((decision, di) => {

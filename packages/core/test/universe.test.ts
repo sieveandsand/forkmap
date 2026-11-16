@@ -8,9 +8,9 @@ import {
   flowEdges,
   indexGraph,
   rankUniverses,
-  recommendedUniverse,
   scoreUniverse,
   solveUniverse,
+  TOP_UNIVERSES,
   universeKey,
   universePath,
 } from '../src/index.js';
@@ -93,13 +93,47 @@ describe('enumerateUniverses', () => {
     for (const universe of universes) expect(checkUniverse(index, universe).consistent).toBe(true);
   });
 
-  it('skips pruned options unless asked, and honours the limit', () => {
+  it('skips pruned options and honours the limit', () => {
     const index = fixture();
-    const withPruned = enumerateUniverses(index, { includePruned: true });
-    expect(withPruned.universes.some((u) => u.choices.storage === 'files')).toBe(true);
+    expect(enumerateUniverses(index).universes.some((u) => u.choices.storage === 'files')).toBe(
+      false,
+    );
     const limited = enumerateUniverses(index, { limit: 3 });
     expect(limited.universes).toHaveLength(3);
     expect(limited.truncated).toBe(true);
+  });
+});
+
+/**
+ * a: a1 (recommended) | a2;  b: b1 | b2 (recommended);  c: c1 | c2, only if b1.
+ * a1 requires c1, so a1 is only possible through b1, which unlocks c.
+ */
+function trailingConditional() {
+  return indexGraph(
+    graph(
+      [
+        decision('a', [{ id: 'a1', status: 'recommended' }, 'a2']),
+        decision('b', ['b1', { id: 'b2', status: 'recommended', scores: { speed: 2 } }]),
+        decision('c', ['c1', 'c2'], ['b1']),
+      ],
+      { constraints: [{ kind: 'requires', from: 'a1', to: ['c1'], reason: 'a1 needs c1' }] },
+    ),
+  );
+}
+
+describe('a requires constraint on a trailing conditional decision', () => {
+  it('is enforced when the conditional decision does not apply', () => {
+    const index = trailingConditional();
+    expect(keys(index, enumerateUniverses(index).universes)).toEqual(
+      ['a1|b1|c1', 'a2|b1|c1', 'a2|b1|c2', 'a2|b2'].sort(),
+    );
+  });
+
+  it('steers the solver to the option that unlocks the required one', () => {
+    const result = solveUniverse(trailingConditional());
+    expect(result.consistent).toBe(true);
+    expect(result.violations).toEqual([]);
+    expect(result.universe.choices).toEqual({ a: 'a1', b: 'b1', c: 'c1' });
   });
 });
 
@@ -125,7 +159,7 @@ describe('checkUniverse', () => {
 describe('solveUniverse', () => {
   it('prefers recommended options, then the best weighted score', () => {
     const index = fixture();
-    const { universe, consistent } = recommendedUniverse(index);
+    const { universe, consistent } = solveUniverse(index);
     expect(consistent).toBe(true);
     // raw scores higher than prisma but excludes rest; grpc beats rest on weighted score anyway.
     expect(universe.choices).toEqual({ storage: 'sql', orm: 'raw', api: 'grpc', cache: 'redis' });
@@ -184,6 +218,121 @@ describe('scoring and ranking', () => {
       expect(beaten).toBe(true);
     }
     expect(ranking.contenders).toBe(ranking.universes.filter((u) => u.contender).length);
+  });
+
+  it('marks exactly the universes nothing beats on every axis as contenders', () => {
+    // (speed, safety) by hand: sql|raw|grpc|redis (6,1), sql|prisma|grpc|redis (5,2),
+    // sql|prisma|rest|redis (4,3) and sql|prisma|rest|none (2,4) are not beaten by any other.
+    const index = fixture();
+    const ranking = rankUniverses(index);
+    expect(ranking.universes.filter((u) => u.contender).map((u) => u.key)).toEqual([
+      'sql|raw|grpc|redis',
+      'sql|prisma|grpc|redis',
+      'sql|prisma|rest|redis',
+      'sql|prisma|rest|none',
+    ]);
+    expect(ranking.contenders).toBe(4);
+    expect(ranking.total).toBe(8);
+    expect(ranking.truncated).toBe(false);
+  });
+});
+
+const WIDE_OPTIONS = [
+  { speed: 1, safety: -1 },
+  { speed: -1, safety: 2 },
+  { speed: 0, safety: 0 },
+  { speed: -2, safety: 1 },
+];
+
+/**
+ * d0 lists its best option last; d1–d7 have four options each; d8 only applies after d7-o0.
+ * d1-o1 excludes d2-o1, and d6-o3 requires d8-o1 (a trailing conditional decision).
+ * 84,480 consistent universes, far beyond the enumeration limit.
+ */
+function wideIndex() {
+  const decisions = [
+    decision('d0', [
+      { id: 'd0-o0', scores: { speed: -2 } },
+      { id: 'd0-o1', scores: { speed: -1 } },
+      { id: 'd0-o2', scores: { speed: 0 } },
+      { id: 'd0-o3', scores: { speed: 2 } },
+    ]),
+  ];
+  for (let d = 1; d <= 8; d++) {
+    decisions.push(
+      decision(
+        `d${d}`,
+        WIDE_OPTIONS.map((scores, o) => ({ id: `d${d}-o${o}`, scores })),
+        d === 8 ? ['d7-o0'] : undefined,
+      ),
+    );
+  }
+  return indexGraph(
+    graph(decisions, {
+      constraints: [
+        { kind: 'excludes', from: 'd1-o1', to: ['d2-o1'], reason: 'r' },
+        { kind: 'requires', from: 'd6-o3', to: ['d8-o1'], reason: 'r' },
+      ],
+    }),
+  );
+}
+
+describe('ranking more universes than can be enumerated', () => {
+  const index = wideIndex();
+  const ranking = rankUniverses(index);
+  // Oracle: every universe, enumerated without a limit and kept only if fully consistent.
+  const all = enumerateUniverses(index, { limit: 1_000_000 }).universes.filter(
+    (universe) => checkUniverse(index, universe).consistent,
+  );
+  const scored = all.map((universe) => scoreUniverse(index, universe));
+
+  it('counts up to the limit and ranks the exact best universes', () => {
+    expect(all).toHaveLength(84_480);
+    expect(ranking.truncated).toBe(true);
+    expect(ranking.total).toBe(20_000);
+    expect(ranking.universes).toHaveLength(TOP_UNIVERSES);
+    // By hand: d0-o3 (4/3) and o0 everywhere else (1/3 each, d8 applies after d7-o0) = 4.
+    expect(ranking.universes[0]?.universe.choices).toEqual({
+      d0: 'd0-o3',
+      d1: 'd1-o0',
+      d2: 'd2-o0',
+      d3: 'd3-o0',
+      d4: 'd4-o0',
+      d5: 'd5-o0',
+      d6: 'd6-o0',
+      d7: 'd7-o0',
+      d8: 'd8-o0',
+    });
+    expect(ranking.universes[0]?.score.weighted).toBeCloseTo(4);
+    const best = scored
+      .map((score) => score.weighted)
+      .sort((a, b) => b - a)
+      .slice(0, TOP_UNIVERSES);
+    ranking.universes.forEach((ranked, i) => {
+      expect(ranked.rank).toBe(i + 1);
+      expect(ranked.score.weighted).toBeCloseTo(best[i] ?? Number.NaN, 9);
+      expect(checkUniverse(index, ranked.universe).consistent).toBe(true);
+    });
+  });
+
+  it('recommends the universe ranked first', () => {
+    expect(universeKey(index, solveUniverse(index).universe)).toBe(ranking.universes[0]?.key);
+  });
+
+  it('marks contenders among the ranked universes against every universe', () => {
+    const vectors = new Set(scored.map((score) => score.axes.map((a) => a.score).join(',')));
+    const points = [...vectors].map((v) => v.split(',').map(Number));
+    for (const ranked of ranking.universes) {
+      const mine = ranked.score.axes.map((a) => a.score);
+      const beaten = points.some(
+        (other) =>
+          other.every((value, i) => value >= (mine[i] ?? 0)) &&
+          other.some((value, i) => value > (mine[i] ?? 0)),
+      );
+      expect(ranked.contender).toBe(!beaten);
+    }
+    expect(ranking.contenders).toBe(ranking.universes.filter((u) => u.contender).length);
+    expect(ranking.contenders).toBeGreaterThan(0);
   });
 });
 

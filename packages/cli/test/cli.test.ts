@@ -26,6 +26,27 @@ describe('forkmap validate', () => {
     );
   });
 
+  it('labels contenders as among the top universes when the count is truncated', async () => {
+    const file = join(dir(), 'wide.json');
+    writeFileSync(file, JSON.stringify(wideGraph()));
+    const io = capture();
+    expect(await run(['node', 'forkmap', 'validate', file], io)).toBe(0);
+    // Every option trades speed for safety one for one, so no universe beats another on both.
+    expect(io.stdout.join('\n')).toContain(
+      '8 decisions · 32 options · 20,000+ universes · 300 contenders among the top 300',
+    );
+
+    const json = capture();
+    expect(await run(['node', 'forkmap', 'validate', '--json', file], json)).toBe(0);
+    const result = JSON.parse(json.stdout.join('')) as { stats: Record<string, unknown> };
+    expect(result.stats).toMatchObject({
+      universes: 20_000,
+      universesTruncated: true,
+      rankedUniverses: 300,
+      contenders: 300,
+    });
+  });
+
   it('fails with readable errors for an invalid graph', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
     const file = join(dir, 'bad.json');
@@ -60,4 +81,41 @@ describe('forkmap validate', () => {
 
 function dir() {
   return mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
+}
+
+/** Eight decisions of four options: 65,536 universes, more than the enumeration limit. */
+function wideGraph() {
+  const scores = [2, 1, -1, -2];
+  const tradeoff = (axis: string, score: number) => ({
+    axis,
+    score,
+    claim: 'c',
+    evidence: [{ kind: 'reasoning', ref: 'r' }],
+  });
+  return {
+    schema: 'forkmap.graph/v1',
+    id: 'wide',
+    title: 'Wide',
+    feature: { request: 'Rank more universes than can be enumerated.' },
+    priorities: [
+      { axis: 'speed', label: 'Speed', weight: 2 },
+      { axis: 'safety', label: 'Safety', weight: 1 },
+    ],
+    decisions: Array.from({ length: 8 }, (_, d) => ({
+      id: `d${d}`,
+      title: `Decision ${d}`,
+      question: `Which ${d}?`,
+      whyItMatters: 'It is wide.',
+      impact: 'high',
+      reversibility: 'hard',
+      options: scores.map((score, o) => ({
+        id: `d${d}-o${o}`,
+        title: `Option ${d}.${o}`,
+        summary: 'A tradeoff.',
+        fidelity: 'L0',
+        status: 'candidate',
+        tradeoffs: [tradeoff('speed', score), tradeoff('safety', -score)],
+      })),
+    })),
+  };
 }

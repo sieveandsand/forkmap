@@ -70,23 +70,17 @@ export function FidelityMeter({
 export function ScoreBar({
   value,
   max = 2,
-  tone,
   label,
 }: {
   value: number;
   max?: number;
-  tone?: 'a' | 'b';
   label?: string;
 }) {
   const clamped = Math.max(-max, Math.min(max, value));
   const width = max === 0 ? 0 : (Math.abs(clamped) / max) * 50;
   const sign = clamped > 0 ? 'pos' : clamped < 0 ? 'neg' : 'zero';
   return (
-    <span
-      className={`score-bar${tone ? ` tone-${tone}` : ''}`}
-      role="img"
-      aria-label={label ?? `score ${value}`}
-    >
+    <span className="score-bar" role="img" aria-label={label ?? `score ${value}`}>
       <span className="score-bar-axis" />
       <span
         className={`score-bar-fill is-${sign}`}

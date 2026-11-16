@@ -8,7 +8,7 @@ import {
   indexGraph,
   parseGraphJson,
   rankUniverses,
-  recommendedUniverse,
+  solveUniverse,
   universePath,
   type ForkGraph,
 } from '../src/index.js';
@@ -32,14 +32,12 @@ describe('example graphs', () => {
 
   it.each(files)('%s marks exactly the computed dominated options as dominated', (file) => {
     const graph = load(file);
-    const computed = new Set(computeDominance(graph).map((finding) => finding.option));
+    const computed = computeDominance(graph).map((finding) => finding.option);
     const authored = graph.decisions
       .flatMap((d) => d.options)
-      .filter((o) => o.status === 'dominated');
-    expect(authored.map((o) => o.id).sort()).toEqual(
-      [...computed].filter((id) => authored.some((o) => o.id === id)).sort(),
-    );
-    for (const option of authored) expect(computed.has(option.id)).toBe(true);
+      .filter((o) => o.status === 'dominated')
+      .map((o) => o.id);
+    expect(authored.sort()).toEqual(computed.sort());
   });
 
   it.each(files)('%s: every universe path uses edges of the flow graph', (file) => {
@@ -62,7 +60,7 @@ describe('Caiman growing boards', () => {
   });
 
   it('highlights the chosen path by default', () => {
-    const { universe, consistent } = recommendedUniverse(index);
+    const { universe, consistent } = solveUniverse(index);
     expect(consistent).toBe(true);
     expect(universe.choices).toEqual({
       'd1-pins': 'd1-track-head',
@@ -96,7 +94,7 @@ describe('Real-time sync', () => {
   });
 
   it('recommends a consistent universe', () => {
-    const { universe, consistent } = recommendedUniverse(index);
+    const { universe, consistent } = solveUniverse(index);
     expect(consistent).toBe(true);
     expect(universe.choices['d-conflict']).toBe('o-server-ops');
     expect(universe.choices['d-transport']).toBe('o-ws');

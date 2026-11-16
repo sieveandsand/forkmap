@@ -233,37 +233,3 @@ export function splinePath(points: readonly Point[], lead?: Point): string {
   const mid = (first.x + last.x) / 2;
   return `${d} C ${mid} ${first.y} ${mid} ${last.y} ${last.x} ${last.y}`;
 }
-
-/** An SVG path through orthogonal points with rounded corners. */
-export function roundedPath(points: readonly Point[], radius = 10): string {
-  if (points.length === 0) return '';
-  const clean: Point[] = [];
-  for (const point of points) {
-    const last = clean[clean.length - 1];
-    if (!last || Math.abs(last.x - point.x) > 0.01 || Math.abs(last.y - point.y) > 0.01) {
-      clean.push(point);
-    }
-  }
-  const first = clean[0] as Point;
-  let d = `M ${first.x} ${first.y}`;
-  for (let i = 1; i < clean.length - 1; i++) {
-    const prev = clean[i - 1] as Point;
-    const curr = clean[i] as Point;
-    const next = clean[i + 1] as Point;
-    const inLen = Math.hypot(curr.x - prev.x, curr.y - prev.y);
-    const outLen = Math.hypot(next.x - curr.x, next.y - curr.y);
-    const r = Math.min(radius, inLen / 2, outLen / 2);
-    if (r < 0.5) {
-      d += ` L ${curr.x} ${curr.y}`;
-      continue;
-    }
-    const startX = curr.x - ((curr.x - prev.x) / inLen) * r;
-    const startY = curr.y - ((curr.y - prev.y) / inLen) * r;
-    const endX = curr.x + ((next.x - curr.x) / outLen) * r;
-    const endY = curr.y + ((next.y - curr.y) / outLen) * r;
-    d += ` L ${startX} ${startY} Q ${curr.x} ${curr.y} ${endX} ${endY}`;
-  }
-  const last = clean[clean.length - 1] as Point;
-  if (clean.length > 1) d += ` L ${last.x} ${last.y}`;
-  return d;
-}

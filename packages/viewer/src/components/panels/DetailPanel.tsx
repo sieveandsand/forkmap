@@ -42,6 +42,7 @@ import {
   EVIDENCE_LABEL,
   formatCount,
   formatScore,
+  formatUniverseCount,
   IMPACT_LABEL,
   plural,
   REVERSIBILITY_LABEL,
@@ -568,13 +569,14 @@ function OverviewDetail() {
           </div>
           <div>
             <dt>Universes</dt>
-            <dd>
-              {formatCount(ranking.total)}
-              {ranking.truncated ? '+' : ''}
-            </dd>
+            <dd>{formatUniverseCount(ranking)}</dd>
           </div>
           <div>
-            <dt>Contenders</dt>
+            <dt>
+              {ranking.truncated
+                ? `Contenders in top ${formatCount(ranking.ranked)}`
+                : 'Contenders'}
+            </dt>
             <dd>{formatCount(ranking.contenders)}</dd>
           </div>
         </dl>

@@ -27,7 +27,10 @@ function subscribeToServer(): void {
   events = new EventSource('/api/events');
   events.addEventListener('graph', () => {
     void fetchServerPayload().then((payload) => {
-      if (payload) useViewer.getState().showPayload(payload, 'server', { live: true });
+      const viewer = useViewer.getState();
+      if (payload && viewer.origin === 'server') {
+        viewer.showPayload(payload, 'server', { live: true });
+      }
     });
   });
 }

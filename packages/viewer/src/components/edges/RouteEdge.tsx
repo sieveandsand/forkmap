@@ -3,7 +3,7 @@ import { Ban, Link2 } from 'lucide-react';
 import { memo } from 'react';
 import { useViewer } from '../../state/store';
 
-export type RouteEdgeData = { d: string; kind: string; unlocks: boolean; toPruned: boolean };
+export type RouteEdgeData = { d: string; kind: string; unlocks: boolean };
 export type RouteEdgeType = Edge<RouteEdgeData, 'route'>;
 
 /** The spline ELK routed from an option (or the feature) to the decision that follows it. */
@@ -14,7 +14,6 @@ export const RouteEdge = memo(function RouteEdge({ id, data }: EdgeProps<RouteEd
   const className = [
     'fm-edge',
     data?.unlocks ? 'is-unlock' : '',
-    data?.toPruned ? 'to-pruned' : '',
     onPath ? 'on-path' : '',
     onB && !onPath ? 'on-b' : '',
   ]

@@ -4,7 +4,6 @@ import type { AddressInfo } from 'node:net';
 import { basename, dirname, resolve } from 'node:path';
 import type { GraphPayload } from '@forkmap/core';
 import { loadGraphFile } from '../load-graph.js';
-import { VERSION } from '../version.js';
 import { HTML_SECURITY_HEADERS, serveStatic } from './static.js';
 
 export const DEFAULT_PORT = 4870;
@@ -104,10 +103,6 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
     if (path === '/api/graph') {
       sendJson(res, 200, { ...payload, version }, method);
-      return;
-    }
-    if (path === '/api/health') {
-      sendJson(res, 200, { ok: true, version: VERSION }, method);
       return;
     }
     if (path === '/api/events') {

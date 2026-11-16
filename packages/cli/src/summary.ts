@@ -6,6 +6,9 @@ export interface GraphStats {
   options: number;
   universes: number;
   universesTruncated: boolean;
+  /** Universes ranked: all of them, or only the best when the count is truncated. */
+  rankedUniverses: number;
+  /** Contenders among the ranked universes. */
   contenders: number;
 }
 
@@ -15,15 +18,20 @@ export function graphStats(payload: Extract<GraphPayload, { status: 'ok' }>): Gr
   return {
     decisions: payload.graph.decisions.length,
     options: payload.graph.decisions.reduce((sum, d) => sum + d.options.length, 0),
-    universes: ranking.universes.length,
+    universes: ranking.total,
     universesTruncated: ranking.truncated,
+    rankedUniverses: ranking.universes.length,
     contenders: ranking.contenders,
   };
 }
 
 export function describeStats(stats: GraphStats): string {
   const universes = `${stats.universes.toLocaleString('en-US')}${stats.universesTruncated ? '+' : ''}`;
-  return `${stats.decisions} decisions · ${stats.options} options · ${universes} universes · ${stats.contenders} contenders`;
+  const ranked = stats.rankedUniverses.toLocaleString('en-US');
+  const contenders = stats.universesTruncated
+    ? `${stats.contenders} contenders among the top ${ranked}`
+    : `${stats.contenders} contenders`;
+  return `${stats.decisions} decisions · ${stats.options} options · ${universes} universes · ${contenders}`;
 }
 
 /** Human-readable problems with a payload, or an empty string when there are none. */

@@ -1,0 +1,29 @@
+{
+  "name": "@forkmap/core",
+  "version": "0.1.0",
+  "description": "forkmap decision-graph types, runtime validation, and graph operations.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "forkmap-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

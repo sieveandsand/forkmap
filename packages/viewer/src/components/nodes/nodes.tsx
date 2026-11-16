@@ -1,0 +1,297 @@
+import { axisScore, optionScore, type Decision, type Option } from '@forkmap/core';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
+import { memo, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  describeContenders,
+  formatScore,
+  formatUniverseCount,
+  IMPACT_LABEL,
+  REVERSIBILITY_LABEL,
+  STATUS_LABEL,
+} from '../../model/format';
+import {
+  GROUP,
+  GROUP_WIDTH,
+  groupHeaderHeight,
+  groupHeight,
+  OPTION_SIZE,
+  optionOffset,
+} from '../../model/layout';
+import { constraintMark, useViewer } from '../../state/store';
+import { FidelityMeter, STATUS_ICON, Tooltip } from '../ui/primitives';
+import { activateNode } from './activate';
+
+function Handles() {
+  return (
+    <>
+      <Handle type="target" position={Position.Left} isConnectable={false} className="fm-handle" />
+      <Handle type="source" position={Position.Right} isConnectable={false} className="fm-handle" />
+    </>
+  );
+}
+
+function onActivateKey(event: KeyboardEvent<HTMLDivElement>, id: string) {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    activateNode(id);
+  }
+}
+
+function useNodeState(id: string) {
+  const onPath = useViewer((s) => s.path.nodes.has(id));
+  const onB = useViewer((s) => s.compareB !== null && s.bPath.nodes.has(id));
+  const selected = useViewer((s) => s.selection?.id === id);
+  return { onPath, onB, selected };
+}
+
+function stateClass({ onPath, onB, selected }: ReturnType<typeof useNodeState>) {
+  return `${onPath ? ' on-path' : ''}${onB ? ' on-b' : ''}${selected ? ' is-selected' : ''}`;
+}
+
+function barStyle(score: number): CSSProperties {
+  const height = `${score === 0 ? 2 : (Math.abs(score) / 2) * 7}px`;
+  return score >= 0 ? { height, bottom: '50%' } : { height, top: '50%' };
+}
+
+/** Tiny per-axis bars: the shape of an option's tradeoffs at a glance. */
+export function Fingerprint({ option }: { option: Option }) {
+  const priorities = useViewer((s) => s.graph?.priorities ?? []);
+  const label = priorities
+    .map((p) => `${p.label} ${formatScore(axisScore(option, p.axis))}`)
+    .join(' · ');
+  return (
+    <span className="fingerprint" title={label} aria-label={label} role="img">
+      {priorities.map((priority) => {
+        const score = axisScore(option, priority.axis);
+        return (
+          <span key={priority.axis} className="fingerprint-cell">
+            <span
+              className={`fingerprint-bar ${score > 0 ? 'is-pos' : score < 0 ? 'is-neg' : 'is-zero'}`}
+              style={barStyle(score)}
+            />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
+  const option = useViewer((s) => s.index?.options.get(id));
+  const index = useViewer((s) => s.index);
+  const state = useNodeState(id);
+  const mark = useViewer((s) => constraintMark(s, id));
+  if (!option || !index) return null;
+  const Icon = STATUS_ICON[option.status];
+  const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
+  const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
+  const score = optionScore(index, option);
+  const muted = option.status === 'dominated' || option.status === 'pruned';
+  const body = (
+    <div
+      className={`fm-node fm-option status-${option.status}${stateClass(state)}${mark ? ` mark-${mark}` : ''}`}
+      data-fm-node={id}
+      tabIndex={0}
+      role="button"
+      aria-pressed={state.onPath}
+      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}`}
+      onKeyDown={(event) => onActivateKey(event, id)}
+    >
+      <Handles />
+      <div className="fm-option-head">
+        <Icon className="fm-option-status-icon" size={14} strokeWidth={2.25} aria-hidden />
+        <span className="fm-option-title">{option.title}</span>
+      </div>
+      <p className="fm-option-summary">{option.summary}</p>
+      {option.status !== 'pruned' ? <span className="fm-port fm-port-out" aria-hidden /> : null}
+      <div className="fm-option-foot">
+        <span className="fm-option-meta">
+          <span className={`fm-option-tag status-${option.status}`}>
+            {STATUS_LABEL[option.status]}
+          </span>
+          <FidelityMeter level={option.fidelity} showLabel={false} />
+          {requires > 0 ? (
+            <span
+              className="fm-option-constraint kind-requires"
+              title="Requires other options (hover to see)"
+            >
+              <Link2 size={11} strokeWidth={2.4} aria-hidden />
+              {requires > 1 ? requires : null}
+            </span>
+          ) : null}
+          {excludes > 0 ? (
+            <span
+              className="fm-option-constraint kind-excludes"
+              title="Excludes other options (hover to see)"
+            >
+              <Ban size={11} strokeWidth={2.4} aria-hidden />
+              {excludes > 1 ? excludes : null}
+            </span>
+          ) : null}
+        </span>
+        <span className="fm-option-metrics">
+          <Fingerprint option={option} />
+          <span className={`fm-option-score ${score > 0 ? 'is-pos' : score < 0 ? 'is-neg' : ''}`}>
+            {formatScore(score, 1)}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+  if (!muted || !option.statusReason) return body;
+  return (
+    <Tooltip
+      side="top"
+      content={
+        <span className="tooltip-reason">
+          <strong>{STATUS_LABEL[option.status]}</strong>
+          {option.statusReason}
+        </span>
+      }
+    >
+      {body}
+    </Tooltip>
+  );
+});
+
+function guidePath(decision: Decision, position: number): string {
+  const y = optionOffset(decision, position) + OPTION_SIZE.height / 2;
+  const r = 6;
+  return `M 0 ${GROUP.portY} L ${GROUP.guideX - r} ${GROUP.portY} Q ${GROUP.guideX} ${GROUP.portY} ${GROUP.guideX} ${GROUP.portY + r} L ${GROUP.guideX} ${y - r} Q ${GROUP.guideX} ${y} ${GROUP.guideX + r} ${y} L ${GROUP.insetLeft} ${y}`;
+}
+
+/** The decision column: its header plus guide lines from the incoming edge to each option. */
+export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
+  const decision = useViewer((s) => s.index?.decisions.get(id));
+  const unlockedBy = useViewer((s) =>
+    decision?.appliesWhen
+      ?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId)
+      .join(' or '),
+  );
+  const chosen = useViewer((s) =>
+    s.path.nodes.has(id) ? s.current?.universe.choices[id] : undefined,
+  );
+  const chosenB = useViewer((s) =>
+    s.compareB && s.bPath.nodes.has(id) ? s.compareB.choices[id] : undefined,
+  );
+  const state = useNodeState(id);
+  if (!decision) return null;
+  const conditional = decision.appliesWhen !== undefined;
+  const height = groupHeight(decision);
+  const chosenAt = decision.options.findIndex((o) => o.id === chosen);
+  const chosenBAt = decision.options.findIndex((o) => o.id === chosenB);
+  return (
+    <div
+      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${stateClass(state)}`}
+      data-fm-node={id}
+      tabIndex={0}
+      role="button"
+      aria-label={`Decision: ${decision.title}. ${decision.question}`}
+      onKeyDown={(event) => onActivateKey(event, id)}
+    >
+      <Handles />
+      <svg className="fm-guides" width={GROUP_WIDTH} height={height} aria-hidden>
+        {decision.options.map((option, i) => (
+          <path
+            key={option.id}
+            d={guidePath(decision, i)}
+            className={`fm-guide${option.status === 'pruned' ? ' to-pruned' : ''}`}
+          />
+        ))}
+        {chosenBAt >= 0 && chosenBAt !== chosenAt ? (
+          <path d={guidePath(decision, chosenBAt)} className="fm-guide on-b" />
+        ) : null}
+        {chosenAt >= 0 ? (
+          <path d={guidePath(decision, chosenAt)} className="fm-guide on-path" />
+        ) : null}
+        <circle
+          cx={1}
+          cy={GROUP.portY + 1}
+          r={4.5}
+          className={`fm-port-in${chosenAt >= 0 ? ' on-path' : chosenBAt >= 0 ? ' on-b' : ''}${conditional ? ' is-conditional' : ''}`}
+        />
+      </svg>
+      <div className="fm-decision-header" style={{ height: groupHeaderHeight(decision) }}>
+        <div className="fm-decision-label">
+          {conditional ? (
+            <>
+              <CornerDownRight size={12} strokeWidth={2.25} aria-hidden />
+              <span className="fm-decision-condition">Only if {unlockedBy}</span>
+            </>
+          ) : (
+            <>
+              <Split size={12} strokeWidth={2.25} aria-hidden />
+              <span>Decision</span>
+            </>
+          )}
+        </div>
+        <div className="fm-decision-title">{decision.title}</div>
+        <div className="fm-decision-meta">
+          <span className={`impact-dot impact-${decision.impact}`} aria-hidden />
+          <span>{IMPACT_LABEL[decision.impact]}</span>
+          <span className="sep" aria-hidden>
+            ·
+          </span>
+          <span>{REVERSIBILITY_LABEL[decision.reversibility]}</span>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+export const FeatureNode = memo(function FeatureNode({ id }: NodeProps) {
+  const graph = useViewer((s) => s.graph);
+  const state = useNodeState(id);
+  if (!graph) return null;
+  return (
+    <div
+      className={`fm-node fm-feature${stateClass(state)}`}
+      data-fm-node={id}
+      tabIndex={0}
+      role="button"
+      aria-label={`Feature: ${graph.feature.request}`}
+      onKeyDown={(event) => onActivateKey(event, id)}
+    >
+      <Handles />
+      <div className="fm-feature-label">
+        <Target size={12} strokeWidth={2.25} aria-hidden />
+        Feature
+        {graph.repo ? <span className="fm-feature-repo">{graph.repo.name}</span> : null}
+      </div>
+      <p className="fm-feature-request">{graph.feature.request}</p>
+    </div>
+  );
+});
+
+export const EndNode = memo(function EndNode({ id }: NodeProps) {
+  const ranking = useViewer((s) => s.ranking);
+  const state = useNodeState(id);
+  if (!ranking) return null;
+  return (
+    <div
+      className={`fm-node fm-end${stateClass(state)}`}
+      data-fm-node={id}
+      tabIndex={0}
+      role="button"
+      aria-label={`${formatUniverseCount(ranking)} universes, ${describeContenders(ranking)}`}
+      onKeyDown={(event) => onActivateKey(event, id)}
+    >
+      <Handles />
+      <span className="fm-end-icon">
+        <Flag size={14} strokeWidth={2.25} aria-hidden />
+      </span>
+      <span className="fm-end-text">
+        <strong>{formatUniverseCount(ranking)} universes</strong>
+        <span>{describeContenders(ranking)}</span>
+      </span>
+    </div>
+  );
+});
+
+export const nodeTypes = {
+  feature: FeatureNode,
+  decision: DecisionNode,
+  option: OptionNode,
+  end: EndNode,
+};

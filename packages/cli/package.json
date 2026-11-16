@@ -1,0 +1,28 @@
+{
+  "name": "forkmap",
+  "version": "0.1.0",
+  "description": "Explore a feature's implementation approaches as a graph of parallel universes.",
+  "type": "module",
+  "bin": {
+    "forkmap": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@forkmap/core": "workspace:*",
+    "@forkmap/viewer": "workspace:*",
+    "commander": "^15.1.0",
+    "open": "^11.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

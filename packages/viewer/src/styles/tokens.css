@@ -1,0 +1,131 @@
+/*
+ * Design tokens. One neutral ramp, one accent (indigo), and semantic colours that only ever
+ * carry meaning: chosen (green), pruned and negative tradeoffs (red), comparison B (amber).
+ */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0b0d;
+  --canvas: #0e0e11;
+  --grid: rgba(255, 255, 255, 0.055);
+  --surface: #151518;
+  --surface-2: #1b1b1f;
+  --surface-3: #232328;
+  --surface-hover: #1f1f24;
+  --overlay: rgba(6, 6, 8, 0.72);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-2: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --text: #ededf0;
+  --text-2: #a6a6b0;
+  --text-3: #85858f;
+  --text-inverse: #0b0b0d;
+
+  --accent: #7c80ff;
+  --accent-strong: #9a9dff;
+  --accent-text: #a9acff;
+  --accent-soft: rgba(124, 128, 255, 0.14);
+  --accent-ring: rgba(124, 128, 255, 0.38);
+  --accent-contrast: #0b0b18;
+
+  --b: #f2a93b;
+  --b-text: #f6c16f;
+  --b-soft: rgba(242, 169, 59, 0.14);
+
+  --good: #4cc38a;
+  --good-text: #6fd9a4;
+  --good-soft: rgba(76, 195, 138, 0.14);
+  --bad: #ef6a6f;
+  --bad-text: #f68d91;
+  --bad-soft: rgba(239, 106, 111, 0.13);
+  --warn-text: #f0bf5e;
+
+  --edge: rgba(255, 255, 255, 0.17);
+  --edge-strong: rgba(255, 255, 255, 0.34);
+  --edge-muted: rgba(255, 255, 255, 0.08);
+  --unlock: rgba(169, 172, 255, 0.62);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.4);
+  --node-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f6f7;
+  --canvas: #fafafb;
+  --grid: rgba(16, 16, 24, 0.08);
+  --surface: #ffffff;
+  --surface-2: #f6f6f8;
+  --surface-3: #ececf0;
+  --surface-hover: #f2f2f5;
+  --overlay: rgba(24, 24, 32, 0.32);
+  --border: rgba(16, 16, 24, 0.085);
+  --border-2: rgba(16, 16, 24, 0.13);
+  --border-strong: rgba(16, 16, 24, 0.24);
+  --text: #18181c;
+  --text-2: #52525c;
+  --text-3: #6b6b76;
+  --text-inverse: #ffffff;
+
+  --accent: #5558e8;
+  --accent-strong: #4245d6;
+  --accent-text: #4447d4;
+  --accent-soft: rgba(85, 88, 232, 0.09);
+  --accent-ring: rgba(85, 88, 232, 0.3);
+  --accent-contrast: #ffffff;
+
+  --b: #d4850f;
+  --b-text: #9a5d00;
+  --b-soft: rgba(212, 133, 15, 0.12);
+
+  --good: #1f9d63;
+  --good-text: #13774a;
+  --good-soft: rgba(31, 157, 99, 0.1);
+  --bad: #d9424a;
+  --bad-text: #b42f37;
+  --bad-soft: rgba(217, 66, 74, 0.09);
+  --warn-text: #8f5b00;
+
+  --edge: rgba(16, 16, 24, 0.22);
+  --edge-strong: rgba(16, 16, 24, 0.4);
+  --edge-muted: rgba(16, 16, 24, 0.1);
+  --unlock: rgba(85, 88, 232, 0.6);
+
+  --shadow-sm: 0 1px 2px rgba(16, 16, 24, 0.06);
+  --shadow-md: 0 4px 14px rgba(16, 16, 24, 0.08), 0 1px 3px rgba(16, 16, 24, 0.06);
+  --shadow-lg: 0 18px 44px rgba(16, 16, 24, 0.14), 0 2px 8px rgba(16, 16, 24, 0.06);
+  --node-shadow: 0 1px 2px rgba(16, 16, 24, 0.06);
+}
+
+:root {
+  --font-sans:
+    'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+
+  --topbar-h: 52px;
+  --rail-w: 296px;
+  --panel-w: 408px;
+  --compare-w: 480px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-slow: 0ms;
+  }
+}

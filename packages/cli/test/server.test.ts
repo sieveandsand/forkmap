@@ -57,13 +57,16 @@ describe('forkmap server', () => {
     expect(body.version).toBe(1);
   });
 
-  it('serves the viewer with security headers and falls back to index.html for routes', async () => {
+  it('serves the viewer and assets but rejects missing routes', async () => {
     const index = await fetch(`${server.url}/`);
     expect(index.status).toBe(200);
     expect(index.headers.get('content-security-policy')).toContain("default-src 'self'");
     expect(await index.text()).toContain('<title>viewer</title>');
     const route = await fetch(`${server.url}/some/client/route`);
-    expect(await route.text()).toContain('<title>viewer</title>');
+    expect(route.status).toBe(404);
+    const example = await fetch(`${server.url}/?example=caiman-growing-boards`);
+    expect(example.status).toBe(200);
+    expect(await example.text()).toContain('<title>viewer</title>');
     const asset = await fetch(`${server.url}/assets/app-123.js`);
     expect(asset.headers.get('content-type')).toContain('text/javascript');
     expect(asset.headers.get('cache-control')).toContain('immutable');

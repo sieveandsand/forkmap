@@ -116,6 +116,47 @@ export function checkUniverse(index: GraphIndex, universe: Universe): UniverseCh
   };
 }
 
+function constraintBounds(index: GraphIndex) {
+  const rulesOut = new Map<OptionId, OptionId[]>();
+  const narrows = new Map<OptionId, { decision: DecisionId; targets: OptionId[] }[]>();
+  const ruleOut = (option: OptionId, other: OptionId) =>
+    rulesOut.set(option, [...(rulesOut.get(option) ?? []), other]);
+  for (const constraint of index.constraints) {
+    if (constraint.kind === 'excludes') {
+      for (const to of constraint.to) {
+        ruleOut(constraint.from, to);
+        ruleOut(to, constraint.from);
+      }
+      continue;
+    }
+    const decisions = new Set(constraint.to.map((id) => index.decisionOf.get(id)));
+    const [decision] = decisions;
+    if (decisions.size !== 1 || decision === undefined) continue;
+    const targets = [...new Set(constraint.to)];
+    narrows.set(constraint.from, [...(narrows.get(constraint.from) ?? []), { decision, targets }]);
+    for (const option of index.decisions.get(decision)?.options ?? []) {
+      if (!targets.includes(option.id)) ruleOut(option.id, constraint.from);
+    }
+  }
+  const blocked = new Map<OptionId, number>();
+  const required = new Map<DecisionId, number>();
+  const meets = new Map<OptionId, number>();
+  const bump = <K>(map: Map<K, number>, key: K, by: number) =>
+    map.set(key, (map.get(key) ?? 0) + by);
+  const apply = (option: OptionId, by: 1 | -1) => {
+    for (const other of rulesOut.get(option) ?? []) bump(blocked, other, by);
+    for (const { decision, targets } of narrows.get(option) ?? []) {
+      bump(required, decision, by);
+      for (const target of targets) bump(meets, target, by);
+    }
+  };
+
+  const needed = (decision: DecisionId) => required.get(decision) ?? 0;
+  const allows = (option: OptionId, decision: DecisionId) =>
+    (blocked.get(option) ?? 0) === 0 && (meets.get(option) ?? 0) >= needed(decision);
+  return { apply, needed, allows };
+}
+
 export interface EnumerateOptions {
   /** Stop after this many universes. Defaults to 20,000. */
   limit?: number;
@@ -123,7 +164,6 @@ export interface EnumerateOptions {
 
 export interface Enumeration {
   universes: Universe[];
-  /** True when the limit stopped the enumeration early. */
   truncated: boolean;
 }
 
@@ -138,9 +178,27 @@ export function enumerateUniverses(index: GraphIndex, options: EnumerateOptions 
   const choices: Record<DecisionId, OptionId> = {};
   const settled = new Set<DecisionId>();
   const sequence = index.sequence;
+  const { apply, needed, allows } = constraintBounds(index);
+  let budget = 200_000;
 
   const step = (position: number): void => {
     if (truncated) return;
+    if (budget-- <= 0) {
+      truncated = true;
+      return;
+    }
+    if (constraintViolations(index, choices, settled).length > 0) return;
+    for (let i = position; i < sequence.length; i++) {
+      const remaining = sequence[i] as DecisionId;
+      if (needed(remaining) === 0) continue;
+      if (
+        !index.decisions.get(remaining)?.options.some(
+          (option) => option.status !== 'pruned' && allows(option.id, remaining),
+        )
+      ) {
+        return;
+      }
+    }
     if (position === sequence.length) {
       if (constraintViolations(index, choices).length > 0) return;
       if (universes.length >= limit) {
@@ -159,9 +217,11 @@ export function enumerateUniverses(index: GraphIndex, options: EnumerateOptions 
     }
     const decision = index.decisions.get(id);
     for (const option of decision?.options ?? []) {
-      if (option.status === 'pruned') continue;
+      if (option.status === 'pruned' || !allows(option.id, id)) continue;
       choices[id] = option.id;
-      if (constraintViolations(index, choices, settled).length === 0) step(position + 1);
+      apply(option.id, 1);
+      step(position + 1);
+      apply(option.id, -1);
       delete choices[id];
       if (truncated) break;
     }
@@ -356,7 +416,6 @@ export interface Ranking {
   universes: RankedUniverse[];
   /** Consistent universes counted, up to the enumeration limit. */
   total: number;
-  /** There are more than `total` universes, so only the best of them were ranked. */
   truncated: boolean;
   /**
    * The search budget ran out while looking for the best universes: they are the best found, not
@@ -432,42 +491,7 @@ function bestUniverses(index: GraphIndex, count: number): Best {
   );
   const conditional = sequence.map((id) => index.decisions.get(id)?.appliesWhen !== undefined);
 
-  // What choosing an option rules out. `excludes` rule out each other. A `requires` whose targets
-  // all sit in one decision narrows that decision to the targets, and choosing any other option
-  // of that decision rules out the option that requires them.
-  const rulesOut = new Map<OptionId, OptionId[]>();
-  const narrows = new Map<OptionId, { decision: DecisionId; targets: OptionId[] }[]>();
-  const ruleOut = (option: OptionId, other: OptionId) =>
-    rulesOut.set(option, [...(rulesOut.get(option) ?? []), other]);
-  for (const constraint of index.constraints) {
-    if (constraint.kind === 'excludes') {
-      for (const to of constraint.to) {
-        ruleOut(constraint.from, to);
-        ruleOut(to, constraint.from);
-      }
-      continue;
-    }
-    const decisions = new Set(constraint.to.map((id) => index.decisionOf.get(id)));
-    const [decision] = decisions;
-    if (decisions.size !== 1 || decision === undefined) continue;
-    const targets = [...new Set(constraint.to)];
-    narrows.set(constraint.from, [...(narrows.get(constraint.from) ?? []), { decision, targets }]);
-    for (const option of index.decisions.get(decision)?.options ?? []) {
-      if (!targets.includes(option.id)) ruleOut(option.id, constraint.from);
-    }
-  }
-  const blocked = new Map<OptionId, number>();
-  const required = new Map<DecisionId, number>();
-  const meets = new Map<OptionId, number>();
-  const bump = <K>(map: Map<K, number>, key: K, by: number) =>
-    map.set(key, (map.get(key) ?? 0) + by);
-  const apply = (option: OptionId, by: 1 | -1) => {
-    for (const other of rulesOut.get(option) ?? []) bump(blocked, other, by);
-    for (const { decision, targets } of narrows.get(option) ?? []) {
-      bump(required, decision, by);
-      for (const target of targets) bump(meets, target, by);
-    }
-  };
+  const { apply, needed, allows } = constraintBounds(index);
 
   // The most the decisions from `position` on can still add. A conditional decision may not apply
   // at all, unless a chosen option requires one of its options.
@@ -475,11 +499,11 @@ function bestUniverses(index: GraphIndex, count: number): Best {
     let score = 0;
     let preference = 0;
     for (let i = position; i < sequence.length; i++) {
-      const need = required.get(sequence[i] as DecisionId) ?? 0;
+      const need = needed(sequence[i] as DecisionId);
       let most = need === 0 && conditional[i] ? 0 : -Infinity;
       let prefer = most;
       for (const option of candidates[i] ?? []) {
-        if ((blocked.get(option.id) ?? 0) > 0 || (meets.get(option.id) ?? 0) < need) continue;
+        if (!allows(option.id, sequence[i] as DecisionId)) continue;
         most = Math.max(most, option.score);
         prefer = Math.max(prefer, option.preference);
       }
@@ -576,7 +600,7 @@ export function rankUniverses(index: GraphIndex): Ranking {
   });
   return {
     universes: ranked,
-    total: enumeration.universes.length,
+    total: Math.max(enumeration.universes.length, ranked.length),
     truncated: enumeration.truncated,
     approximate: exhausted,
     contenders: frontier.length,

@@ -57,10 +57,6 @@ async function isFile(path: string): Promise<boolean> {
   }
 }
 
-/**
- * Serve a file from the viewer build. Paths without an extension fall back to index.html so
- * client-side routes work. Returns false when nothing matched.
- */
 export async function serveStatic(
   root: string,
   urlPath: string,
@@ -69,12 +65,8 @@ export async function serveStatic(
 ): Promise<boolean> {
   const target = resolveInside(root, urlPath === '/' ? '/index.html' : urlPath);
   if (target === undefined) return false;
-  let file = target;
-  if (!(await isFile(file))) {
-    if (extname(target) !== '') return false;
-    file = join(resolve(root), 'index.html');
-    if (!(await isFile(file))) return false;
-  }
+  const file = target;
+  if (!(await isFile(file))) return false;
   const extension = extname(file);
   const headers: Record<string, string> = {
     'Content-Type': MIME_TYPES[extension] ?? 'application/octet-stream',

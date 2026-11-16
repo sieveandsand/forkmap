@@ -25,14 +25,17 @@ async function fetchServerPayload(): Promise<GraphPayload | null> {
 function subscribeToServer(): void {
   if (events || typeof EventSource === 'undefined') return;
   events = new EventSource('/api/events');
-  events.addEventListener('graph', () => {
+  const refresh = () => {
+    if (useViewer.getState().origin !== 'server') return;
     void fetchServerPayload().then((payload) => {
       const viewer = useViewer.getState();
       if (payload && viewer.origin === 'server') {
         viewer.showPayload(payload, 'server', { live: true });
       }
     });
-  });
+  };
+  events.addEventListener('ready', refresh);
+  events.addEventListener('graph', refresh);
 }
 
 /** Decide what to show first: an example from the URL, the server's graph, or the empty state. */

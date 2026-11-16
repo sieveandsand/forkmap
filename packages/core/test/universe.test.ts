@@ -140,6 +140,43 @@ describe('a requires constraint on a trailing conditional decision', () => {
   });
 });
 
+describe('bounded enumeration', () => {
+  const decisions = Array.from({ length: 20 }, (_, d) =>
+    decision(`d${d}`, [0, 1, 2, 3].map((o) => `d${d}-o${o}`)),
+  );
+
+  it('prunes contradictory requirements before exploring the intervening decisions', () => {
+    const index = indexGraph(graph(decisions, {
+      constraints: [
+        { kind: 'requires', from: 'd0-o0', to: ['d19-o0'], reason: 'r' },
+        { kind: 'requires', from: 'd0-o0', to: ['d19-o1'], reason: 'r' },
+      ],
+    }));
+    const result = enumerateUniverses(index);
+    expect(result.truncated).toBe(true);
+    expect(result.universes).toHaveLength(20_000);
+    expect(result.universes.every((u) => u.choices.d0 !== 'd0-o0')).toBe(true);
+    const ranking = rankUniverses(index);
+    expect(ranking.total).toBe(20_000);
+    expect(ranking.truncated).toBe(true);
+    expect(ranking.universes.length).toBeGreaterThan(0);
+    expect(ranking.universes.every((u) => u.universe.choices.d0 !== 'd0-o0')).toBe(true);
+  });
+
+  it('marks the count partial when unsuccessful work exhausts the budget', () => {
+    const targets = ['d18-o0', 'd19-o0'];
+    const index = indexGraph(graph(decisions, {
+      constraints: [0, 1, 2, 3].flatMap((o) => [
+        { kind: 'requires' as const, from: `d0-o${o}`, to: targets, reason: 'r' },
+        { kind: 'excludes' as const, from: `d0-o${o}`, to: targets, reason: 'r' },
+      ]),
+    }));
+    const result = enumerateUniverses(index);
+    expect(result.universes).toEqual([]);
+    expect(result.truncated).toBe(true);
+  });
+});
+
 describe('checkUniverse', () => {
   it('reports missing, extraneous and violating choices', () => {
     const index = fixture();

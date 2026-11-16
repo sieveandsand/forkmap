@@ -632,3 +632,47 @@ describe('flow graph', () => {
     }
   });
 });
+
+it('builds only distinct continuations for sixteen deeply nested decisions', () => {
+  const index = indexGraph(
+    graph(
+      Array.from({ length: 16 }, (_, d) =>
+        decision(
+          `d${d}`,
+          [0, 1, 2, 3].map((o) => `d${d}-o${o}`),
+          d === 0 ? undefined : [0, 1, 2].map((o) => `d${d - 1}-o${o}`),
+        ),
+      ),
+    ),
+  );
+  const edges = flowEdges(index);
+  expect(edges).toHaveLength(129);
+  for (let d = 0; d < 16; d++) {
+    for (let o = 0; o < 4; o++) {
+      expect(edges.filter((e) => e.source === `d${d}-o${o}`).map((e) => e.target)).toEqual([
+        d < 15 && o < 3 ? `d${d + 1}` : END_NODE_ID,
+      ]);
+    }
+  }
+});
+
+it('matches complete paths across overlapping conditional siblings and pruned ancestors', () => {
+  const index = indexGraph(
+    graph([
+      decision('root', ['a', 'b', { id: 'c', status: 'pruned' }]),
+      decision('child', ['x', 'y'], ['a', 'b']),
+      decision('nested', ['n', 'm'], ['x']),
+      decision('sibling', ['p', 'q'], ['b', 'c']),
+      decision('unreachable', ['u', 'v'], ['c']),
+      decision('last', ['l', 'r']),
+    ]),
+  );
+  const expected = new Set(
+    enumerateUniverses(index).universes.flatMap((u) => universePath(index, u).edges),
+  );
+  const routes = flowEdges(index)
+    .filter((e) => e.kind !== 'branch')
+    .map((e) => e.id);
+  const expectedRoutes = [...expected].filter((id) => !index.decisions.has(id.split('->')[0]!));
+  expect(new Set(routes)).toEqual(new Set(expectedRoutes));
+});

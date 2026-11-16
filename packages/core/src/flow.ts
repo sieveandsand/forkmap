@@ -48,12 +48,10 @@ export function flowEdges(index: GraphIndex): FlowEdge[] {
   for (const decisionId of index.sequence) {
     const decision = index.decisions.get(decisionId);
     if (!decision) continue;
-    const contexts = ancestorContexts(index, decisionId);
     for (const option of decision.options) {
       add(decisionId, option.id, 'branch');
       if (option.status === 'pruned') continue;
-      for (const context of contexts) {
-        const next = nextDecision(index, decisionId, { ...context, [decisionId]: option.id });
+      for (const next of nextDecisions(index, decisionId, option.id)) {
         if (next === undefined) {
           add(option.id, END_NODE_ID, 'end');
         } else {
@@ -66,44 +64,39 @@ export function flowEdges(index: GraphIndex): FlowEdge[] {
   return [...edges.values()];
 }
 
-/** Every combination of ancestor choices under which a conditional decision applies. */
-function ancestorContexts(
+function nextDecisions(
   index: GraphIndex,
-  decisionId: DecisionId,
-): Record<DecisionId, OptionId>[] {
-  let contexts: Record<DecisionId, OptionId>[] = [{}];
-  let child = decisionId;
-  for (const ancestor of ancestorsOf(index, decisionId)) {
+  after: DecisionId,
+  option: OptionId,
+): (DecisionId | undefined)[] {
+  const choices = new Map<DecisionId, OptionId[]>([[after, [option]]]);
+  let child = after;
+  for (const ancestor of ancestorsOf(index, after)) {
     const unlocking = (index.decisions.get(child)?.appliesWhen ?? []).filter(
       (id) => index.options.get(id)?.status !== 'pruned',
     );
-    contexts = contexts.flatMap((context) =>
-      unlocking.map((optionId) => ({ ...context, [ancestor]: optionId })),
-    );
+    if (unlocking.length === 0) return [];
+    choices.set(ancestor, unlocking);
     child = ancestor;
   }
-  return contexts;
-}
-
-function nextDecision(
-  index: GraphIndex,
-  after: DecisionId,
-  choices: Record<DecisionId, OptionId>,
-): DecisionId | undefined {
-  const start = index.sequence.indexOf(after);
-  const inactive = new Set<DecisionId>();
-  for (let i = start + 1; i < index.sequence.length; i++) {
+  const next: (DecisionId | undefined)[] = [];
+  for (let i = index.sequence.indexOf(after) + 1; i < index.sequence.length; i++) {
     const candidate = index.sequence[i] as DecisionId;
     const parent = index.parentOf.get(candidate);
-    if (parent === undefined) return candidate;
-    const parentChoice = choices[parent];
-    if (parentChoice !== undefined && !inactive.has(parent)) {
-      const applies = index.decisions.get(candidate)?.appliesWhen?.includes(parentChoice) ?? false;
-      if (applies) return candidate;
+    if (parent === undefined) {
+      next.push(candidate);
+      return next;
     }
-    inactive.add(candidate);
+    const remaining = choices.get(parent);
+    if (!remaining) continue;
+    const unlocking = index.decisions.get(candidate)?.appliesWhen ?? [];
+    if (remaining.some((id) => unlocking.includes(id))) next.push(candidate);
+    const skipped = remaining.filter((id) => !unlocking.includes(id));
+    if (skipped.length === 0) return next;
+    choices.set(parent, skipped);
   }
-  return undefined;
+  next.push(undefined);
+  return next;
 }
 
 export interface UniversePath {

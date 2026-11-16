@@ -176,6 +176,12 @@
   min-height: 0;
 }
 
+.stage > .state {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+}
+
 /* Rail */
 .rail {
   grid-area: rail;

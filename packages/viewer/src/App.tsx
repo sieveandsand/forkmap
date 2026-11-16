@@ -21,6 +21,7 @@ function Workspace() {
   const phase = useViewer((s) => s.phase);
   const railOpen = useViewer((s) => s.railOpen);
   const panel = useViewer((s) => s.panel);
+  const retained = useViewer((s) => s.graph !== null && s.layout !== null);
   const { zoomIn, zoomOut } = useReactFlow();
   const actions = useMemo(
     () => ({
@@ -35,8 +36,8 @@ function Workspace() {
 
   if (phase === 'boot') return <div className="state" aria-busy="true" />;
   if (phase === 'empty') return <EmptyState />;
-  if (phase === 'invalid') return <InvalidState />;
-  if (phase === 'error') return <ErrorState />;
+  if (phase === 'invalid' && !retained) return <InvalidState />;
+  if (phase === 'error' && !retained) return <ErrorState />;
   if (phase === 'loading') return <LoadingState />;
   return (
     <div
@@ -45,6 +46,8 @@ function Workspace() {
       {railOpen ? <UniverseRail /> : null}
       <main className="stage" aria-label="Graph">
         <Canvas />
+        {phase === 'invalid' ? <InvalidState /> : null}
+        {phase === 'error' ? <ErrorState /> : null}
       </main>
       {panel === 'detail' ? <DetailPanel /> : null}
       {panel === 'compare' ? <ComparePanel /> : null}

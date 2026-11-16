@@ -3,7 +3,7 @@ import { Ban, Link2 } from 'lucide-react';
 import { memo } from 'react';
 import { useViewer } from '../../state/store';
 
-export type RouteEdgeData = { d: string; kind: string; unlocks: boolean };
+export type RouteEdgeData = { d: string; unlocks: boolean };
 export type RouteEdgeType = Edge<RouteEdgeData, 'route'>;
 
 /** The spline ELK routed from an option (or the feature) to the decision that follows it. */

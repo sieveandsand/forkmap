@@ -66,7 +66,6 @@ export interface ViewerState {
 
   showPayload: (payload: GraphPayload, origin: GraphOrigin, options?: { live?: boolean }) => void;
   showEmpty: () => void;
-  showLoadError: (message: string) => void;
   pick: (optionId: string) => void;
   setUniverse: (universe: Universe) => void;
   resetUniverse: () => void;
@@ -214,7 +213,6 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   },
 
   showEmpty: () => set({ phase: 'empty', payload: null, origin: null }),
-  showLoadError: (message) => set({ phase: 'error', loadError: message }),
 
   pick: (optionId) => {
     const { index, picks } = get();

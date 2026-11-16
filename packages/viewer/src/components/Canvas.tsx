@@ -239,7 +239,7 @@ export function Canvas() {
         source: edge.source,
         target: edge.target,
         type: 'route',
-        data: { d: edge.d, kind: edge.kind, unlocks: edge.unlocks },
+        data: { d: edge.d, unlocks: edge.unlocks },
         selectable: false,
         focusable: false,
       })),

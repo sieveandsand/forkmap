@@ -149,7 +149,7 @@ function Section({
 
 interface ConstraintLine {
   constraint: Constraint;
-  relation: 'Requires' | 'Excludes' | 'Required by' | 'Excluded by';
+  relation: 'Requires' | 'Excludes' | 'Required by' | 'Alternative required by' | 'Excluded by';
   others: string[];
 }
 
@@ -165,7 +165,12 @@ function constraintLines(index: GraphIndex, optionId: string): ConstraintLine[] 
     } else if (constraint.to.includes(optionId)) {
       lines.push({
         constraint,
-        relation: constraint.kind === 'requires' ? 'Required by' : 'Excluded by',
+        relation:
+          constraint.kind === 'excludes'
+            ? 'Excluded by'
+            : constraint.to.length > 1
+              ? 'Alternative required by'
+              : 'Required by',
         others: [constraint.from],
       });
     }
@@ -318,10 +323,26 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
                 <span className="constraint-body">
                   {line.others.map((id, i) => (
                     <span key={id}>
-                      {i > 0 ? <span className="muted"> or </span> : null}
+                      {i > 0 ? (
+                        <span className="muted">
+                          {line.constraint.kind === 'requires' ? ' or ' : ' and '}
+                        </span>
+                      ) : null}
                       <OptionLink id={id} />
                     </span>
                   ))}
+                  {line.relation === 'Alternative required by' ? (
+                    <span>
+                      {' (requires '}
+                      {line.constraint.to.map((id, i) => (
+                        <span key={id}>
+                          {i > 0 ? ' or ' : null}
+                          <OptionLink id={id} />
+                        </span>
+                      ))}
+                      {')'}
+                    </span>
+                  ) : null}
                   <span className="constraint-reason">{line.constraint.reason}</span>
                   {violated.has(line.constraint) ? (
                     <span className="constraint-flag">Violated in the current universe</span>

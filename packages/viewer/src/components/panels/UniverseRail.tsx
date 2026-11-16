@@ -1,5 +1,6 @@
 import {
   compareUniverses,
+  universeBudgetChecks,
   scoreUniverse,
   universeKey,
   type RankedUniverse,
@@ -45,6 +46,8 @@ function CurrentUniverse() {
     [index, current],
   );
   if (!index || !current || !score || !ranking) return null;
+  const budgetChecks = universeBudgetChecks(index, current.universe);
+  const unknownBudgets = budgetChecks.filter((b) => b.status === 'unknown').length;
   const isRecommended = currentKey === recommendedKey;
   const rank = rankOf(ranking, currentKey);
   const standing = !current.consistent
@@ -98,10 +101,18 @@ function CurrentUniverse() {
           </div>
         </div>
       ) : null}
+      {budgetChecks.length ? (
+        <p className="muted small" role="status">
+          {unknownBudgets
+            ? `${plural(unknownBudgets, 'budget check')} unverified`
+            : 'Selected measurements meet their scoped budgets'}
+          . Consistency does not certify system compliance.
+        </p>
+      ) : null}
       <dl className="axis-list">
         {score.axes.map((axis) => (
           <div className="axis-row" key={axis.axis}>
-            <dt>{axis.label}</dt>
+            <dt title={axis.label}>{axis.label}</dt>
             <dd>
               <ScoreBar value={axis.score} max={maxAbs} label={`${axis.label} ${axis.score}`} />
               <span

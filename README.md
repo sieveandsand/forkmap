@@ -32,7 +32,7 @@ Requires Node 24 or newer and pnpm (via `corepack enable`).
 ```sh
 pnpm install
 pnpm build
-node packages/cli/dist/bin.js open examples/realtime-sync.forkmap.json
+node packages/cli/dist/bin.js open examples/s32k344-keyless-entry.forkmap.json
 ```
 
 `forkmap open` starts a server on `127.0.0.1`, opens the viewer in your browser, and reloads it
@@ -47,8 +47,10 @@ Two example graphs ship in [`examples/`](examples):
 
 - `caiman-growing-boards.forkmap.json`: four settled design decisions for growing hardware boards
   in Caiman, with the alternatives that lost and why.
-- `realtime-sync.forkmap.json`: adding real-time collaboration to a web app; transport, conflict
-  model, persistence and fan-out, with conditional decisions and constraints (2,500 universes).
+- `s32k344-keyless-entry.forkmap.json`: wireless keyless entry on an NXP S32K344 zonal controller;
+  radio choices, relay defense, secure key logic, vehicle networking and low-power wake, with
+  source-backed component facts and explicitly unverified estimates. See the
+  [design assumptions](examples/s32k344-keyless-entry-notes.md).
 
 ## The viewer
 
@@ -74,17 +76,24 @@ Without a server the viewer shows an empty state where you can open a file or tr
 
 ## Graph format
 
-Graphs are JSON documents with `"schema": "forkmap.graph/v1"`. They are validated on load, and
+Graphs are JSON documents with `"schema": "forkmap.graph/v2"`. They are validated on load, and
 errors point at the exact item, for example
 `decisions["d2"].options["allow-empty"].statusReason: is required when status is "pruned"`.
 
 ```jsonc
 {
-  "schema": "forkmap.graph/v1",
+  "schema": "forkmap.graph/v2",
   "id": "realtime-sync",
   "title": "Real-time sync",
   "feature": { "request": "Edits appear for every collaborator within 300 ms." },
-  "priorities": [{ "axis": "correctness", "label": "Edit correctness", "weight": 5 }],
+  "priorities": [
+    {
+      "axis": "correctness",
+      "category": "correctness-safety",
+      "label": "Edit correctness",
+      "weight": 5,
+    },
+  ],
   "decisions": [
     {
       "id": "d-transport",
@@ -122,6 +131,96 @@ errors point at the exact item, for example
 Option status is one of `candidate`, `recommended`, `chosen`, `dominated` or `pruned` (the last two
 need a `statusReason`). Evidence kinds are `reasoning`, `repo`, `spike`, `benchmark` and `document`.
 Scores run from -2 to +2 per priority axis.
+
+## Priority categories
+
+The shared vocabulary is **correctness and safety**, **performance**, **resource footprint**,
+**operability**, **delivery effort**, and **risk**. The core exports `CORE_CATEGORIES` and
+`axisCatalog(packs)`; catalogs supply labels and mappings, not weights or automatic priorities.
+
+Enable a domain pack with `"domainPacks": ["embedded"]` or `["web"]`, then explicitly select its
+axes in `priorities`. Embedded axes are `embedded.power`, `embedded.flash-ram`,
+`embedded.determinism`, `embedded.unit-cost`, `embedded.certification`, and
+`embedded.supply-chain`. Web axes are `web.scale-cost`, `web.consistency`, and
+`web.security-privacy`. Each maps to a core category; domain axes cannot override that mapping.
+
+Project-specific axes can carry an explicit mapping, for example:
+
+```json
+{ "axis": "wake-to-unlock", "label": "Wake to unlock", "category": "performance", "weight": 4 }
+```
+
+Core category IDs are `correctness-safety`, `performance`, `resource-footprint`, `operability`,
+`delivery-effort`, and `risk`. Every priority declares its category, including built-in axes. All shipped examples use v2;
+v1 documents must be migrated explicitly. Names are never guessed into categories.
+Category mappings organize meaning; they do not add another scoring term or silently change weights.
+Repository/model-generated axes and slider presets are separate future work.
+
+## Per-decision hard budgets
+
+Weights rank eligible options; hard budgets remove known violations before enumeration, solving,
+dominance and ranking. A budget names **one decision** and a metric on its options. These are
+per-option checks, **not accumulated system totals**: two decisions can each satisfy a 1 MiB
+limit without proving that their combined application fits in 1 MiB. Categories do not imply units.
+
+```json
+{
+  "budgets": [
+    {
+      "id": "buffer-cap",
+      "label": "Event-buffer allocation",
+      "axis": "embedded.flash-ram",
+      "decision": "event-storage",
+      "metric": "event-buffer",
+      "operator": "<=",
+      "value": 384,
+      "unit": "KiB",
+      "description": "Diagnostic buffer only; other RAM users require separate analysis."
+    }
+  ]
+}
+```
+
+The corresponding option supplies a quantity with its basis and evidence:
+
+```json
+{
+  "measurements": [
+    {
+      "metric": "event-buffer",
+      "value": 640,
+      "unit": "KiB",
+      "basis": "documented",
+      "evidence": [
+        {
+          "kind": "repo",
+          "ref": "examples/s32k344-keyless-entry-notes.md#event-buffer-reservations"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Comparisons are inclusive: `<=` is an upper bound and `>=` a lower bound; equality passes. Values
+use finite numbers. Compatible units convert explicitly: `ns/us/ms/s`, `uA/mA/A`, `uW/mW/W`, and
+`B/kB/MB/KiB/MiB`. Decimal `kB` is 1,000 bytes; binary `KiB` is 1,024 bytes. Also supported:
+`USD`, `USD/month`, `USD/unit`, and `requests/s`; these have distinct dimensions. Unit names are
+case-sensitive. There is no unit inference or implicit exchange-rate conversion.
+
+A `measured` value needs spike or benchmark evidence; a `documented` value needs document or repo
+evidence. Authors must supply a value valid for the budget's stated conditions; a component typical
+current is not a measured system maximum. `estimate` values, missing values, and incompatible or
+unsupported measurement units remain **unverified**, even when the estimate is below the limit.
+They stay eligible and produce explicit warnings, never a compliance claim. Unsupported units on
+the budget itself are validation errors. Duplicate metrics on an option are rejected.
+
+The indexed graph derives `pruned` status and reasons without overwriting the authored graph.
+The CLI reports reasons and unknowns in text and `validate --json` warnings. The viewer shows them
+in option details, blocks selection of pruned options, and identifies unverified checks in the
+current universe. Only active conditional decisions contribute checks. A consistent universe can
+still contain unknown measurements; exact/approximate ranking describes search accuracy, not
+engineering confidence or certification.
 
 ## Repository layout
 

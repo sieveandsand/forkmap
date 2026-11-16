@@ -1,3 +1,4 @@
+import { checkOptionBudgets, type BudgetCheck } from './budgets.js';
 import { axisScore } from './dominance.js';
 import { isDecisionActive, type GraphIndex } from './graph.js';
 import type { Constraint, DecisionId, Option, OptionId, OptionStatus, Universe } from './types.js';
@@ -92,6 +93,22 @@ export function constraintViolations(
     }
   }
   return violations;
+}
+
+/** Checks only measurements on selected, active options; absent decisions cannot prove compliance. */
+export function universeBudgetChecks(index: GraphIndex, universe: Universe): BudgetCheck[] {
+  return activeDecisions(index, universe.choices).flatMap((decision) => {
+    const option = index.options.get(universe.choices[decision] ?? '');
+    if (option && index.decisionOf.get(option.id) === decision)
+      return checkOptionBudgets(index.graph, decision, option);
+    return (index.graph.budgets ?? [])
+      .filter((b) => b.decision === decision)
+      .map((budget) => ({
+        budget,
+        status: 'unknown' as const,
+        reason: `${budget.label}: no selected option; compliance unknown.`,
+      }));
+  });
 }
 
 export function checkUniverse(index: GraphIndex, universe: Universe): UniverseCheck {

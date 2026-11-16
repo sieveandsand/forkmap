@@ -49,13 +49,13 @@ export function decision(
 
 export function graph(decisions: Decision[], extra: Partial<ForkGraph> = {}): ForkGraph {
   return {
-    schema: 'forkmap.graph/v1',
+    schema: 'forkmap.graph/v2',
     id: 'test-graph',
     title: 'Test graph',
     feature: { request: 'Build the thing' },
     priorities: [
-      { axis: 'speed', label: 'Speed', weight: 2 },
-      { axis: 'safety', label: 'Safety', weight: 1 },
+      { axis: 'speed', category: 'performance', label: 'Speed', weight: 2 },
+      { axis: 'safety', category: 'correctness-safety', label: 'Safety', weight: 1 },
     ],
     decisions,
     ...extra,

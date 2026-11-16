@@ -53,13 +53,13 @@ export function syntheticGraph(count: number): ForkGraph {
     decisions.push(decision);
   }
   return {
-    schema: 'forkmap.graph/v1',
+    schema: 'forkmap.graph/v2',
     id: 'synthetic',
     title: 'Synthetic',
     feature: { request: 'Stress the layout.' },
     priorities: [
-      { axis: 'a', label: 'A', weight: 2 },
-      { axis: 'b', label: 'B', weight: 1 },
+      { axis: 'a', category: 'performance', label: 'A', weight: 2 },
+      { axis: 'b', category: 'correctness-safety', label: 'B', weight: 1 },
     ],
     decisions,
   };
@@ -69,7 +69,7 @@ function overlaps(a: LayoutNode, b: LayoutNode): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
-describe.each(['caiman-growing-boards.forkmap.json', 'realtime-sync.forkmap.json'])(
+describe.each(['caiman-growing-boards.forkmap.json', 's32k344-keyless-entry.forkmap.json'])(
   'layout of %s',
   (file) => {
     it('places every node, keeps options inside their decision, and never overlaps columns', async () => {

@@ -98,7 +98,7 @@ describe('forkmap server', () => {
   });
 
   it('reports invalid graphs as a payload instead of failing', async () => {
-    writeFileSync(graphPath, '{ "schema": "forkmap.graph/v1" }');
+    writeFileSync(graphPath, '{ "schema": "forkmap.graph/v2" }');
     const payload = await server.reload();
     expect(payload.status).toBe('invalid');
     const body = (await (await fetch(`${server.url}/api/graph`)).json()) as {

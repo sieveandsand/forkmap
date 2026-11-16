@@ -10,6 +10,7 @@ import {
   rankUniverses,
   solveUniverse,
   universePath,
+  universeBudgetChecks,
   type ForkGraph,
 } from '../src/index.js';
 
@@ -24,10 +25,18 @@ function load(name: string): ForkGraph {
 describe('example graphs', () => {
   const files = readdirSync(examplesDir).filter((file) => file.endsWith('.forkmap.json'));
 
-  it.each(files)('%s validates without errors or warnings', (file) => {
+  it.each(files)('%s validates with only its intentional budget disclosures', (file) => {
     const result = parseGraphJson(readFileSync(join(examplesDir, file), 'utf8'));
     expect(result.ok ? [] : result.errors).toEqual([]);
-    expect(result.warnings).toEqual([]);
+    if (file === 's32k344-keyless-entry.forkmap.json') {
+      expect(result.warnings).toHaveLength(4);
+      expect(
+        result.warnings.filter((w) => w.message.includes('compliance unverified')),
+      ).toHaveLength(3);
+      expect(result.warnings.filter((w) => w.message.startsWith('Pruned by budget:'))).toHaveLength(
+        1,
+      );
+    } else expect(result.warnings).toEqual([]);
   });
 
   it.each(files)('%s marks exactly the computed dominated options as dominated', (file) => {
@@ -80,32 +89,70 @@ describe('Caiman growing boards', () => {
   });
 });
 
-describe('Real-time sync', () => {
-  const graph = load('realtime-sync.forkmap.json');
+describe('S32K344 wireless keyless entry', () => {
+  const graph = load('s32k344-keyless-entry.forkmap.json');
   const index = indexGraph(graph);
 
-  it('is a 40–80 node graph with conditional decisions and constraints', () => {
-    const nodes =
-      graph.decisions.length + graph.decisions.reduce((n, d) => n + d.options.length, 0);
-    expect(nodes).toBeGreaterThanOrEqual(40);
-    expect(nodes).toBeLessThanOrEqual(80);
-    expect(graph.decisions.filter((d) => d.appliesWhen).length).toBeGreaterThanOrEqual(3);
-    expect(graph.constraints?.length).toBeGreaterThanOrEqual(5);
+  it('models the major access decisions and real conditional branches', () => {
+    expect(index.sequence).toEqual([
+      'access',
+      'lf-policy',
+      'anchor-topology',
+      'relay-defense',
+      'key-logic',
+      'security-engine',
+      'radio-interface',
+      'vehicle-network',
+      'wake-strategy',
+      'software-stack',
+      'assurance',
+      'event-storage',
+    ]);
+    expect(graph.domainPacks).toEqual(['embedded']);
+    expect(graph.priorities.find((p) => p.axis === 'unlock-latency')?.category).toBe('performance');
   });
 
-  it('recommends a consistent universe', () => {
+  it('recommends a coherent hybrid path with authenticated ranging and gated fob fallback', () => {
     const { universe, consistent } = solveUniverse(index);
     expect(consistent).toBe(true);
-    expect(universe.choices['d-conflict']).toBe('o-server-ops');
-    expect(universe.choices['d-transport']).toBe('o-ws');
-    expect(universe.choices['d-ws-server']).toBe('o-ws-gateway');
-    expect(universe.choices['d-vendor']).toBeUndefined();
+    expect(universe.choices).toMatchObject({
+      access: 'access-hybrid',
+      'lf-policy': 'lf-confirm',
+      'relay-defense': 'defense-ranging',
+      'radio-interface': 'interface-can',
+      'security-engine': 'hse-local',
+    });
+    const fobOnly = solveUniverse(index, { picks: { access: 'access-lf' } });
+    expect(fobOnly.consistent).toBe(true);
+    expect(fobOnly.universe.choices['anchor-topology']).toBeUndefined();
+    expect(fobOnly.universe.choices['relay-defense']).toBe('defense-confirm');
   });
 
-  it('ranks a handful of contenders out of thousands of universes', () => {
+  it('prunes known excessive RAM allocations and keeps current estimates unverified', () => {
+    expect(index.options.get('buffer-large')?.status).toBe('pruned');
+    expect(index.options.get('buffer-large')?.statusReason).toContain('640 KiB');
+    expect(index.options.get('wake-event')?.status).not.toBe('pruned');
+    const checks = universeBudgetChecks(index, solveUniverse(index).universe);
+    expect(checks.find((c) => c.budget.id === 'parked-current-cap')?.status).toBe('unknown');
+    expect(checks.find((c) => c.budget.id === 'event-buffer-cap')?.status).toBe('within');
+    expect(
+      rankUniverses(index).universes.every(
+        (u) => u.universe.choices['event-storage'] !== 'buffer-large',
+      ),
+    ).toBe(true);
+  });
+
+  it('never bypasses the selected ranging policy through passive LF fallback', () => {
     const ranking = rankUniverses(index);
     expect(ranking.truncated).toBe(false);
-    expect(ranking.universes.length).toBeGreaterThan(1000);
-    expect(ranking.contenders).toBeLessThan(ranking.universes.length / 10);
+    expect(ranking.approximate).toBe(false);
+    expect(ranking.total).toBeGreaterThan(100);
+    for (const { universe } of ranking.universes) {
+      expect(Object.values(universe.choices)).not.toContain('defense-rssi');
+      if (universe.choices['relay-defense'] === 'defense-ranging') {
+        expect(universe.choices['lf-policy']).not.toBe('lf-passive');
+        expect(universe.choices.access).not.toBe('access-lf');
+      }
+    }
   });
 });

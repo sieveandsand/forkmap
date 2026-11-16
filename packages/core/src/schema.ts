@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { CORE_CATEGORY_IDS, DOMAIN_PACK_IDS } from './categories.js';
 
 /** The schema literal every forkmap graph document carries. Bump it for breaking changes. */
-export const GRAPH_SCHEMA_VERSION = 'forkmap.graph/v1';
+export const GRAPH_SCHEMA_VERSION = 'forkmap.graph/v2';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -60,6 +61,26 @@ export const ConcernsSchema = z.strictObject({
   migration: z.array(Text).optional(),
 });
 
+/** A deliberately scoped measurement: no unit inference or accumulation across decisions. */
+export const BudgetMeasurementSchema = z.strictObject({
+  metric: Id,
+  value: z.number().finite(),
+  unit: Text,
+  basis: z.enum(['measured', 'documented', 'estimate']),
+  evidence: z.array(EvidenceSchema).min(1),
+});
+export const BudgetSchema = z.strictObject({
+  id: Id,
+  label: Text,
+  axis: Id,
+  decision: Id,
+  metric: Id,
+  operator: z.enum(['<=', '>=']),
+  value: z.number().finite(),
+  unit: Text,
+  description: Text,
+});
+
 export const OptionSchema = z.strictObject({
   id: Id,
   title: Text,
@@ -71,6 +92,7 @@ export const OptionSchema = z.strictObject({
   /** Option ids in the same decision that beat this one on every axis. */
   dominatedBy: z.array(Id).optional(),
   tradeoffs: z.array(TradeoffSchema),
+  measurements: z.array(BudgetMeasurementSchema).optional(),
   concerns: ConcernsSchema.optional(),
 });
 
@@ -103,6 +125,7 @@ export const ConstraintSchema = z.strictObject({
 
 export const PrioritySchema = z.strictObject({
   axis: Id,
+  category: z.enum(CORE_CATEGORY_IDS),
   label: Text,
   /** Relative weight; universes are ranked by the weighted sum of tradeoff scores. */
   weight: z.number().positive().max(100),
@@ -134,6 +157,8 @@ export const GraphSchema = z.strictObject({
       ref: z.string().optional(),
     })
     .optional(),
+  domainPacks: z.array(z.enum(DOMAIN_PACK_IDS)).optional(),
+  budgets: z.array(BudgetSchema).optional(),
   priorities: z.array(PrioritySchema).min(1, 'at least one priority axis is required'),
   decisions: z.array(DecisionSchema).min(1, 'at least one decision is required'),
   constraints: z.array(ConstraintSchema).optional(),

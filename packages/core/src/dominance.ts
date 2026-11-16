@@ -1,3 +1,4 @@
+import { applyBudgets } from './budgets.js';
 import type { DecisionId, ForkGraph, Option, OptionId } from './types.js';
 
 export interface DominanceFinding {
@@ -17,6 +18,7 @@ export function axisScore(option: Option, axis: string): number {
  * Pruned options neither dominate nor get reported.
  */
 export function computeDominance(graph: ForkGraph): DominanceFinding[] {
+  graph = applyBudgets(graph);
   const axes = graph.priorities.map((priority) => priority.axis);
   const findings: DominanceFinding[] = [];
   for (const decision of graph.decisions) {

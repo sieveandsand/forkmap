@@ -35,6 +35,7 @@ export interface BudgetCheck {
   status: 'within' | 'exceeded' | 'unknown';
   reason: string;
 }
+/** Compare decimal quantities exactly so unit-conversion rounding cannot reject equality. */
 function exactQuantity(value: number, unit: string): [bigint, bigint] {
   const [mantissa, exponent = '0'] = String(value).split('e');
   const decimals = mantissa!.split('.')[1]?.length ?? 0;

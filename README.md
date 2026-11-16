@@ -139,10 +139,8 @@ The shared vocabulary is **correctness and safety**, **performance**, **resource
 `axisCatalog(packs)`; catalogs supply labels and mappings, not weights or automatic priorities.
 
 Enable a domain pack with `"domainPacks": ["embedded"]` or `["web"]`, then explicitly select its
-axes in `priorities`. Embedded axes are `embedded.power`, `embedded.flash-ram`,
-`embedded.determinism`, `embedded.unit-cost`, `embedded.certification`, and
-`embedded.supply-chain`. Web axes are `web.scale-cost`, `web.consistency`, and
-`web.security-privacy`. Each maps to a core category; domain axes cannot override that mapping.
+axes in `priorities`. The [category catalog](packages/core/src/categories.ts) defines the core
+category IDs and each pack's axes and mappings. Built-in axes cannot override those mappings.
 
 Project-specific axes can carry an explicit mapping, for example:
 
@@ -150,9 +148,11 @@ Project-specific axes can carry an explicit mapping, for example:
 { "axis": "wake-to-unlock", "label": "Wake to unlock", "category": "performance", "weight": 4 }
 ```
 
-Core category IDs are `correctness-safety`, `performance`, `resource-footprint`, `operability`,
-`delivery-effort`, and `risk`. Every priority declares its category, including built-in axes. All shipped examples use v2;
-v1 documents must be migrated explicitly. Names are never guessed into categories.
+Every priority declares its category, including built-in axes. All shipped examples use v2;
+v1 documents must be migrated explicitly by updating the schema and mapping every priority.
+There is no legacy reader: the current example-data stage deliberately requires migration rather
+than backward compatibility. Revisit that policy before a real deployment. Names are never guessed
+into categories.
 Category mappings organize meaning; they do not add another scoring term or silently change weights.
 Repository/model-generated axes and slider presets are separate future work.
 
@@ -203,10 +203,10 @@ The corresponding option supplies a quantity with its basis and evidence:
 ```
 
 Comparisons are inclusive: `<=` is an upper bound and `>=` a lower bound; equality passes. Values
-use finite numbers. Compatible units convert explicitly: `ns/us/ms/s`, `uA/mA/A`, `uW/mW/W`, and
-`B/kB/MB/KiB/MiB`. Decimal `kB` is 1,000 bytes; binary `KiB` is 1,024 bytes. Also supported:
-`USD`, `USD/month`, `USD/unit`, and `requests/s`; these have distinct dimensions. Unit names are
-case-sensitive. There is no unit inference or implicit exchange-rate conversion.
+use finite numbers. The [budget unit definitions](packages/core/src/budgets.ts) own the supported
+units, dimensions and conversion scales; `BUDGET_UNITS` exposes the accepted names. Compatible
+units convert explicitly: for example, decimal `kB` is 1,000 bytes and binary `KiB` is 1,024 bytes.
+Unit names are case-sensitive. There is no unit inference or implicit exchange-rate conversion.
 
 A `measured` value needs spike or benchmark evidence; a `documented` value needs document or repo
 evidence. Authors must supply a value valid for the budget's stated conditions; a component typical
@@ -218,7 +218,8 @@ the budget itself are validation errors. Duplicate metrics on an option are reje
 The indexed graph derives `pruned` status and reasons without overwriting the authored graph.
 The CLI reports reasons and unknowns in text and `validate --json` warnings. The viewer shows them
 in option details, blocks selection of pruned options, and identifies unverified checks in the
-current universe. Only active conditional decisions contribute checks. A consistent universe can
+current universe. Universe checks include only active decisions; validation reports budget warnings
+for all options, including inactive branches. A consistent universe can
 still contain unknown measurements; exact/approximate ranking describes search accuracy, not
 engineering confidence or certification.
 

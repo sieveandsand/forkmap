@@ -291,7 +291,12 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
             tradeoff ? (
               <li key={priority.axis} className="tradeoff">
                 <div className="tradeoff-head">
-                  <span className="tradeoff-axis">{priority.label}</span>
+                  <span className="tradeoff-axis">
+                    {priority.label}
+                    <span className="axis-category muted small">
+                      {CORE_CATEGORIES[priority.category]}
+                    </span>
+                  </span>
                   <span className="tradeoff-weight" title="Priority weight">
                     ×{priority.weight}
                   </span>
@@ -638,10 +643,12 @@ function OverviewDetail() {
           {graph.repo ? ` · repo ${graph.repo.name}` : ''}
         </p>
       </Section>
-      {graph.domainPacks?.length ? (
-        <p className="muted small">Domain packs: {graph.domainPacks.join(', ')}</p>
-      ) : null}
-      <Section title="Priorities" count={graph.priorities.length}>
+      <Section title="Project priorities" count={graph.priorities.length}>
+        <p className="muted small">
+          Named axes map to six universal categories: correctness and safety, performance, resource
+          footprint, operability, delivery effort, and risk. Categories group meaning; weights apply
+          to individual priorities. Quantities and hard limits are checked separately.
+        </p>
         <ul className="priority-detail">
           {graph.priorities.map((p) => (
             <li key={p.axis}>

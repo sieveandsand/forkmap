@@ -1,5 +1,5 @@
 {
-  "schema": "forkmap.graph/v2",
+  "schema": "forkmap.graph/v3",
   "id": "option-generation-prompt-design",
   "title": "Reusable option prompt: design decisions",
   "feature": {
@@ -44,10 +44,10 @@
         {
           "id": "delivery-markdown",
           "title": "Standalone Markdown",
-          "summary": "Check in a self-contained prompt with an input block and v2 contract.",
+          "summary": "Check in a self-contained prompt with an input block and v3 contract.",
           "fidelity": "L1",
           "status": "recommended",
-          "statusReason": "Worker judgment: Check in a self-contained prompt with an input block and v2 contract.",
+          "statusReason": "Worker judgment: Check in a self-contained prompt with an input block and v3 contract.",
           "tradeoffs": [
             {
               "axis": "evidence-quality",
@@ -61,7 +61,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -77,7 +77,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -93,7 +93,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             }
@@ -229,7 +229,7 @@
                 {
                   "kind": "repo",
                   "ref": "packages/core/src/schema.ts#GraphSchema",
-                  "note": "The consumer accepts strict v2 objects and at least two options per decision."
+                  "note": "The consumer accepts strict v3 objects and at least two options per decision."
                 }
               ]
             },
@@ -245,7 +245,7 @@
                 {
                   "kind": "repo",
                   "ref": "packages/core/src/schema.ts#GraphSchema",
-                  "note": "The consumer accepts strict v2 objects and at least two options per decision."
+                  "note": "The consumer accepts strict v3 objects and at least two options per decision."
                 }
               ]
             },
@@ -261,7 +261,7 @@
                 {
                   "kind": "repo",
                   "ref": "packages/core/src/schema.ts#GraphSchema",
-                  "note": "The consumer accepts strict v2 objects and at least two options per decision."
+                  "note": "The consumer accepts strict v3 objects and at least two options per decision."
                 }
               ]
             }
@@ -395,7 +395,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -411,7 +411,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -427,7 +427,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             }
@@ -558,7 +558,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -574,7 +574,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -590,7 +590,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             }
@@ -722,7 +722,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -738,7 +738,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             },
@@ -754,7 +754,7 @@
                 {
                   "kind": "repo",
                   "ref": "prompts/generate-options.md#your-task",
-                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                  "note": "The checked-in artifact asks for v3 JSON and embeds a standalone contract."
                 }
               ]
             }
@@ -1012,7 +1012,7 @@
   "defaults": [
     {
       "topic": "Output format",
-      "choice": "Strict forkmap.graph/v2 JSON with explicit category mappings.",
+      "choice": "Strict forkmap.graph/v3 JSON with explicit category mappings.",
       "rationale": "The current consumer rejects unknown fields and legacy schema versions."
     },
     {

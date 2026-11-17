@@ -1,4 +1,5 @@
 import {
+  CORE_CATEGORIES,
   compareUniverses,
   universeBudgetChecks,
   scoreUniverse,
@@ -109,10 +110,19 @@ function CurrentUniverse() {
           . Consistency does not certify system compliance.
         </p>
       ) : null}
+      <p className="muted small">
+        Project priorities · universal categories. Scores express tradeoffs, not measured
+        quantities.
+      </p>
       <dl className="axis-list">
         {score.axes.map((axis) => (
           <div className="axis-row" key={axis.axis}>
-            <dt title={axis.label}>{axis.label}</dt>
+            <dt title={axis.label}>
+              <span>{axis.label}</span>
+              <span className="axis-category muted small">
+                {CORE_CATEGORIES[index.priorities.find((p) => p.axis === axis.axis)!.category]}
+              </span>
+            </dt>
             <dd>
               <ScoreBar value={axis.score} max={maxAbs} label={`${axis.label} ${axis.score}`} />
               <span
@@ -239,7 +249,12 @@ export function UniverseRail() {
           <ul className="priority-list">
             {graph.priorities.map((priority) => (
               <li key={priority.axis} title={priority.description}>
-                <span className="priority-label">{priority.label}</span>
+                <span className="priority-label">
+                  {priority.label}
+                  <span className="axis-category muted small">
+                    {CORE_CATEGORIES[priority.category]}
+                  </span>
+                </span>
                 <span className="priority-bar" aria-hidden>
                   <span style={{ width: `${(priority.weight / maxWeight) * 100}%` }} />
                 </span>

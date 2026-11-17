@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { CORE_CATEGORY_IDS, DOMAIN_PACK_IDS } from './categories.js';
+import { CORE_CATEGORY_IDS } from './categories.js';
 
 /** The schema literal every forkmap graph document carries. Bump it for breaking changes. */
-export const GRAPH_SCHEMA_VERSION = 'forkmap.graph/v2';
+export const GRAPH_SCHEMA_VERSION = 'forkmap.graph/v3';
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -157,7 +157,6 @@ export const GraphSchema = z.strictObject({
       ref: z.string().optional(),
     })
     .optional(),
-  domainPacks: z.array(z.enum(DOMAIN_PACK_IDS)).optional(),
   budgets: z.array(BudgetSchema).optional(),
   priorities: z.array(PrioritySchema).min(1, 'at least one priority axis is required'),
   decisions: z.array(DecisionSchema).min(1, 'at least one decision is required'),

@@ -20,7 +20,7 @@ Breadth/time allowance: (optional; default to a focused first pass)
 ## Your task
 
 Author materially different implementation options for the request as one **valid
-`forkmap.graph/v2` JSON object**. Return JSON only, without fences, comments, trailing commas,
+`forkmap.graph/v3` JSON object**. Return JSON only, without fences, comments, trailing commas,
 or prose outside the object. Put the review summary, assumptions, omissions, open questions,
 and validation limitations in `meta.notes`; put project context in `feature.context`.
 Do not add fields outside the contract below.
@@ -105,7 +105,7 @@ Authored option generation is this reasoning task. Forkmap's deterministic enume
 combine the **already authored** options under constraints and search budgets; they do not discover
 missing approaches. An exact enumeration/rank never proves the author found all relevant options.
 
-## Output contract (v2)
+## Output contract (v3)
 
 The canonical definitions are `packages/core/src/schema.ts`, `categories.ts`, `budgets.ts`, and
 `validate.ts` in Forkmap. If available, inspect them to confirm this contract is current. Do not
@@ -114,8 +114,8 @@ graph. The following contract is included so copy/paste use does not require rep
 
 - IDs start with a letter/digit and contain only letters, digits, `.`, `_`, `-`. Decision and option
   IDs share one globally unique namespace. Required text must be nonempty. Numbers must be finite.
-- Root required: `schema` (exactly `forkmap.graph/v2`), `id`, `title`, `feature`, `priorities`,
-  `decisions`. Optional: `repo`, `domainPacks`, `budgets`, `constraints`, `defaults`, `meta`.
+- Root required: `schema` (exactly `forkmap.graph/v3`), `id`, `title`, `feature`, `priorities`,
+  `decisions`. Optional: `repo`, `budgets`, `constraints`, `defaults`, `meta`.
 - `feature`: required `request` string; optional `context` string.
 - `repo`: required `name`; optional string `path`, valid URL `url`, string `ref`.
   Omit private machine paths from shared graphs.
@@ -146,28 +146,18 @@ measurements?, concerns?}`. Fidelity: `L0|L1|L2|L3`; status:
 - `meta`: optional string fields `createdAt`, `updatedAt`, `generator`, `notes`. Use honest
   generator attribution; omit unavailable dates. Notes are a string, not a structured object.
 
-### Categories and domain packs
+### Universal categories and project priorities
 
 Every priority must explicitly map to one of: `correctness-safety`, `performance`,
 `resource-footprint`, `operability`, `delivery-effort`, `risk`. A core axis with one of these names
 maps to itself. Custom axes use one of these categories; no new category IDs. Categories organize
 meaning only: they add no score, weight, unit, or implied hard limit.
 
-`domainPacks` may contain `web` and/or `embedded`; enabling a pack does not select its axes or
-weights. To use a pack axis, enable its pack and use its fixed category below. Do not override
-built-in mappings, even when a different category feels plausible.
-
-| Axis                     | Category             |
-| ------------------------ | -------------------- |
-| `web.scale-cost`         | `resource-footprint` |
-| `web.consistency`        | `correctness-safety` |
-| `web.security-privacy`   | `risk`               |
-| `embedded.power`         | `resource-footprint` |
-| `embedded.flash-ram`     | `resource-footprint` |
-| `embedded.determinism`   | `performance`        |
-| `embedded.unit-cost`     | `resource-footprint` |
-| `embedded.certification` | `risk`               |
-| `embedded.supply-chain`  | `risk`               |
+Keep useful project-authored labels. A request-latency axis and a wake-to-unlock axis can both map
+to `performance`; buffer memory and energy demand can both map to `resource-footprint`. Choose
+custom axis IDs and explicit mappings for the project; no domain selection or domain-specific
+catalog is needed. Do not turn a project metric into a new category or add quantities with
+incomparable units into a category score. Tradeoff scores are judgments, not physical measurements.
 
 ### Per-decision hard budgets
 
@@ -175,7 +165,11 @@ Use a root `budgets` array only for known hard limits that fit this model:
 `{id, label, axis, decision, metric, operator, value, unit, description}`. IDs must be unique;
 `axis` names a selected priority; `decision` names one decision; `metric` is an ID; operator is
 `<=` or `>=`. Describe exactly what is bounded, under what conditions, and the constraint's source.
-Limits are inclusive. Do not invent a budget to express a preference.
+Limits are inclusive and available in every project. A buffer allocation in KiB or an operation
+time in ms uses this same mechanism regardless of domain. Use one metric ID for one quantity
+under the same conditions; different workloads, configurations, or conditions need distinct metric
+IDs. Only compare evidence that supports those conditions. Do not invent a budget to express a
+preference.
 
 Options in that decision may carry `measurements` entries
 `{metric, value, unit, basis, evidence}`. Metric IDs are unique per option. Basis is `measured`,
@@ -204,7 +198,7 @@ with the requested analysis; do not copy its claims as repository evidence.
 
 ```json
 {
-  "schema": "forkmap.graph/v2",
+  "schema": "forkmap.graph/v3",
   "id": "illustrative-report-sharing",
   "title": "Report sharing — illustrative fork",
   "feature": { "request": "Let a teammate read an existing report." },

@@ -53,7 +53,7 @@ export function syntheticGraph(count: number): ForkGraph {
     decisions.push(decision);
   }
   return {
-    schema: 'forkmap.graph/v2',
+    schema: 'forkmap.graph/v3',
     id: 'synthetic',
     title: 'Synthetic',
     feature: { request: 'Stress the layout.' },

@@ -1784,3 +1784,11 @@ a.evidence-chip:hover {
     opacity: 0.45;
   }
 }
+
+/* Keep category identity visible below project-authored priority labels. */
+.axis-category {
+  display: block;
+  font-weight: normal;
+  white-space: normal;
+  line-height: 1.4;
+}

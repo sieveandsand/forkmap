@@ -47,7 +47,7 @@ on the already-pruned no-buffer baseline, and a dominance suggestion. These alte
 in the exercise outputs for discussion. Their scores do not establish infeasibility. The reusable
 companion graph marks its computed dominated options explicitly and validates without warnings.
 
-These checks establish that these particular authored outputs fit the current v2 consumer and
+These checks establish that these particular authored outputs fit the v2 consumer at exercise time and
 exercise useful distinctions. They do **not** establish general option coverage, cross-model
 reliability, factual accuracy of proposed implementations, hardware compliance, optimal priorities,
 or production readiness. The injected-note example is one observed author response, not a security
@@ -61,3 +61,6 @@ Review the examples qualitatively for omitted approaches and evidence mistakes. 
 that merely search the Markdown for required phrases: they cannot show how an assistant interprets
 the prompt. A future independent evaluation should retain full inputs/outputs, use explicit review
 criteria and repeat across materially different requests before claiming broader effectiveness.
+
+The checked-in graph and reusable prompt now use v3 universal categories and generic per-decision
+limits. The earlier exercise references above retain their historical commit context.

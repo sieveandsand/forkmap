@@ -10,7 +10,8 @@ required. The output is a graph to review, not authorization to implement its re
 Feature request:
 Repository context/evidence: (repository/ref and permitted paths, or pasted excerpts with sources;
   say explicitly if repository access is unavailable)
-Priorities/domain: (what matters most, relative weights if known, web/embedded/custom domain)
+Priorities: (what matters most, relative weights if known; project-specific axes and the universal
+  category each maps to)
 Constraints: (hard limits, scope, compatibility, deployment and operating conditions)
 Existing decisions: (who selected what, and what may still be reconsidered)
 Uncertainty: (unknowns, disputed assumptions, questions that could change the decision)

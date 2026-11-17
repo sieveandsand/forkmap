@@ -59,8 +59,8 @@ Example graphs ship in [`examples/`](examples):
 
 1. Copy all of [`prompts/generate-options.md`](prompts/generate-options.md) into your assistant.
 2. Append its input block, filled with the feature request, repository evidence/access, priorities
-   and domain, constraints, existing decisions, and uncertainty. Repository agents can inspect
-   permitted files; in plain chat, paste relevant excerpts and state what is unavailable.
+   and their categories, constraints, existing decisions, and uncertainty. Repository agents can
+   inspect permitted files; in plain chat, paste relevant excerpts and state what is unavailable.
 3. Save the returned JSON as `feature.forkmap.json`, then validate and open it:
 
 ```sh

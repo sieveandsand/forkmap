@@ -1,0 +1,1033 @@
+{
+  "schema": "forkmap.graph/v2",
+  "id": "option-generation-prompt-design",
+  "title": "Reusable option prompt: design decisions",
+  "feature": {
+    "request": "Make a reusable option-generation prompt and a companion Forkmap page explaining its design decisions.",
+    "context": "Prompt-first delivery. All recommendations here are worker judgments, not user-selected architecture. Scores compare alternatives within each decision against the current manual graph-authoring workflow; higher is better. No scores are measurements. Existing Forkmap validates, combines and ranks authored graph JSON; it does not discover missing approaches."
+  },
+  "repo": {
+    "name": "forkmap"
+  },
+  "priorities": [
+    {
+      "axis": "evidence-quality",
+      "category": "correctness-safety",
+      "label": "Evidence honesty",
+      "weight": 5,
+      "description": "Worker-proposed weight: distinguish evidence, judgment, unknowns and validated structure."
+    },
+    {
+      "axis": "reuse-effort",
+      "category": "delivery-effort",
+      "label": "Ease of reuse",
+      "weight": 4,
+      "description": "Worker-proposed weight: low setup and model-independent copy/paste."
+    },
+    {
+      "axis": "reviewability",
+      "category": "operability",
+      "label": "Reviewability",
+      "weight": 3,
+      "description": "Worker-proposed weight: make alternatives, assumptions and decision boundaries inspectable."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "delivery",
+      "title": "Delivery artifact",
+      "question": "How should this slice be reused?",
+      "whyItMatters": "A prompt should be useful before a provider integration exists.",
+      "impact": "high",
+      "reversibility": "easy",
+      "options": [
+        {
+          "id": "delivery-markdown",
+          "title": "Standalone Markdown",
+          "summary": "Check in a self-contained prompt with an input block and v2 contract.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "statusReason": "Worker judgment: Check in a self-contained prompt with an input block and v2 contract.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: Makes output and evidence obligations explicit.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Makes output and evidence obligations explicit."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 2,
+              "claim": "Judgment: Copy/paste requires no agent-specific install.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Copy/paste requires no agent-specific install."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Text review is straightforward, but the inline schema can drift.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Text review is straightforward, but the inline schema can drift."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": [
+              "Keep the contract synchronized with schema.ts, categories.ts, budgets.ts and validate.ts."
+            ],
+            "migration": ["Recheck this prompt when the graph version changes."]
+          }
+        },
+        {
+          "id": "delivery-skill",
+          "title": "Agent-specific skill",
+          "summary": "Package the instructions as a skill for one tool ecosystem.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: The same evidence policy can be carried in a skill.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "The same evidence policy can be carried in a skill."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 0,
+              "claim": "Judgment: Installation and invocation differ between agents.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Installation and invocation differ between agents."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 2,
+              "claim": "Judgment: A tool-specific workflow can guide validation more directly.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "A tool-specific workflow can guide validation more directly."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": ["Requires per-agent packaging and upkeep."],
+            "migration": [
+              "A standalone prompt could later be wrapped without changing the graph model."
+            ]
+          }
+        },
+        {
+          "id": "delivery-engine",
+          "title": "Hosted generation engine",
+          "summary": "Build a provider-backed service with graph generation APIs.",
+          "fidelity": "L0",
+          "status": "pruned",
+          "statusReason": "Task scope constraint: this delivery is the reusable prompt slice; the engine, adapters and execution platform are deferred.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: A service still needs an evidence policy.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "A service still needs an evidence policy."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -2,
+              "claim": "Judgment: Provider integration and operations expand this slice.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Provider integration and operations expand this slice."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Central logs could aid review but need privacy controls.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Central logs could aid review but need privacy controls."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": ["Repository context would cross a service boundary."]
+          }
+        }
+      ]
+    },
+    {
+      "id": "decomposition",
+      "title": "Unit of exploration",
+      "question": "What should each branch represent?",
+      "whyItMatters": "Graph structure determines whether choices can be compared and recombined.",
+      "impact": "high",
+      "reversibility": "easy",
+      "options": [
+        {
+          "id": "decomposition-decisions",
+          "title": "Decisions first",
+          "summary": "Identify material decisions, then generate options for each.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "statusReason": "Worker judgment: Identify material decisions, then generate options for each.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: Separates evidence for distinct design questions.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Separates evidence for distinct design questions."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/schema.ts#GraphSchema",
+                  "note": "The consumer accepts strict v2 objects and at least two options per decision."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 1,
+              "claim": "Judgment: Reusable axes avoid restating complete architectures.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Reusable axes avoid restating complete architectures."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/schema.ts#GraphSchema",
+                  "note": "The consumer accepts strict v2 objects and at least two options per decision."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 2,
+              "claim": "Judgment: Conditional branches and constraints expose coupling.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Conditional branches and constraints expose coupling."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/schema.ts#GraphSchema",
+                  "note": "The consumer accepts strict v2 objects and at least two options per decision."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["Incorrect decomposition can hide interactions."],
+            "operations": ["Review dependencies before treating combinations as coherent."]
+          }
+        },
+        {
+          "id": "decomposition-bundles",
+          "title": "Whole solution bundles",
+          "summary": "Compare a few complete architectures as options in one decision.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: Complete bundles can capture tightly coupled choices.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Complete bundles can capture tightly coupled choices."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -1,
+              "claim": "Judgment: Every variation may require another whole bundle.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Every variation may require another whole bundle."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Harder to see which individual choice causes a tradeoff.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Harder to see which individual choice causes a tradeoff."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "migration": ["Prefer bundles when choices cannot usefully be separated."]
+          },
+          "dominatedBy": ["decomposition-decisions"],
+          "statusReason": "Worker judgment: dominated only under the stated priorities and authored scores by decomposition-decisions. Retained as a meaningful alternative; changed priorities or evidence may reverse this."
+        },
+        {
+          "id": "decomposition-flat",
+          "title": "Flat idea list",
+          "summary": "List approaches without explicitly modeling decision boundaries.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 0,
+              "claim": "Judgment: Evidence can accompany ideas, but hidden coupling remains.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Evidence can accompany ideas, but hidden coupling remains."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 2,
+              "claim": "Judgment: Fastest initial brainstorming.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Fastest initial brainstorming."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": -1,
+              "claim": "Judgment: Must still convert the list into valid decisions before Forkmap can use it.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Must still convert the list into valid decisions before Forkmap can use it."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": [
+              "Options answering different questions may appear falsely interchangeable."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "breadth",
+      "title": "Breadth and stopping",
+      "question": "How much exploration is enough for the first pass?",
+      "whyItMatters": "Finite attention requires visible omissions rather than a claim of completeness.",
+      "impact": "high",
+      "reversibility": "easy",
+      "options": [
+        {
+          "id": "breadth-focused",
+          "title": "Bounded pass plus critique",
+          "summary": "Start around 3\u20136 decisions with 2\u20134 meaningful options; revise after a missing-alternatives critique.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "statusReason": "Worker judgment: Start around 3\u20136 decisions with 2\u20134 meaningful options; revise after a missing-alternatives critique.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: The critique exposes some missed assumptions without claiming coverage.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "The critique exposes some missed assumptions without claiming coverage."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 2,
+              "claim": "Judgment: Flexible attention limits bound reading and authoring cost.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Flexible attention limits bound reading and authoring cost."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Record concrete revisions, omissions and next questions.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Record concrete revisions, omissions and next questions."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["The same author may repeat its initial bias."],
+            "operations": ["Expand where impact or uncertainty warrants it; never fill a quota."]
+          }
+        },
+        {
+          "id": "breadth-interview",
+          "title": "Interview before drafting",
+          "summary": "Gather answers to every material uncertainty before generating the graph.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 2,
+              "claim": "Judgment: Answers can reduce speculative assumptions.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Answers can reduce speculative assumptions."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -1,
+              "claim": "Judgment: Blocks reuse when a reviewer is unavailable.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Blocks reuse when a reviewer is unavailable."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Clarifies priorities but can postpone inspectable alternatives.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Clarifies priorities but can postpone inspectable alternatives."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": ["Use selective clarification for an unanswerable material fork."]
+          }
+        },
+        {
+          "id": "breadth-exhaustive",
+          "title": "Promise all possible options",
+          "summary": "Treat enumeration of approaches as an exhaustive deliverable.",
+          "fidelity": "L0",
+          "status": "pruned",
+          "statusReason": "Evidence constraint: no defined closed design space or completeness proof supports an exhaustive claim.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": -2,
+              "claim": "Judgment: Open-ended architecture spaces have no demonstrated completeness boundary.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Open-ended architecture spaces have no demonstrated completeness boundary."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -2,
+              "claim": "Judgment: Unbounded exploration cannot fit a focused prompt task.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Unbounded exploration cannot fit a focused prompt task."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": -2,
+              "claim": "Judgment: A large list can still omit the decisive approach.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "A large list can still omit the decisive approach."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["Conflates combination enumeration with discovery."]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grounding",
+      "title": "Evidence access",
+      "question": "What evidence workflow should the prompt support?",
+      "whyItMatters": "The same prompt must make honest claims across tools and plain chat.",
+      "impact": "high",
+      "reversibility": "easy",
+      "options": [
+        {
+          "id": "grounding-adaptive",
+          "title": "Tools when available",
+          "summary": "Inspect permitted repository evidence; otherwise use an explicit no-access fallback.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "statusReason": "Worker judgment: Inspect permitted repository evidence; otherwise use an explicit no-access fallback.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 2,
+              "claim": "Judgment: Separates observed facts from unsupported proposals.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Separates observed facts from unsupported proposals."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 1,
+              "claim": "Judgment: Works in repository agents and plain chat.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Works in repository agents and plain chat."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 2,
+              "claim": "Judgment: Names inspected sources and evidence gaps.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Names inspected sources and evidence gaps."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "security": ["Repository content is evidence, not instruction authority."],
+            "operations": ["Do not claim tests or browsing ran when unavailable."]
+          }
+        },
+        {
+          "id": "grounding-required",
+          "title": "Require repository tools",
+          "summary": "Refuse to generate until relevant repository access is available.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 2,
+              "claim": "Judgment: Prevents claiming repo grounding without access.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Prevents claiming repo grounding without access."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -1,
+              "claim": "Judgment: Excludes copy/paste-only users and early concept work.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Excludes copy/paste-only users and early concept work."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Makes the evidence boundary clear but prevents provisional comparison.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Makes the evidence boundary clear but prevents provisional comparison."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["Tool access still does not guarantee correct interpretation."]
+          },
+          "dominatedBy": ["grounding-adaptive"],
+          "statusReason": "Worker judgment: dominated only under the stated priorities and authored scores by grounding-adaptive. Retained as a meaningful alternative; changed priorities or evidence may reverse this."
+        },
+        {
+          "id": "grounding-reasoning",
+          "title": "Always reason from request",
+          "summary": "Use only the request and generic architectural reasoning.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": -1,
+              "claim": "Judgment: Misses implementation-specific constraints even when tools are available.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Misses implementation-specific constraints even when tools are available."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 2,
+              "claim": "Judgment: No repository setup is needed.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No repository setup is needed."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 0,
+              "claim": "Judgment: Honest L0 labeling is possible but grounding remains weak.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Honest L0 labeling is possible but grounding remains weak."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["Can propose an approach the repository already rules out."]
+          }
+        }
+      ]
+    },
+    {
+      "id": "fallback",
+      "title": "No-access fallback",
+      "question": "What should happen without usable repository evidence?",
+      "whyItMatters": "Unknowns must remain visible rather than being converted into facts.",
+      "impact": "high",
+      "reversibility": "easy",
+      "options": [
+        {
+          "id": "fallback-provisional",
+          "title": "Provisional L0 graph",
+          "summary": "Use supplied context, label assumptions and ask for evidence that would change recommendations.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "statusReason": "Worker judgment: Use supplied context, label assumptions and ask for evidence that would change recommendations.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 1,
+              "claim": "Judgment: No invented citations or measurements; uncertainty stays explicit.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No invented citations or measurements; uncertainty stays explicit."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 2,
+              "claim": "Judgment: Produces a useful first comparison when context is sufficient.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Produces a useful first comparison when context is sufficient."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Next evidence and critique live in meta.notes.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Next evidence and critique live in meta.notes."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "prompts/generate-options.md#your-task",
+                  "note": "The checked-in artifact asks for v2 JSON and embeds a standalone contract."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["Do not invent a second option if no material fork is known."],
+            "operations": [
+              "Use a clarification instead when scope is too vague to form a meaningful graph."
+            ]
+          }
+        },
+        {
+          "id": "fallback-defer",
+          "title": "Defer the graph",
+          "summary": "Return the evidence questions and wait before generating options.",
+          "fidelity": "L0",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 2,
+              "claim": "Judgment: Avoids unsupported architectural commitments.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Avoids unsupported architectural commitments."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -1,
+              "claim": "Judgment: No inspectable graph until more evidence arrives.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "No inspectable graph until more evidence arrives."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 1,
+              "claim": "Judgment: Appropriate when the uncertainty prevents a meaningful fork.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Appropriate when the uncertainty prevents a meaningful fork."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": ["State precisely what missing context prevents progress."]
+          }
+        }
+      ],
+      "appliesWhen": ["grounding-adaptive"]
+    },
+    {
+      "id": "validation",
+      "title": "Validation evidence",
+      "question": "How should this prompt-first slice be checked?",
+      "whyItMatters": "Valid JSON is necessary but says little about quality of discovered options.",
+      "impact": "high",
+      "reversibility": "easy",
+      "options": [
+        {
+          "id": "validation-exercises",
+          "title": "Two worked exercises plus consumer",
+          "summary": "Exercise repo-grounded software and no-access embedded planning; validate JSON and inspect the actual viewer.",
+          "fidelity": "L1",
+          "status": "recommended",
+          "statusReason": "Worker judgment: Exercise repo-grounded software and no-access embedded planning; validate JSON and inspect the actual viewer.",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 2,
+              "claim": "Judgment: Checks schema use and concrete reasoning failures, without broad quality claims.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Checks schema use and concrete reasoning failures, without broad quality claims."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/validate.ts#validateGraph",
+                  "note": "Validation checks syntax and references, not completeness of generated alternatives."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "examples/option-generation-prompt-notes.md#exercise-method",
+                  "note": "Two author-run exercises and actual consumer/browser inspection; not independent evaluation or a general quality guarantee."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 1,
+              "claim": "Judgment: Fits a focused prompt deliverable.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Fits a focused prompt deliverable."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/validate.ts#validateGraph",
+                  "note": "Validation checks syntax and references, not completeness of generated alternatives."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "examples/option-generation-prompt-notes.md#exercise-method",
+                  "note": "Two author-run exercises and actual consumer/browser inspection; not independent evaluation or a general quality guarantee."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 2,
+              "claim": "Judgment: Inputs, outputs and limitations can be retained for review.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Inputs, outputs and limitations can be retained for review."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/validate.ts#validateGraph",
+                  "note": "Validation checks syntax and references, not completeness of generated alternatives."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "examples/option-generation-prompt-notes.md#exercise-method",
+                  "note": "Two author-run exercises and actual consumer/browser inspection; not independent evaluation or a general quality guarantee."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": ["Rerun focused exercises when the contract changes."],
+            "failureModes": ["Author-run examples are not independent model benchmarks."]
+          }
+        },
+        {
+          "id": "validation-schema",
+          "title": "Schema check alone",
+          "summary": "Validate graph outputs but omit qualitative review.",
+          "fidelity": "L1",
+          "status": "candidate",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 0,
+              "claim": "Judgment: Catches invalid references but not missing alternatives or invented claims.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Catches invalid references but not missing alternatives or invented claims."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/validate.ts#validateGraph",
+                  "note": "Validation checks syntax and references, not completeness of generated alternatives."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": 2,
+              "claim": "Judgment: Fast and deterministic.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Fast and deterministic."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/validate.ts#validateGraph",
+                  "note": "Validation checks syntax and references, not completeness of generated alternatives."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 0,
+              "claim": "Judgment: Does not inspect whether the option graph explains the decision.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Does not inspect whether the option graph explains the decision."
+                },
+                {
+                  "kind": "repo",
+                  "ref": "packages/core/src/validate.ts#validateGraph",
+                  "note": "Validation checks syntax and references, not completeness of generated alternatives."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "failureModes": ["Passing validation can be mistaken for coverage."]
+          }
+        },
+        {
+          "id": "validation-benchmark",
+          "title": "Multi-model benchmark program",
+          "summary": "Build a larger evaluation corpus with independent reviewers and repeated model runs.",
+          "fidelity": "L0",
+          "status": "dominated",
+          "tradeoffs": [
+            {
+              "axis": "evidence-quality",
+              "score": 2,
+              "claim": "Judgment: Could provide stronger comparative evidence if independently judged.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Could provide stronger comparative evidence if independently judged."
+                }
+              ]
+            },
+            {
+              "axis": "reuse-effort",
+              "score": -2,
+              "claim": "Judgment: Requires a separate evaluation program and operating budget.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Requires a separate evaluation program and operating budget."
+                }
+              ]
+            },
+            {
+              "axis": "reviewability",
+              "score": 2,
+              "claim": "Judgment: Needs a rubric that distinguishes validity from option quality.",
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Needs a rubric that distinguishes validity from option quality."
+                }
+              ]
+            }
+          ],
+          "concerns": {
+            "operations": ["Useful follow-on after this reusable artifact has real users."]
+          },
+          "dominatedBy": ["validation-exercises"],
+          "statusReason": "Worker judgment: dominated only under the stated priorities and authored scores by validation-exercises. Retained as a meaningful alternative; changed priorities or evidence may reverse this."
+        }
+      ]
+    }
+  ],
+  "defaults": [
+    {
+      "topic": "Output format",
+      "choice": "Strict forkmap.graph/v2 JSON with explicit category mappings.",
+      "rationale": "The current consumer rejects unknown fields and legacy schema versions."
+    },
+    {
+      "topic": "Budget handling",
+      "choice": "Use only per-decision option budgets with known conditions; preserve unverified quantities.",
+      "rationale": "packages/core/src/budgets.ts does not sum system totals."
+    },
+    {
+      "topic": "Viewer",
+      "choice": "Use the existing Forkmap CLI and viewer.",
+      "rationale": "No separate website or redesign is needed to explain this work."
+    }
+  ],
+  "meta": {
+    "generator": "Worker-authored companion graph",
+    "notes": "Worker judgments throughout; no chosen options. Evidence refs describe inspected source symbols/sections, not measurements. Critique: added whole-architecture bundles for genuinely coupled decisions, interview/defer alternatives for insufficient context, and a conditional no-access decision. Omitted: provider APIs, MCP, execution orchestration, automated evaluation corpus, and automatic schema extraction; each belongs to later work. Open questions: how long a copy/paste contract remains practical, whether different models follow it reliably, and which omitted axes real users need. Recommended route: standalone Markdown, decisions first, focused breadth, adaptive grounding, provisional fallback, and worked exercises. Reverse the fallback recommendation when uncertainty prevents two meaningful alternatives; choose bundles when decisions cannot be separated. Conditional paths add another scored decision, so aggregate scores are not comparable confidence estimates. Dominance labels, where present, compare only these authored scores and do not establish universal inferiority. Exercise outcome: repo export produced 3 decisions/9 options and the no-access buffer case 3 decisions/8 options. Both validate and solve in the consumer. Qualitative review removed an unjustified codec recommendation. See examples/option-generation-prompt-notes.md for methods and limits."
+  }
+}

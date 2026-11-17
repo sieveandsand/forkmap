@@ -21,9 +21,10 @@ prompt for pros and cons one approach at a time:
 - **Fidelity rises where you look.** Every option records how well it is known: L0 sketch, L1
   grounded against the repo, L2 spiked with measured evidence, L3 built.
 
-This repository is the foundation: the graph model, a CLI that opens a graph in a local viewer,
-and the viewer itself. Generating graphs with a model, the MCP server, spikes and decision records
-come next and build on the same pieces.
+This repository includes the graph model, a CLI that opens a graph in a local viewer, the viewer,
+and a [reusable option-generation prompt](prompts/generate-options.md). An assistant authors the
+options; Forkmap validates, combines and ranks them. Automated model integration, an MCP server,
+spike execution and decision-record workflows remain future work.
 
 ## Quickstart
 
@@ -43,7 +44,7 @@ pnpm forkmap open <graph.json> [--port 4870] [--no-open] [--no-watch]
 pnpm forkmap validate <graph.json> [--json]
 ```
 
-Two example graphs ship in [`examples/`](examples):
+Example graphs ship in [`examples/`](examples):
 
 - `caiman-growing-boards.forkmap.json`: four settled design decisions for growing hardware boards
   in Caiman, with the alternatives that lost and why.
@@ -51,6 +52,36 @@ Two example graphs ship in [`examples/`](examples):
   radio choices, relay defense, secure key logic, vehicle networking and low-power wake, with
   source-backed component facts and explicitly unverified estimates. See the
   [design assumptions](examples/s32k344-keyless-entry-notes.md).
+- `option-generation-prompt.forkmap.json`: the reusable prompt's design decisions, alternatives,
+  and worker recommendations. See the [exercise notes](examples/option-generation-prompt-notes.md).
+
+## Generate an option graph
+
+1. Copy all of [`prompts/generate-options.md`](prompts/generate-options.md) into your assistant.
+2. Append its input block, filled with the feature request, repository evidence/access, priorities
+   and domain, constraints, existing decisions, and uncertainty. Repository agents can inspect
+   permitted files; in plain chat, paste relevant excerpts and state what is unavailable.
+3. Save the returned JSON as `feature.forkmap.json`, then validate and open it:
+
+```sh
+pnpm forkmap validate feature.forkmap.json --json
+pnpm forkmap open feature.forkmap.json
+```
+
+The prompt asks for material decisions first, distinct alternatives, honest evidence, and a
+missing-alternatives critique. Without repository access it produces provisional proposals when
+enough context exists, or asks for clarification when there is no meaningful fork. Recommendations
+are author judgments. Validation checks the graph contract; it does not prove option quality,
+coverage, factual accuracy, or engineering compliance. Enumeration combines the authored options
+and cannot discover approaches the author missed.
+
+To explore the prompt's own design in the existing viewer:
+
+```sh
+pnpm forkmap open examples/option-generation-prompt.forkmap.json --port 4873
+```
+
+Use another free port if 4873 is occupied; preserve any existing preview server.
 
 ## The viewer
 
@@ -107,7 +138,7 @@ errors point at the exact item, for example
           "id": "o-ws",
           "title": "WebSockets",
           "summary": "A persistent socket per tab carries ops both ways.",
-          "fidelity": "L2",
+          "fidelity": "L0",
           "status": "recommended",
           "tradeoffs": [
             {
@@ -154,7 +185,10 @@ There is no legacy reader: the current example-data stage deliberately requires 
 than backward compatibility. Revisit that policy before a real deployment. Names are never guessed
 into categories.
 Category mappings organize meaning; they do not add another scoring term or silently change weights.
-Repository/model-generated axes and slider presets are separate future work.
+Authors, including assistants using the reusable prompt, can propose custom axes with explicit
+mappings. Automatically deriving axis catalogs from repositories/models and slider presets remain
+future work. The viewer's summary shows the selected axis labels and totals; core category labels
+appear in the feature's priority details and decision-matrix tooltips, not as a category roll-up.
 
 ## Per-decision hard budgets
 

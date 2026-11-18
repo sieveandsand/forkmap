@@ -178,9 +178,7 @@ export function ComparePanel() {
               </div>
             ))}
           </div>
-          <p className="muted small">
-            Delta is B minus A. Bars show positive tradeoff scores, not measured quantities.
-          </p>
+          <p className="muted small">Delta is B minus A. Bars show positive totals.</p>
         </section>
 
         <section className="panel-section">

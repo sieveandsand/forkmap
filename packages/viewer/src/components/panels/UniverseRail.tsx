@@ -126,9 +126,6 @@ function CurrentUniverse() {
           </div>
         ))}
       </dl>
-      <p className="axis-note muted small">
-        Scores are tradeoff judgments, not measured quantities.
-      </p>
     </section>
   );
 }

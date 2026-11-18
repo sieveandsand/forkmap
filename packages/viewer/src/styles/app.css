@@ -310,10 +310,6 @@
   overflow-wrap: anywhere;
 }
 
-.axis-note {
-  margin: 10px 0 0;
-}
-
 .axis-row dd {
   display: flex;
   flex: none;

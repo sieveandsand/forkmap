@@ -650,8 +650,8 @@ function OverviewDetail() {
                 {group.priorities.map((p) => (
                   <li key={p.axis}>
                     <span className="priority-detail-head">
-                      {ownLabel(p) ? <strong>{p.label}</strong> : null}
-                      <span className="muted">weight {p.weight}</span>
+                      {ownLabel(group, p) ? <strong>{p.label}</strong> : null}
+                      <span className="priority-detail-weight muted">weight {p.weight}</span>
                     </span>
                     {p.description ? <span className="muted">{p.description}</span> : null}
                   </li>

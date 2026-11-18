@@ -1058,6 +1058,10 @@ a.evidence-chip:hover {
   gap: 8px;
 }
 
+.priority-detail-weight {
+  margin-left: auto;
+}
+
 /* Overview mapping: each universal category once, its project priorities beneath. */
 .category-detail {
   display: grid;

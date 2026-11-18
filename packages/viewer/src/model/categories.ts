@@ -10,11 +10,6 @@ export function categoryTitle(category: CoreCategory): string {
   return `Universal category: ${CORE_CATEGORIES[category]}`;
 }
 
-/** A priority's own label, or undefined when it only restates its universal category's name. */
-export function ownLabel(priority: Priority): string | undefined {
-  return priority.label === CORE_CATEGORIES[priority.category] ? undefined : priority.label;
-}
-
 export interface CategoryPriorities {
   category: CoreCategory;
   label: string;
@@ -32,4 +27,14 @@ export function prioritiesByCategory(priorities: readonly Priority[]): CategoryP
     label: CORE_CATEGORIES[category],
     priorities: priorities.filter((p) => p.category === category),
   })).filter((group) => group.priorities.length > 0);
+}
+
+/**
+ * A priority's label under its category header, or undefined when it is the group's only priority
+ * and its label only restates the category name. Groups with several priorities label every row.
+ */
+export function ownLabel(group: CategoryPriorities, priority: Priority): string | undefined {
+  return group.priorities.length === 1 && priority.label === group.label
+    ? undefined
+    : priority.label;
 }

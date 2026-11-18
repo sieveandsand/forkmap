@@ -55,29 +55,30 @@ describe('prioritiesByCategory', () => {
 });
 
 describe('ownLabel', () => {
-  it('drops a label that only restates its category header, keeping project names', () => {
+  it('drops a label only when it restates the header of a single-priority group', () => {
     const parsed = parseGraphJson(
       readFileSync(join(examples, 's32k344-keyless-entry.forkmap.json'), 'utf8'),
     );
     if (!parsed.ok) throw new Error('invalid example');
-    expect(parsed.graph.priorities.map((p) => [p.axis, ownLabel(p)])).toEqual([
-      ['correctness-safety', undefined],
-      ['unlock-latency', 'Unlock latency'],
-      ['operability', undefined],
-      ['delivery-effort', undefined],
-      ['risk', undefined],
-      ['power', 'Power budget'],
-      ['flash-ram', 'Flash / RAM'],
-      ['determinism', 'Real-time determinism'],
-      ['unit-cost', 'Volume unit cost'],
-      ['certification', 'Certification considerations'],
-      ['supply-chain', 'Supply chain'],
+    expect(
+      prioritiesByCategory(parsed.graph.priorities).map((g) => [
+        g.label,
+        g.priorities.map((p) => ownLabel(g, p) ?? null),
+      ]),
+    ).toEqual([
+      ['Correctness and safety', [null]],
+      ['Performance', ['Unlock latency', 'Real-time determinism']],
+      ['Resource footprint', ['Power budget', 'Flash / RAM', 'Volume unit cost']],
+      ['Operability', [null]],
+      ['Delivery effort', [null]],
+      // A bare weight beside named siblings would read as a weight for the whole category.
+      ['Risk', ['Risk', 'Certification considerations', 'Supply chain']],
     ]);
   });
 
   it('keeps a custom label on a universal axis', () => {
-    expect(ownLabel({ axis: 'risk', label: 'Schedule risk', category: 'risk', weight: 1 })).toBe(
-      'Schedule risk',
-    );
+    const risk: Priority = { axis: 'risk', label: 'Schedule risk', category: 'risk', weight: 1 };
+    const [group] = prioritiesByCategory([risk]);
+    expect(ownLabel(group!, risk)).toBe('Schedule risk');
   });
 });

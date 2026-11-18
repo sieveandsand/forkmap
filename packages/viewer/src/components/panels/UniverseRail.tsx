@@ -243,10 +243,13 @@ export function UniverseRail() {
           </div>
           <ul className="priority-list">
             {graph.priorities.map((priority) => (
-              <li key={priority.axis} title={priority.description}>
-                <span className="priority-label" title={categoryTitle(priority.category)}>
-                  {priority.label}
-                </span>
+              <li
+                key={priority.axis}
+                title={[priority.description, categoryTitle(priority.category)]
+                  .filter(Boolean)
+                  .join('\n')}
+              >
+                <span className="priority-label">{priority.label}</span>
                 <span className="priority-bar" aria-hidden>
                   <span style={{ width: `${(priority.weight / maxWeight) * 100}%` }} />
                 </span>

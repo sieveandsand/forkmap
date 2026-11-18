@@ -186,9 +186,9 @@ than backward compatibility. Revisit that policy before a real deployment. Names
 into categories.
 
 Category mappings organize meaning; they do not add another scoring term or change weights.
-The viewer keeps project priorities as the primary labels. The current-universe summary and the
-priority list group them under one header per universal category, the feature overview lists each
-priority's category, and option tradeoffs and comparison rows show the category as a tooltip.
+The viewer labels rows with project priorities only. The feature overview lists each priority with
+its universal category; the current-universe summary, priority list, option tradeoffs, and
+comparison rows show the category as a tooltip.
 Scores summarize authored -2 to +2 tradeoff judgments per axis; they do not sum memory, time,
 energy, or other incomparable quantities. There is no category-level aggregate score.
 Quantitative hard limits are checked separately.

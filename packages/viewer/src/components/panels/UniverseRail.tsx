@@ -9,7 +9,7 @@ import {
 import { Columns2, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { rankOf } from '../../model/analysis';
-import { groupByCategory } from '../../model/categories';
+import { categoryTitle } from '../../model/categories';
 import {
   formatCount,
   formatRank,
@@ -59,7 +59,6 @@ function CurrentUniverse() {
   const custom = Object.keys(picks).length > 0 && !isRecommended;
   const maxAbs = Math.max(2, ...score.axes.map((a) => Math.abs(a.score)));
   const categoryOf = new Map(index.priorities.map((p) => [p.axis, p.category]));
-  const axisGroups = groupByCategory(score.axes, (axis) => categoryOf.get(axis.axis)!);
 
   return (
     <section className="current-universe" aria-label="Current universe">
@@ -112,32 +111,21 @@ function CurrentUniverse() {
           . Consistency does not certify system compliance.
         </p>
       ) : null}
-      <div className="axis-list">
-        {axisGroups.map((group) => (
-          <section className="category-group" key={group.category} aria-label={group.label}>
-            <h3 className="category-head">{group.label}</h3>
-            <dl>
-              {group.items.map((axis) => (
-                <div className="axis-row" key={axis.axis}>
-                  <dt title={axis.label}>{axis.label}</dt>
-                  <dd>
-                    <ScoreBar
-                      value={axis.score}
-                      max={maxAbs}
-                      label={`${axis.label} ${axis.score}`}
-                    />
-                    <span
-                      className={`axis-value ${axis.score > 0 ? 'is-pos' : axis.score < 0 ? 'is-neg' : ''}`}
-                    >
-                      {formatScore(axis.score)}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+      <dl className="axis-list">
+        {score.axes.map((axis) => (
+          <div className="axis-row" key={axis.axis}>
+            <dt title={categoryTitle(categoryOf.get(axis.axis)!)}>{axis.label}</dt>
+            <dd>
+              <ScoreBar value={axis.score} max={maxAbs} label={`${axis.label} ${axis.score}`} />
+              <span
+                className={`axis-value ${axis.score > 0 ? 'is-pos' : axis.score < 0 ? 'is-neg' : ''}`}
+              >
+                {formatScore(axis.score)}
+              </span>
+            </dd>
+          </div>
         ))}
-      </div>
+      </dl>
       <p className="axis-note muted small">
         Scores are tradeoff judgments, not measured quantities.
       </p>
@@ -253,22 +241,19 @@ export function UniverseRail() {
             <h2 id="priorities-heading">Priorities</h2>
             <span className="muted">weights</span>
           </div>
-          {groupByCategory(graph.priorities, (p) => p.category).map((group) => (
-            <section className="category-group" key={group.category} aria-label={group.label}>
-              <h3 className="category-head">{group.label}</h3>
-              <ul className="priority-list">
-                {group.items.map((priority) => (
-                  <li key={priority.axis} title={priority.description}>
-                    <span className="priority-label">{priority.label}</span>
-                    <span className="priority-bar" aria-hidden>
-                      <span style={{ width: `${(priority.weight / maxWeight) * 100}%` }} />
-                    </span>
-                    <span className="priority-weight">{priority.weight}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <ul className="priority-list">
+            {graph.priorities.map((priority) => (
+              <li key={priority.axis} title={priority.description}>
+                <span className="priority-label" title={categoryTitle(priority.category)}>
+                  {priority.label}
+                </span>
+                <span className="priority-bar" aria-hidden>
+                  <span style={{ width: `${(priority.weight / maxWeight) * 100}%` }} />
+                </span>
+                <span className="priority-weight">{priority.weight}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </aside>

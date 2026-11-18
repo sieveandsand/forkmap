@@ -1058,6 +1058,25 @@ a.evidence-chip:hover {
   gap: 8px;
 }
 
+/* Overview mapping: each universal category once, its project priorities beneath. */
+.category-detail {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-detail-head {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 .defaults {
   margin-top: 10px;
 }

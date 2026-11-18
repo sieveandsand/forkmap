@@ -289,7 +289,7 @@
 .axis-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: 10px;
   margin: 12px 0 0;
   padding-top: 10px;
   border-top: 1px solid var(--border);
@@ -304,11 +304,38 @@
 
 .axis-row dt {
   min-width: 0;
-  overflow: hidden;
   color: var(--text-2);
   font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Project priorities grouped under their universal category, named once per group. */
+.axis-note {
+  margin: 10px 0 0;
+}
+
+.category-group dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.category-head {
+  margin: 0 0 4px;
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.rail-section .category-group + .category-group {
+  margin-top: 10px;
+}
+
+.rail-section .category-head {
+  padding: 0 4px;
 }
 
 .axis-row dd {
@@ -499,10 +526,10 @@
 }
 
 .priority-label {
-  overflow: hidden;
+  min-width: 0;
   color: var(--text-2);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .priority-bar {
@@ -1783,12 +1810,4 @@ a.evidence-chip:hover {
   50% {
     opacity: 0.45;
   }
-}
-
-/* Keep category identity visible below project-authored priority labels. */
-.axis-category {
-  display: block;
-  font-weight: normal;
-  white-space: normal;
-  line-height: 1.4;
 }

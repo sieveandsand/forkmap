@@ -187,7 +187,8 @@ into categories.
 
 Category mappings organize meaning; they do not add another scoring term or change weights.
 The viewer labels rows with project priorities only. The feature overview lists each used
-universal category once, in the fixed order above, with its priorities and weights beneath it; the
+universal category once, in the fixed order above, with its priorities and weights beneath it (a priority named after its category shows only
+its weight); the
 current-universe summary, priority list, option tradeoffs, and comparison rows show the category
 as a tooltip.
 Scores summarize authored -2 to +2 tradeoff judgments per axis; they do not sum memory, time,

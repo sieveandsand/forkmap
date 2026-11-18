@@ -50,7 +50,7 @@ import {
   REVERSIBILITY_LABEL,
   STATUS_LABEL,
 } from '../../model/format';
-import { categoryTitle, prioritiesByCategory } from '../../model/categories';
+import { categoryTitle, ownLabel, prioritiesByCategory } from '../../model/categories';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
@@ -650,7 +650,7 @@ function OverviewDetail() {
                 {group.priorities.map((p) => (
                   <li key={p.axis}>
                     <span className="priority-detail-head">
-                      <strong>{p.label}</strong>
+                      {ownLabel(p) ? <strong>{p.label}</strong> : null}
                       <span className="muted">weight {p.weight}</span>
                     </span>
                     {p.description ? <span className="muted">{p.description}</span> : null}

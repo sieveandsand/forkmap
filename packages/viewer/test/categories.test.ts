@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CORE_CATEGORY_IDS, parseGraphJson, type Priority } from '@forkmap/core';
 import { describe, expect, it } from 'vitest';
-import { categoryTitle, prioritiesByCategory } from '../src/model/categories';
+import { categoryTitle, ownLabel, prioritiesByCategory } from '../src/model/categories';
 
 const examples = join(import.meta.dirname, '..', '..', '..', 'examples');
 
@@ -51,5 +51,33 @@ describe('prioritiesByCategory', () => {
     const listed = prioritiesByCategory(authored).flatMap((g) => g.priorities);
     expect(listed).toHaveLength(authored.length);
     expect(new Set(listed)).toEqual(new Set(authored));
+  });
+});
+
+describe('ownLabel', () => {
+  it('drops a label that only restates its category header, keeping project names', () => {
+    const parsed = parseGraphJson(
+      readFileSync(join(examples, 's32k344-keyless-entry.forkmap.json'), 'utf8'),
+    );
+    if (!parsed.ok) throw new Error('invalid example');
+    expect(parsed.graph.priorities.map((p) => [p.axis, ownLabel(p)])).toEqual([
+      ['correctness-safety', undefined],
+      ['unlock-latency', 'Unlock latency'],
+      ['operability', undefined],
+      ['delivery-effort', undefined],
+      ['risk', undefined],
+      ['power', 'Power budget'],
+      ['flash-ram', 'Flash / RAM'],
+      ['determinism', 'Real-time determinism'],
+      ['unit-cost', 'Volume unit cost'],
+      ['certification', 'Certification considerations'],
+      ['supply-chain', 'Supply chain'],
+    ]);
+  });
+
+  it('keeps a custom label on a universal axis', () => {
+    expect(ownLabel({ axis: 'risk', label: 'Schedule risk', category: 'risk', weight: 1 })).toBe(
+      'Schedule risk',
+    );
   });
 });

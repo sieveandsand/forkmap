@@ -2,6 +2,7 @@ import { compareUniverses, universeKey, type RankedUniverse } from '@forkmap/cor
 import { ArrowLeftRight, ChevronDown, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { rankOf } from '../../model/analysis';
+import { categoryTitle } from '../../model/categories';
 import { formatRank, formatScore, plural } from '../../model/format';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
@@ -145,7 +146,13 @@ export function ComparePanel() {
           <div className="axis-compare" role="table" aria-label="Score per priority">
             {comparison.axes.map((axis) => (
               <div className="axis-compare-row" role="row" key={axis.axis}>
-                <span className="axis-compare-label" role="rowheader">
+                <span
+                  className="axis-compare-label"
+                  role="rowheader"
+                  title={categoryTitle(
+                    index.priorities.find((p) => p.axis === axis.axis)!.category,
+                  )}
+                >
                   {axis.label}
                   <span className="muted"> ×{axis.weight}</span>
                 </span>
@@ -171,7 +178,9 @@ export function ComparePanel() {
               </div>
             ))}
           </div>
-          <p className="muted small">Delta is B minus A. Bars show positive totals.</p>
+          <p className="muted small">
+            Delta is B minus A. Bars show positive tradeoff scores, not measured quantities.
+          </p>
         </section>
 
         <section className="panel-section">

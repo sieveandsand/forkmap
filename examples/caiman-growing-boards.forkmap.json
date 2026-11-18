@@ -1,5 +1,5 @@
 {
-  "schema": "forkmap.graph/v2",
+  "schema": "forkmap.graph/v3",
   "id": "caiman-growing-boards",
   "title": "Caiman · Growing boards",
   "feature": {

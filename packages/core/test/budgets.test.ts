@@ -57,6 +57,85 @@ function fixture(values: (BudgetMeasurement | undefined)[], limit = budget) {
 }
 
 describe('per-decision hard budgets', () => {
+  it('checks named memory and time quantities independently of project axes and categories', () => {
+    const d = decision('worker', ['boundary', 'too-large', 'estimated', 'other-condition']);
+    const memory = {
+      metric: 'buffer-reserve',
+      value: 65536,
+      unit: 'B',
+      basis: 'documented' as const,
+      evidence: [
+        {
+          kind: 'document' as const,
+          ref: 'Synthetic allocation: 64 KiB reserved for this worker buffer.',
+        },
+      ],
+    };
+    const time = {
+      metric: 'warm-operation',
+      value: 100000,
+      unit: 'us',
+      basis: 'measured' as const,
+      evidence: [
+        { kind: 'benchmark' as const, ref: 'Synthetic warm-operation observation: 100 ms.' },
+      ],
+    };
+    d.options[0]!.measurements = [memory, time];
+    d.options[1]!.measurements = [{ ...memory, value: 65537 }, time];
+    d.options[2]!.measurements = [memory, { ...time, value: 150000, basis: 'estimate' }];
+    d.options[3]!.measurements = [memory, { ...time, metric: 'cold-operation' }];
+    const g = graph([d], {
+      priorities: [
+        {
+          axis: 'working-memory',
+          label: 'Working memory',
+          category: 'resource-footprint',
+          weight: 1,
+        },
+        { axis: 'response-time', label: 'Response time', category: 'performance', weight: 1 },
+      ],
+      budgets: [
+        {
+          ...budget,
+          id: 'memory',
+          axis: 'working-memory',
+          decision: 'worker',
+          metric: 'buffer-reserve',
+          value: 64,
+          unit: 'KiB',
+        },
+        {
+          ...budget,
+          id: 'time',
+          axis: 'response-time',
+          decision: 'worker',
+          metric: 'warm-operation',
+          value: 100,
+          unit: 'ms',
+        },
+      ],
+    });
+    expect(validateGraph(g).ok).toBe(true);
+    expect(d.options.map((o) => checkOptionBudgets(g, d.id, o).map((c) => c.status))).toEqual([
+      ['within', 'within'],
+      ['exceeded', 'within'],
+      ['within', 'unknown'],
+      ['within', 'unknown'],
+    ]);
+    expect(enumerateUniverses(indexGraph(g)).universes.map((u) => u.choices.worker)).toEqual([
+      'boundary',
+      'estimated',
+      'other-condition',
+    ]);
+    // Categories organize preferences; they neither supply nor restrict physical units.
+    g.priorities[0]!.category = 'risk';
+    expect(validateGraph(g).ok).toBe(true);
+    expect(checkOptionBudgets(g, d.id, d.options[0]!).map((c) => c.status)).toEqual([
+      'within',
+      'within',
+    ]);
+  });
+
   it.each([
     ['<=', 0.999, 'within'],
     ['<=', 1, 'within'],

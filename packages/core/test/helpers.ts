@@ -49,7 +49,7 @@ export function decision(
 
 export function graph(decisions: Decision[], extra: Partial<ForkGraph> = {}): ForkGraph {
   return {
-    schema: 'forkmap.graph/v2',
+    schema: 'forkmap.graph/v3',
     id: 'test-graph',
     title: 'Test graph',
     feature: { request: 'Build the thing' },

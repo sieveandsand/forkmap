@@ -50,7 +50,7 @@ export function parseRepoReference(ref: string): RepoReference | null {
     return null;
   }
   // A bare descriptive label is not enough information to invent a file destination.
-  if (!path.includes('/') && !/\.[A-Za-z0-9]+$/.test(path)) return null;
+  if (!path.includes('/') && !/\.[A-Za-z0-9]+$/.test(path) && /\s/.test(path)) return null;
   return {
     path,
     ...(line === undefined ? {} : { line }),

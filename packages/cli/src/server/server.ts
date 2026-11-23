@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs';
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, resolve, sep } from 'node:path';
@@ -134,6 +134,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
         ]);
         if (!canonicalFile.startsWith(canonicalRoot + sep)) {
           sendJson(res, 400, { error: 'The file must be inside the repository.' }, method);
+          return;
+        }
+        if ((await stat(canonicalFile)).size > 1_000_000) {
+          sendJson(res, 413, { error: 'Files larger than 1 MB cannot be opened.' }, method);
           return;
         }
         const content = await readFile(canonicalFile, 'utf8');

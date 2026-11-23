@@ -32,6 +32,9 @@ describe('parseRepoReference', () => {
       section: 'event-buffer-reservations',
     });
     expect(parseRepoReference('README.md')).toEqual({ path: 'README.md' });
+    expect(parseRepoReference('Makefile')).toEqual({ path: 'Makefile' });
+    expect(parseRepoReference('Dockerfile')).toEqual({ path: 'Dockerfile' });
+    expect(parseRepoReference('LICENSE')).toEqual({ path: 'LICENSE' });
   });
 
   it('rejects missing paths, unsafe paths, and malformed or reversed ranges', () => {

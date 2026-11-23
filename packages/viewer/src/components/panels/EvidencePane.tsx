@@ -6,6 +6,7 @@ import {
 } from '@forkmap/core';
 import { ExternalLink, FileCode2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { markdownSectionLine } from '../../model/evidence';
 import { EVIDENCE_LABEL } from '../../model/format';
 import { useViewer } from '../../state/store';
 import { IconButton } from '../ui/primitives';
@@ -84,13 +85,23 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
   const origin = useViewer((s) => s.origin);
   const closeEvidence = useViewer((s) => s.closeEvidence);
   const body = useRef<HTMLDivElement>(null);
-  const reference = evidence.kind === 'repo' ? parseRepoReference(evidence.ref) : null;
+  const reference =
+    evidence.kind === 'repo' || evidence.kind === 'document'
+      ? parseRepoReference(evidence.ref)
+      : null;
   const referencePath = reference?.path;
-  const loadLocal = evidence.kind === 'repo' && referencePath !== undefined && origin === 'server';
+  const loadLocal = referencePath !== undefined && origin === 'server';
   const [file, setFile] = useState<FileState>(
     loadLocal ? { status: 'loading' } : { status: 'idle' },
   );
-  const webUrl = reference ? repoEvidenceUrl(repo, reference) : null;
+  const repositoryUrl =
+    evidence.kind === 'repo' && reference ? repoEvidenceUrl(repo, reference) : null;
+  const externalUrl = evidence.url ?? repositoryUrl;
+  const sectionLine =
+    file.status === 'loaded' && reference?.section !== undefined
+      ? markdownSectionLine(file.file.content, reference.section)
+      : undefined;
+  const targetLine = reference?.line ?? sectionLine;
 
   useEffect(() => {
     if (!loadLocal || !referencePath) return;
@@ -122,12 +133,12 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
 
   useEffect(() => {
     body.current?.scrollTo({ top: 0 });
-    if (!reference?.line || file.status !== 'loaded') return;
-    const row = body.current?.querySelector(`[data-line="${reference.line}"]`);
+    if (targetLine === undefined || file.status !== 'loaded') return;
+    const row = body.current?.querySelector(`[data-line="${targetLine}"]`);
     if (row instanceof HTMLElement) {
       body.current?.scrollTo({ top: Math.max(0, row.offsetTop - 160) });
     }
-  }, [evidence, file.status, reference?.line]);
+  }, [evidence, file.status, targetLine]);
 
   const range = reference ? lineLabel(reference.line, reference.endLine) : null;
   return (
@@ -144,10 +155,22 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
             <FileCode2 size={12} aria-hidden /> Side-by-side evidence
           </span>
           <h2 className="panel-title" id="evidence-title">
-            {evidence.kind === 'repo' && reference ? reference.path : evidence.ref}
+            {reference ? reference.path : evidence.ref}
           </h2>
           {range ? <p className="panel-question">{range} · inclusive</p> : null}
         </div>
+
+        {externalUrl ? (
+          <a
+            className="button evidence-external"
+            href={externalUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            {evidence.kind === 'repo' ? 'Open repository web view' : 'Open external evidence'}
+            <ExternalLink size={13} aria-hidden />
+          </a>
+        ) : null}
 
         {evidence.kind === 'reasoning' && evidence.detail ? (
           <>
@@ -156,20 +179,15 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
           </>
         ) : null}
 
-        {evidence.kind === 'document' ? <DocumentEvidence evidence={evidence} /> : null}
+        {evidence.kind === 'document' && !reference ? (
+          <DocumentEvidence evidence={evidence} />
+        ) : null}
 
-        {evidence.kind === 'repo' && reference ? (
+        {reference ? (
           <>
             {evidence.note ? <p className="panel-summary">{evidence.note}</p> : null}
-            {webUrl ? (
-              <a
-                className="button evidence-external"
-                href={webUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                Open repository web view <ExternalLink size={13} aria-hidden />
-              </a>
+            {evidence.kind === 'document' && evidence.detail ? (
+              <StructuredDetail detail={evidence.detail} />
             ) : null}
             {file.status === 'loading' ? (
               <p className="muted" role="status">
@@ -186,9 +204,10 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
                 {file.file.content.split('\n').map((text, index) => {
                   const line = index + 1;
                   const selected =
-                    reference.line !== undefined &&
-                    line >= reference.line &&
-                    line <= (reference.endLine ?? reference.line);
+                    (reference.line !== undefined &&
+                      line >= reference.line &&
+                      line <= (reference.endLine ?? reference.line)) ||
+                    line === sectionLine;
                   return (
                     <span
                       className={`repo-line${selected ? ' is-selected' : ''}`}
@@ -206,7 +225,7 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
             ) : null}
             {file.status === 'idle' && origin !== 'server' ? (
               <p className="muted small">
-                {webUrl
+                {externalUrl
                   ? 'Open the repository web view to inspect this file.'
                   : 'Open this graph with `forkmap open` to inspect local repository files.'}
               </p>

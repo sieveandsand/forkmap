@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Evidence } from '@forkmap/core';
-import { canOpenEvidence } from '../src/model/evidence';
+import { canOpenEvidence, markdownSectionLine } from '../src/model/evidence';
 
 it.each([
   { kind: 'document', ref: 'Design note' },
@@ -15,6 +15,7 @@ it.each([
     detail: { summary: 'Ordering is preserved.', steps: ['One stream orders writes.'] },
   },
   { kind: 'repo', ref: 'src/model.ts#L4-L8' },
+  { kind: 'repo', ref: 'Makefile' },
 ] satisfies Evidence[])('opens local $kind evidence in the side pane: $ref', (evidence) => {
   expect(canOpenEvidence(evidence)).toBe(true);
 });
@@ -23,6 +24,22 @@ it('does not invent pane content for unsupported references', () => {
   expect(canOpenEvidence({ kind: 'reasoning', ref: 'Short assertion only' })).toBe(false);
   expect(canOpenEvidence({ kind: 'repo', ref: 'Unlocated allocation' })).toBe(false);
   expect(canOpenEvidence({ kind: 'spike', ref: 'prototype-1' })).toBe(false);
+});
+
+describe('local Markdown heading references', () => {
+  it('locates the heading and duplicate-heading suffix represented by the fragment', () => {
+    const content = [
+      '# Design',
+      '',
+      '## Event buffer reservations',
+      'First section.',
+      '## Event buffer reservations',
+      'Second section.',
+    ].join('\n');
+    expect(markdownSectionLine(content, 'event-buffer-reservations')).toBe(3);
+    expect(markdownSectionLine(content, 'event-buffer-reservations-1')).toBe(5);
+    expect(markdownSectionLine(content, 'missing-section')).toBeUndefined();
+  });
 });
 
 describe('linked external evidence without a side-pane view', () => {

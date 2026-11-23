@@ -75,9 +75,20 @@ describe('forkmap server', () => {
       content: 'first\nsecond\nthird\n',
       totalLines: 4,
     });
-    expect((await fetch(`${server.url}/api/repo-file?path=missing`)).status).toBe(400);
+    expect((await fetch(`${server.url}/api/repo-file?path=missing%20file`)).status).toBe(400);
     expect((await fetch(`${server.url}/api/repo-file?path=..%2Fsecret.txt`)).status).toBe(400);
     expect((await fetch(`${server.url}/api/repo-file?path=src%2Fmissing.ts`)).status).toBe(404);
+
+    writeFileSync(join(dir, 'Makefile'), 'all:\n\t@echo evidence\n');
+    const extensionless = await fetch(`${server.url}/api/repo-file?path=Makefile`);
+    expect(extensionless.status).toBe(200);
+    expect(await extensionless.json()).toMatchObject({ path: 'Makefile' });
+
+    writeFileSync(join(dir, 'large.log'), Buffer.alloc(1_000_001, 97));
+    expect((await fetch(`${server.url}/api/repo-file?path=large.log`)).status).toBe(413);
+    expect(
+      (await fetch(`${server.url}/api/repo-file?path=large.log`, { method: 'HEAD' })).status,
+    ).toBe(413);
   });
 
   it('serves the viewer and assets but rejects missing routes', async () => {

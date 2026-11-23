@@ -1055,7 +1055,9 @@ a.evidence-chip:hover {
 }
 
 .priority-detail-weight {
+  flex: none;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 /* Overview mapping: each universal category once, its project priorities beneath. */

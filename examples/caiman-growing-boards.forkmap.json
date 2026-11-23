@@ -71,7 +71,17 @@
               "evidence": [
                 {
                   "kind": "document",
-                  "ref": "Growing boards design §3 Projects"
+                  "ref": "Growing boards design §3 Projects",
+                  "detail": {
+                    "summary": "Tracking project pins resolve a board's current head when a session loads.",
+                    "steps": [
+                      "Each project pin records whether it tracks the hardware-version head or remains fixed.",
+                      "Loading a tracking pin resolves the current model revision and records that exact revision for the session."
+                    ],
+                    "limitations": [
+                      "Release programs still pin a specific revision so later board additions do not change them."
+                    ]
+                  }
                 },
                 {
                   "kind": "reasoning",

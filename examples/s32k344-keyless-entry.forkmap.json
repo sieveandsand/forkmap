@@ -110,17 +110,7 @@
                   "kind": "document",
                   "ref": "NXP NCF29A1MHN product page, Overview; accessed 2026-11-16",
                   "url": "https://www.nxp.com/products/security-and-authentication/secure-car-access/tiny-single-chip-passive-keyless-entry-go-solution:NCF29A1MHN",
-                  "note": "NCF29A1 combines a PKE LF interface, UHF transmitter and security transponder on the fob side. A compatible vehicle-side UHF receiver remains to be selected.",
-                  "detail": {
-                    "summary": "The NCF29A1 product overview supports the conventional fob-side architecture, not a complete vehicle implementation.",
-                    "steps": [
-                      "The fob integrates the passive-entry LF interface, UHF transmitter and security transponder.",
-                      "The vehicle still needs a compatible UHF receiver and an explicit market frequency plan."
-                    ],
-                    "limitations": [
-                      "The product page does not establish phone interoperability, proximity defense or a validated complete-vehicle design."
-                    ]
-                  }
+                  "note": "NCF29A1 combines a PKE LF interface, UHF transmitter and security transponder on the fob side. A compatible vehicle-side UHF receiver remains to be selected."
                 }
               ]
             },

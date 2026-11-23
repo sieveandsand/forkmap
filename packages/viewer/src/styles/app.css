@@ -887,24 +887,6 @@ button.evidence-chip.is-active {
   font-variant-numeric: tabular-nums;
 }
 
-.evidence-view-switch {
-  width: 100%;
-}
-
-.document-embed {
-  display: grid;
-  gap: 8px;
-}
-
-.document-frame {
-  display: block;
-  width: 100%;
-  height: clamp(260px, 62vh, 720px);
-  border: 1px solid var(--border-2);
-  border-radius: var(--radius-md);
-  background: #fff;
-}
-
 .document-readable {
   display: grid;
   align-items: start;

@@ -64,73 +64,12 @@ function StructuredDetail({ detail }: { detail: ReasoningDetail }) {
 }
 
 function DocumentEvidence({ evidence }: { evidence: Evidence }) {
-  const [mode, setMode] = useState<'embedded' | 'readable'>(evidence.url ? 'embedded' : 'readable');
-  const [embedFailed, setEmbedFailed] = useState(false);
-  const embedded = mode === 'embedded' && evidence.url !== undefined && !embedFailed;
   return (
-    <>
-      {evidence.url ? (
-        <div className="segmented evidence-view-switch" role="group" aria-label="Document view">
-          <button
-            type="button"
-            className={embedded ? 'is-on' : ''}
-            aria-pressed={embedded}
-            onClick={() => {
-              setEmbedFailed(false);
-              setMode('embedded');
-            }}
-          >
-            Embedded
-          </button>
-          <button
-            type="button"
-            className={embedded ? '' : 'is-on'}
-            aria-pressed={!embedded}
-            onClick={() => setMode('readable')}
-          >
-            Readable
-          </button>
-        </div>
-      ) : null}
-      {embedded ? (
-        <div className="document-embed">
-          <iframe
-            className="document-frame"
-            src={evidence.url}
-            title={`Embedded document: ${evidence.ref}`}
-            sandbox="allow-scripts"
-            referrerPolicy="no-referrer"
-            onError={() => {
-              setEmbedFailed(true);
-              setMode('readable');
-            }}
-          />
-          <p className="muted small">
-            Sandboxed embedded view. If this site forbids embedding, choose Readable to stay in the
-            pane.
-          </p>
-        </div>
-      ) : (
-        <div className="document-readable" role="region" aria-label="Readable document evidence">
-          {embedFailed ? (
-            <p className="callout">The site could not be embedded. Readable evidence is shown.</p>
-          ) : null}
-          <p className="panel-text">{evidence.ref}</p>
-          {evidence.note ? <p className="panel-summary">{evidence.note}</p> : null}
-          {evidence.detail ? <StructuredDetail detail={evidence.detail} /> : null}
-          {evidence.url ? (
-            <a
-              className="button evidence-external"
-              href={evidence.url}
-              target="_blank"
-              rel="noreferrer noopener"
-            >
-              Open original document <ExternalLink size={13} aria-hidden />
-            </a>
-          ) : null}
-        </div>
-      )}
-    </>
+    <div className="document-readable" role="region" aria-label="Local document evidence">
+      <p className="panel-text">{evidence.ref}</p>
+      {evidence.note ? <p className="panel-summary">{evidence.note}</p> : null}
+      {evidence.detail ? <StructuredDetail detail={evidence.detail} /> : null}
+    </div>
   );
 }
 

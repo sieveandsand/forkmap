@@ -4,14 +4,18 @@ import { canOpenEvidence } from '../src/model/evidence';
 
 it.each([
   { kind: 'document', ref: 'Design note' },
-  { kind: 'document', ref: 'Web document', url: 'https://example.com/design' },
+  {
+    kind: 'document',
+    ref: 'Local design note',
+    detail: { summary: 'The local note is available.', steps: ['Read the authored note.'] },
+  },
   {
     kind: 'reasoning',
     ref: 'Ordering argument',
     detail: { summary: 'Ordering is preserved.', steps: ['One stream orders writes.'] },
   },
   { kind: 'repo', ref: 'src/model.ts#L4-L8' },
-] satisfies Evidence[])('opens $kind evidence in the side pane: $ref', (evidence) => {
+] satisfies Evidence[])('opens local $kind evidence in the side pane: $ref', (evidence) => {
   expect(canOpenEvidence(evidence)).toBe(true);
 });
 
@@ -22,9 +26,16 @@ it('does not invent pane content for unsupported references', () => {
 });
 
 describe('linked external evidence without a side-pane view', () => {
-  it('leaves spike and benchmark evidence to their existing external links', () => {
-    expect(
-      canOpenEvidence({ kind: 'benchmark', ref: 'Latency run', url: 'https://example.com/run' }),
-    ).toBe(false);
+  it.each([
+    {
+      kind: 'document',
+      ref: 'Web document',
+      url: 'https://example.com/design',
+      detail: { summary: 'Remote summary.', steps: ['Remote detail does not create a pane view.'] },
+    },
+    { kind: 'spike', ref: 'Prototype results', url: 'https://example.com/spike' },
+    { kind: 'benchmark', ref: 'Latency run', url: 'https://example.com/run' },
+  ] satisfies Evidence[])('leaves $kind evidence to its existing external link', (evidence) => {
+    expect(canOpenEvidence(evidence)).toBe(false);
   });
 });

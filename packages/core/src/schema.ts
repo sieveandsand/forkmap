@@ -49,7 +49,7 @@ export const EvidenceSchema = z.strictObject({
   ref: Text,
   note: z.string().optional(),
   url: z.url().optional(),
-  /** A longer, structured explanation for reasoning or a readable document fallback. */
+  /** A longer, structured explanation for reasoning or local document evidence. */
   detail: ReasoningDetailSchema.optional(),
   /** Measured values, filled by L2 spikes and benchmarks (lines changed, latency, tests passing...). */
   measurements: z.array(MeasurementSchema).optional(),

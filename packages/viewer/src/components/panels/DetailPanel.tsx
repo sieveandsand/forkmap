@@ -5,7 +5,6 @@ import {
   CORE_CATEGORIES,
   constraintViolations,
   optionScore,
-  parseRepoReference,
   type Constraint,
   type Decision,
   type Evidence,
@@ -52,6 +51,7 @@ import {
   STATUS_LABEL,
 } from '../../model/format';
 import { categoryTitle, ownLabel, prioritiesByCategory } from '../../model/categories';
+import { canOpenEvidence } from '../../model/evidence';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
@@ -93,10 +93,7 @@ function EvidenceChip({ evidence }: { evidence: Evidence }) {
   const Icon = EVIDENCE_ICON[evidence.kind];
   const openEvidence = useViewer((s) => s.openEvidence);
   const active = useViewer((s) => s.evidence === evidence);
-  const openable =
-    (evidence.kind === 'reasoning' && evidence.detail !== undefined) ||
-    (evidence.kind === 'document' && evidence.url !== undefined) ||
-    (evidence.kind === 'repo' && parseRepoReference(evidence.ref) !== null);
+  const openable = canOpenEvidence(evidence);
   const content = (
     <>
       <Icon size={12} aria-hidden />

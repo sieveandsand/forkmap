@@ -63,9 +63,9 @@ Two example graphs ship in [`examples/`](examples):
   operations, security, migration), constraints and fidelity. Decisions show an options-by-priority
   matrix.
 - Clickable evidence opens beside the graph without closing the option detail. Reasoning expands
-  into its structured argument, linked documents retain an external-open action, and repository
-  evidence shows a local file or links to its exact remote location. Press <kbd>Esc</kbd> to close
-  evidence before closing the detail panel.
+  into its structured argument, documents use a sandboxed embedded view with an in-pane readable
+  fallback, and repository evidence shows a local file or links to its exact remote location. Press
+  <kbd>Esc</kbd> to close evidence before closing the detail panel.
 - Compare any two universes side by side: which decisions differ and how each priority moves.
 - Dependencies stay visible: each option's edge runs to the decision that follows it, options
   that unlock a conditional decision connect with a dashed line, and hovering or selecting an
@@ -151,9 +151,10 @@ Scores run from -2 to +2 per priority axis.
 
 ### Clickable evidence
 
-Reasoning evidence can carry optional `detail` with a `summary`, ordered `steps`, and optional
-`assumptions` and `limitations`. All four are structured authored content; the viewer does not
-generate additional reasoning. Reasoning without `detail` remains plain evidence.
+Reasoning and document evidence can carry optional `detail` with a `summary`, ordered `steps`, and
+optional `assumptions` and `limitations`. All four are structured authored content; the viewer does
+not generate additional reasoning. Reasoning without `detail` remains plain evidence. Documents
+use their reference, note and optional detail for the readable view.
 
 Repository evidence uses a repository-relative path in `ref`, optionally followed by `#L12` for one
 line or `#L12-L18` for an inclusive range. A Markdown heading fragment such as `#storage-format` is
@@ -165,8 +166,11 @@ When `graph.repo.url` names a GitHub or GitLab repository, the evidence pane lin
 pane can also read the local file through the loopback server. `graph.repo.path` locates the local
 repository relative to the graph file and defaults to the graph's directory. Paths cannot escape
 that repository. Browser-opened files and built-in examples have no local-file access; a configured
-remote remains available. Documents with a `url` open in the evidence pane and retain a separate
-external link to the original.
+remote remains available. Documents with a `url` open directly in a sandboxed iframe inside the
+evidence pane; scripts run in an opaque sandboxed origin and no external tab is opened. The
+**Readable** mode keeps the authored evidence available in the pane when a site forbids embedding,
+and the original external link remains available as a secondary action there. Documents without a
+URL open directly in readable mode.
 
 ## Priority categories
 

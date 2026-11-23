@@ -84,6 +84,7 @@ describe('forkmap server', () => {
     const index = await fetch(`${server.url}/`);
     expect(index.status).toBe(200);
     expect(index.headers.get('content-security-policy')).toContain("default-src 'self'");
+    expect(index.headers.get('content-security-policy')).toContain('frame-src https: http:');
     expect(await index.text()).toContain('<title>viewer</title>');
     const route = await fetch(`${server.url}/some/client/route`);
     expect(route.status).toBe(404);

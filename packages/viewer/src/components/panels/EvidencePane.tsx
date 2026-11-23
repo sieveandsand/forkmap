@@ -1,4 +1,9 @@
-import { parseRepoReference, repoEvidenceUrl, type Evidence } from '@forkmap/core';
+import {
+  parseRepoReference,
+  repoEvidenceUrl,
+  type Evidence,
+  type ReasoningDetail,
+} from '@forkmap/core';
 import { ExternalLink, FileCode2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EVIDENCE_LABEL } from '../../model/format';
@@ -20,6 +25,113 @@ type FileState =
 function lineLabel(line?: number, endLine?: number): string | null {
   if (line === undefined) return null;
   return endLine !== undefined && endLine !== line ? `Lines ${line}-${endLine}` : `Line ${line}`;
+}
+
+function StructuredDetail({ detail }: { detail: ReasoningDetail }) {
+  return (
+    <>
+      <p className="panel-summary">{detail.summary}</p>
+      <section className="panel-section">
+        <h3>Reasoning</h3>
+        <ol className="reasoning-steps">
+          {detail.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
+      {detail.assumptions?.length ? (
+        <section className="panel-section">
+          <h3>Assumptions</h3>
+          <ul className="reasoning-list">
+            {detail.assumptions.map((assumption) => (
+              <li key={assumption}>{assumption}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {detail.limitations?.length ? (
+        <section className="panel-section">
+          <h3>Limitations</h3>
+          <ul className="reasoning-list">
+            {detail.limitations.map((limitation) => (
+              <li key={limitation}>{limitation}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function DocumentEvidence({ evidence }: { evidence: Evidence }) {
+  const [mode, setMode] = useState<'embedded' | 'readable'>(evidence.url ? 'embedded' : 'readable');
+  const [embedFailed, setEmbedFailed] = useState(false);
+  const embedded = mode === 'embedded' && evidence.url !== undefined && !embedFailed;
+  return (
+    <>
+      {evidence.url ? (
+        <div className="segmented evidence-view-switch" role="group" aria-label="Document view">
+          <button
+            type="button"
+            className={embedded ? 'is-on' : ''}
+            aria-pressed={embedded}
+            onClick={() => {
+              setEmbedFailed(false);
+              setMode('embedded');
+            }}
+          >
+            Embedded
+          </button>
+          <button
+            type="button"
+            className={embedded ? '' : 'is-on'}
+            aria-pressed={!embedded}
+            onClick={() => setMode('readable')}
+          >
+            Readable
+          </button>
+        </div>
+      ) : null}
+      {embedded ? (
+        <div className="document-embed">
+          <iframe
+            className="document-frame"
+            src={evidence.url}
+            title={`Embedded document: ${evidence.ref}`}
+            sandbox="allow-scripts"
+            referrerPolicy="no-referrer"
+            onError={() => {
+              setEmbedFailed(true);
+              setMode('readable');
+            }}
+          />
+          <p className="muted small">
+            Sandboxed embedded view. If this site forbids embedding, choose Readable to stay in the
+            pane.
+          </p>
+        </div>
+      ) : (
+        <div className="document-readable" role="region" aria-label="Readable document evidence">
+          {embedFailed ? (
+            <p className="callout">The site could not be embedded. Readable evidence is shown.</p>
+          ) : null}
+          <p className="panel-text">{evidence.ref}</p>
+          {evidence.note ? <p className="panel-summary">{evidence.note}</p> : null}
+          {evidence.detail ? <StructuredDetail detail={evidence.detail} /> : null}
+          {evidence.url ? (
+            <a
+              className="button evidence-external"
+              href={evidence.url}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              Open original document <ExternalLink size={13} aria-hidden />
+            </a>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
 }
 
 export function EvidencePane() {
@@ -100,55 +212,12 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
 
         {evidence.kind === 'reasoning' && evidence.detail ? (
           <>
-            <p className="panel-summary">{evidence.detail.summary}</p>
             {evidence.note ? <p className="panel-text">{evidence.note}</p> : null}
-            <section className="panel-section">
-              <h3>Reasoning</h3>
-              <ol className="reasoning-steps">
-                {evidence.detail.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            </section>
-            {evidence.detail.assumptions?.length ? (
-              <section className="panel-section">
-                <h3>Assumptions</h3>
-                <ul className="reasoning-list">
-                  {evidence.detail.assumptions.map((assumption) => (
-                    <li key={assumption}>{assumption}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {evidence.detail.limitations?.length ? (
-              <section className="panel-section">
-                <h3>Limitations</h3>
-                <ul className="reasoning-list">
-                  {evidence.detail.limitations.map((limitation) => (
-                    <li key={limitation}>{limitation}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+            <StructuredDetail detail={evidence.detail} />
           </>
         ) : null}
 
-        {evidence.kind === 'document' ? (
-          <>
-            {evidence.note ? <p className="panel-summary">{evidence.note}</p> : null}
-            <p className="panel-text">{evidence.ref}</p>
-            {evidence.url ? (
-              <a
-                className="button evidence-external"
-                href={evidence.url}
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                Open original document <ExternalLink size={13} aria-hidden />
-              </a>
-            ) : null}
-          </>
-        ) : null}
+        {evidence.kind === 'document' ? <DocumentEvidence evidence={evidence} /> : null}
 
         {evidence.kind === 'repo' && reference ? (
           <>

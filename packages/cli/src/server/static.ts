@@ -28,6 +28,7 @@ export const HTML_SECURITY_HEADERS: Record<string, string> = {
     "font-src 'self' data:",
     "connect-src 'self'",
     "worker-src 'self' blob:",
+    'frame-src https: http:',
     "frame-ancestors 'none'",
     "base-uri 'none'",
     "form-action 'none'",

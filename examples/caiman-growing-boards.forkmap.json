@@ -123,7 +123,21 @@
               "evidence": [
                 {
                   "kind": "reasoning",
-                  "ref": "Schema delta for project pins"
+                  "ref": "Schema delta for project pins",
+                  "detail": {
+                    "summary": "Automatic tracking moves two existing boundaries rather than introducing a new revision model.",
+                    "steps": [
+                      "A project pin must record whether it follows the hardware version head or stays on one model revision.",
+                      "Loading a tracking pin resolves the current head and records that exact model revision for the session.",
+                      "Agents continue to consume one fixed revision per session, while subsequent loads can deliberately resolve a newer head."
+                    ],
+                    "assumptions": [
+                      "Hardware versions already have a well-defined head model revision."
+                    ],
+                    "limitations": [
+                      "A correction can change later answers for tracking projects; release programs must pin to remain frozen."
+                    ]
+                  }
                 }
               ]
             }
@@ -283,7 +297,18 @@
               "evidence": [
                 {
                   "kind": "reasoning",
-                  "ref": "Follow-newest semantics"
+                  "ref": "Follow-newest semantics",
+                  "detail": {
+                    "summary": "Following newest across hardware versions removes manual adoption only by inventing an ordering the model does not have.",
+                    "steps": [
+                      "Cross-version tracking must choose the newest hardware label before it can choose a model revision.",
+                      "Caiman hardware labels are opaque, so lexical or chronological ordering would add a new meaning to existing labels.",
+                      "That added meaning could move a project to different physical hardware without an explicit user decision."
+                    ],
+                    "limitations": [
+                      "Tracking therefore stays within one hardware version; crossing versions remains an explicit migration."
+                    ]
+                  }
                 }
               ]
             },

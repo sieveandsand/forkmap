@@ -3,6 +3,7 @@ import {
   solveUniverse,
   universeKey,
   universePath,
+  type Evidence,
   type ForkGraph,
   type GraphIndex,
   type GraphPayload,
@@ -54,6 +55,8 @@ export interface ViewerState {
 
   selection: Selection | null;
   panel: 'detail' | 'compare' | null;
+  /** Evidence opened beside the graph and its still-visible selection detail. */
+  evidence: Evidence | null;
   railOpen: boolean;
   searchOpen: boolean;
   shortcutsOpen: boolean;
@@ -70,6 +73,8 @@ export interface ViewerState {
   setUniverse: (universe: Universe) => void;
   resetUniverse: () => void;
   select: (selection: Selection | null) => void;
+  openEvidence: (evidence: Evidence) => void;
+  closeEvidence: () => void;
   openCompare: (b?: Universe) => void;
   setCompareB: (b: Universe) => void;
   swapCompare: () => void;
@@ -133,6 +138,7 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   bPath: EMPTY_PATH,
   selection: null,
   panel: null,
+  evidence: null,
   railOpen: typeof window === 'undefined' ? true : window.innerWidth >= 1100,
   searchOpen: false,
   shortcutsOpen: false,
@@ -198,6 +204,8 @@ export const useViewer = create<ViewerState>()((set, get) => ({
           compareB,
           bPath,
           selection,
+          // Reloaded evidence objects may have changed; do not show a stale explanation.
+          evidence: null,
           panel: selection
             ? previous.panel
             : previous.panel === 'compare' && compareB
@@ -212,7 +220,7 @@ export const useViewer = create<ViewerState>()((set, get) => ({
     );
   },
 
-  showEmpty: () => set({ phase: 'empty', payload: null, origin: null }),
+  showEmpty: () => set({ phase: 'empty', payload: null, origin: null, evidence: null }),
 
   pick: (optionId) => {
     const { index, picks } = get();
@@ -256,7 +264,18 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   },
 
   select: (selection) =>
-    set({ selection, panel: selection ? 'detail' : get().panel === 'detail' ? null : get().panel }),
+    set({
+      selection,
+      evidence: null,
+      panel: selection ? 'detail' : get().panel === 'detail' ? null : get().panel,
+    }),
+
+  openEvidence: (evidence) =>
+    set({
+      evidence,
+      railOpen: typeof window !== 'undefined' && window.innerWidth <= 1350 ? false : get().railOpen,
+    }),
+  closeEvidence: () => set({ evidence: null }),
 
   openCompare: (b) => {
     const { index, ranking, current } = get();
@@ -267,7 +286,7 @@ export const useViewer = create<ViewerState>()((set, get) => ({
       const candidates = [...(ranking?.topContenders ?? []), ...(ranking?.top ?? [])];
       target = candidates.find((u) => u.key !== currentKey)?.universe ?? current.universe;
     }
-    set({ compareB: target, bPath: pathOf(index, target), panel: 'compare' });
+    set({ compareB: target, bPath: pathOf(index, target), panel: 'compare', evidence: null });
   },
 
   setCompareB: (b) => {
@@ -284,7 +303,8 @@ export const useViewer = create<ViewerState>()((set, get) => ({
     set({ picks, ...solveFor(index, picks), compareB: a, bPath: pathOf(index, a) });
   },
 
-  closePanel: () => set({ panel: null, selection: null, compareB: null, bPath: EMPTY_PATH }),
+  closePanel: () =>
+    set({ panel: null, selection: null, compareB: null, bPath: EMPTY_PATH, evidence: null }),
   setRailOpen: (railOpen) => set({ railOpen }),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

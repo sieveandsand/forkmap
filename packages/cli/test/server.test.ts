@@ -57,6 +57,29 @@ describe('forkmap server', () => {
     expect(body.version).toBe(1);
   });
 
+  it('serves only repository files through the evidence endpoint', async () => {
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src', 'evidence.ts'), 'first\nsecond\nthird\n');
+    const graph = JSON.parse(readFileSync(graphPath, 'utf8')) as {
+      repo?: { name: string; path?: string };
+    };
+    graph.repo = { name: 'local', path: '.' };
+    writeFileSync(graphPath, JSON.stringify(graph));
+    await server.reload();
+
+    const response = await fetch(`${server.url}/api/repo-file?path=src%2Fevidence.ts`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      path: 'src/evidence.ts',
+      content: 'first\nsecond\nthird\n',
+      totalLines: 4,
+    });
+    expect((await fetch(`${server.url}/api/repo-file?path=missing`)).status).toBe(400);
+    expect((await fetch(`${server.url}/api/repo-file?path=..%2Fsecret.txt`)).status).toBe(400);
+    expect((await fetch(`${server.url}/api/repo-file?path=src%2Fmissing.ts`)).status).toBe(404);
+  });
+
   it('serves the viewer and assets but rejects missing routes', async () => {
     const index = await fetch(`${server.url}/`);
     expect(index.status).toBe(200);

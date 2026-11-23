@@ -120,6 +120,7 @@
   --rail-w: 296px;
   --panel-w: 408px;
   --compare-w: 480px;
+  --evidence-w: 480px;
 }
 
 @media (prefers-reduced-motion: reduce) {

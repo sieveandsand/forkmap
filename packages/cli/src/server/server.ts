@@ -1,8 +1,9 @@
 import { watch, type FSWatcher } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, dirname, resolve } from 'node:path';
-import type { GraphPayload } from '@forkmap/core';
+import { basename, dirname, resolve, sep } from 'node:path';
+import { parseRepoReference, type GraphPayload } from '@forkmap/core';
 import { loadGraphFile } from '../load-graph.js';
 import { HTML_SECURITY_HEADERS, serveStatic } from './static.js';
 
@@ -107,6 +108,48 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
     if (path === '/api/graph') {
       sendJson(res, 200, { ...payload, version }, method);
+      return;
+    }
+    if (path === '/api/repo-file') {
+      if (payload.status !== 'ok') {
+        sendJson(res, 409, { error: 'The graph is not valid.' }, method);
+        return;
+      }
+      const requested = url.searchParams.get('path') ?? '';
+      const reference = parseRepoReference(requested);
+      if (!reference || reference.path !== requested || reference.line !== undefined) {
+        sendJson(res, 400, { error: 'A repository-relative file path is required.' }, method);
+        return;
+      }
+      const root = resolve(dirname(graphPath), payload.graph.repo?.path ?? '.');
+      const candidate = resolve(root, reference.path);
+      if (candidate !== root && !candidate.startsWith(root + sep)) {
+        sendJson(res, 400, { error: 'The file must be inside the repository.' }, method);
+        return;
+      }
+      try {
+        const [canonicalRoot, canonicalFile] = await Promise.all([
+          realpath(root),
+          realpath(candidate),
+        ]);
+        if (!canonicalFile.startsWith(canonicalRoot + sep)) {
+          sendJson(res, 400, { error: 'The file must be inside the repository.' }, method);
+          return;
+        }
+        const content = await readFile(canonicalFile, 'utf8');
+        if (Buffer.byteLength(content, 'utf8') > 1_000_000) {
+          sendJson(res, 413, { error: 'Files larger than 1 MB cannot be opened.' }, method);
+          return;
+        }
+        sendJson(
+          res,
+          200,
+          { path: reference.path, content, totalLines: content.split('\n').length },
+          method,
+        );
+      } catch {
+        sendJson(res, 404, { error: 'The repository file is not available locally.' }, method);
+      }
       return;
     }
     if (path === '/api/events') {

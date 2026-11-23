@@ -98,7 +98,12 @@ export function TopBar() {
       <div className="topbar-right">
         {ready ? (
           <>
-            <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
+            <button
+              type="button"
+              className="search-trigger"
+              aria-label="Search decisions and options"
+              onClick={() => setSearchOpen(true)}
+            >
               <Search size={14} aria-hidden />
               <span>Search decisions and options</span>
               <Kbd>{MOD_KEY}K</Kbd>
@@ -231,7 +236,7 @@ const SHORTCUTS: [string[], string][] = [
   [['+', '−'], 'Zoom in and out'],
   [['['], 'Show or hide the universes panel'],
   [['T'], 'Switch theme'],
-  [['Esc'], 'Close the panel or dialog'],
+  [['Esc'], 'Close evidence, the panel, or a dialog'],
   [['?'], 'Show these shortcuts'],
 ];
 

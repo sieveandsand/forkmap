@@ -5,6 +5,7 @@ import {
   CORE_CATEGORIES,
   constraintViolations,
   optionScore,
+  parseRepoReference,
   type Constraint,
   type Decision,
   type Evidence,
@@ -90,6 +91,12 @@ function OptionLink({ id }: { id: string }) {
 
 function EvidenceChip({ evidence }: { evidence: Evidence }) {
   const Icon = EVIDENCE_ICON[evidence.kind];
+  const openEvidence = useViewer((s) => s.openEvidence);
+  const active = useViewer((s) => s.evidence === evidence);
+  const openable =
+    (evidence.kind === 'reasoning' && evidence.detail !== undefined) ||
+    (evidence.kind === 'document' && evidence.url !== undefined) ||
+    (evidence.kind === 'repo' && parseRepoReference(evidence.ref) !== null);
   const content = (
     <>
       <Icon size={12} aria-hidden />
@@ -100,7 +107,18 @@ function EvidenceChip({ evidence }: { evidence: Evidence }) {
   );
   return (
     <span className="evidence">
-      {evidence.url ? (
+      {openable ? (
+        <button
+          type="button"
+          className={`evidence-chip kind-${evidence.kind}${active ? ' is-active' : ''}`}
+          onClick={() => openEvidence(evidence)}
+          aria-controls="evidence-pane"
+          aria-expanded={active}
+          aria-label={`Open ${EVIDENCE_LABEL[evidence.kind].toLowerCase()} evidence: ${evidence.ref}`}
+        >
+          {content}
+        </button>
+      ) : evidence.url ? (
         <a
           className={`evidence-chip kind-${evidence.kind}`}
           href={evidence.url}

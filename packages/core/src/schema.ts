@@ -35,12 +35,22 @@ export const MeasurementSchema = z.strictObject({
   unit: z.string().optional(),
 });
 
+export const ReasoningDetailSchema = z.strictObject({
+  summary: Text,
+  /** Ordered premises and inference steps that support the evidence summary. */
+  steps: z.array(Text).min(1, 'detailed reasoning needs at least one step'),
+  assumptions: z.array(Text).optional(),
+  limitations: z.array(Text).optional(),
+});
+
 export const EvidenceSchema = z.strictObject({
   kind: z.enum(EVIDENCE_KINDS),
-  /** Where the evidence lives: a file path and line, a document section, a spike id, a benchmark name. */
+  /** A document section, or a repo-relative path with optional `#L12-L18` line range. */
   ref: Text,
   note: z.string().optional(),
   url: z.url().optional(),
+  /** A longer, structured explanation that reasoning evidence can open in the viewer. */
+  detail: ReasoningDetailSchema.optional(),
   /** Measured values, filled by L2 spikes and benchmarks (lines changed, latency, tests passing...). */
   measurements: z.array(MeasurementSchema).optional(),
 });

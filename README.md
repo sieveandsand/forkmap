@@ -134,7 +134,7 @@ Scores run from -2 to +2 per priority axis.
 
 ## Priority categories
 
-The six universal categories are **correctness**, **performance**,
+The six universal categories, named by their IDs, are **correctness**, **performance**,
 **resource**, **operability**, **effort**, and **risk**. The core exports
 `CORE_CATEGORIES` and `axisCatalog()`; the catalog supplies these labels and mappings without
 weights or automatic priorities. A universal category used directly as an axis maps to itself.
@@ -149,7 +149,8 @@ project axes, not replacement categories:
 ```
 
 Every priority declares its category. All shipped examples use v3; older documents must be
-migrated by updating the schema, removing pack selection, and mapping each priority explicitly.
+migrated by updating the schema, removing pack selection, and mapping each priority to one of the
+six category IDs.
 There is no legacy reader: the current example-data stage deliberately requires migration rather
 than backward compatibility. Revisit that policy before a real deployment. Names are never guessed
 into categories.

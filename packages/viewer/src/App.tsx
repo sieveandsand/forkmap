@@ -6,6 +6,7 @@ import { Canvas, fitAll, frameGraph } from './components/Canvas';
 import { Notice, SearchPalette, ShortcutsDialog, TopBar } from './components/chrome';
 import { ComparePanel } from './components/panels/ComparePanel';
 import { DetailPanel } from './components/panels/DetailPanel';
+import { EvidencePane } from './components/panels/EvidencePane';
 import { UniverseRail } from './components/panels/UniverseRail';
 import {
   DropOverlay,
@@ -21,6 +22,7 @@ function Workspace() {
   const phase = useViewer((s) => s.phase);
   const railOpen = useViewer((s) => s.railOpen);
   const panel = useViewer((s) => s.panel);
+  const evidence = useViewer((s) => s.evidence);
   const retained = useViewer((s) => s.graph !== null && s.layout !== null);
   const { zoomIn, zoomOut } = useReactFlow();
   const actions = useMemo(
@@ -41,7 +43,7 @@ function Workspace() {
   if (phase === 'loading') return <LoadingState />;
   return (
     <div
-      className={`workspace${railOpen ? ' has-rail' : ''}${panel ? ` has-panel panel-${panel}` : ''}`}
+      className={`workspace${railOpen ? ' has-rail' : ''}${panel ? ` has-panel panel-${panel}` : ''}${evidence ? ' has-evidence' : ''}`}
     >
       {railOpen ? <UniverseRail /> : null}
       <main className="stage" aria-label="Graph">
@@ -51,6 +53,7 @@ function Workspace() {
       </main>
       {panel === 'detail' ? <DetailPanel /> : null}
       {panel === 'compare' ? <ComparePanel /> : null}
+      {evidence ? <EvidencePane /> : null}
       <SearchPalette />
     </div>
   );

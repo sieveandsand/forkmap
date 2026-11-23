@@ -6,6 +6,12 @@
     "request": "Add wireless keyless entry to an NXP S32K344 automotive zonal controller, with deliberate proximity defense, low parked current and a recoverable credential lifecycle.",
     "context": "Architecture exploration, not a production design or certification. NXP public sources checked 2026-11-16; part variants, restricted radio documentation and software licenses need supplier confirmation. Ordinal scores and recommendations are engineering judgments. Current estimates are unverified; no prototype has been measured. The S32K344 is the controller, not an integrated BLE/UWB radio. Per-decision limits prune known violations. Estimates remain unverified; this graph does not compute system-wide resource totals."
   },
+  "repo": {
+    "name": "forkmap",
+    "path": "..",
+    "url": "https://github.com/sieveandsand/forkmap",
+    "ref": "main"
+  },
   "priorities": [
     {
       "axis": "correctness",
@@ -115,7 +121,21 @@
               "evidence": [
                 {
                   "kind": "reasoning",
-                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A cryptographically valid relayed response is not proof that the fob is nearby."
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. A cryptographically valid relayed response is not proof that the fob is nearby.",
+                  "detail": {
+                    "summary": "Authentication establishes who supplied a response, but it does not establish the distance the response traveled.",
+                    "steps": [
+                      "A relay can forward a challenge to a legitimate distant fob and return its valid response to the vehicle.",
+                      "The vehicle can verify the fob credential while receiving the response through the relay rather than directly from a nearby fob.",
+                      "Credential validity alone therefore cannot satisfy the separate proximity requirement."
+                    ],
+                    "assumptions": [
+                      "The threat model includes attackers able to relay radio messages without knowing the fob credential."
+                    ],
+                    "limitations": [
+                      "This does not show that UHF/LF authentication is broken; it identifies the missing proximity evidence."
+                    ]
+                  }
                 }
               ]
             },
@@ -146,7 +166,21 @@
               "evidence": [
                 {
                   "kind": "reasoning",
-                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Authenticated ranging supplies proximity evidence beyond BLE signal strength."
+                  "ref": "Architecture judgment; ordinal score is illustrative, not measured. Authenticated ranging supplies proximity evidence beyond BLE signal strength.",
+                  "detail": {
+                    "summary": "The digital-key architecture adds a ranging observation to credential authentication instead of treating received power as distance.",
+                    "steps": [
+                      "BLE can discover and authenticate the phone-side credential path while UWB performs a separate ranging exchange.",
+                      "The vehicle combines that ranging observation with credential verification when applying its unlock policy.",
+                      "This gives the policy a proximity input that a valid relayed UHF/LF response does not provide."
+                    ],
+                    "assumptions": [
+                      "The selected radio firmware, session binding, antenna geometry and vehicle calibration support the intended ranging policy."
+                    ],
+                    "limitations": [
+                      "The example contains no measured vehicle ranging results and does not claim complete relay resistance or certification."
+                    ]
+                  }
                 },
                 {
                   "kind": "document",
@@ -1223,7 +1257,7 @@
               "evidence": [
                 {
                   "kind": "repo",
-                  "ref": "examples/s32k344-keyless-entry-notes.md#event-buffer-reservations",
+                  "ref": "examples/s32k344-keyless-entry-notes.md#L8-L16",
                   "note": "Authored design reservation, not a benchmark or total firmware footprint."
                 }
               ]

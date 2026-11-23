@@ -15,6 +15,7 @@ import type {
   OPTION_STATUSES,
   OptionSchema,
   PrioritySchema,
+  ReasoningDetailSchema,
   REVERSIBILITY_LEVELS,
   TradeoffSchema,
 } from './schema.js';
@@ -26,6 +27,7 @@ export type Decision = z.infer<typeof DecisionSchema>;
 export type Option = z.infer<typeof OptionSchema>;
 export type Tradeoff = z.infer<typeof TradeoffSchema>;
 export type Evidence = z.infer<typeof EvidenceSchema>;
+export type ReasoningDetail = z.infer<typeof ReasoningDetailSchema>;
 export type Measurement = z.infer<typeof MeasurementSchema>;
 export type Constraint = z.infer<typeof ConstraintSchema>;
 export type Priority = z.infer<typeof PrioritySchema>;

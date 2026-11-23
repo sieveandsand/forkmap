@@ -40,7 +40,9 @@ export function useShortcuts(actions: {
           state.setTheme(state.theme === 'dark' ? 'light' : 'dark');
           return;
         case 'Escape':
-          if (state.panel) {
+          if (state.evidence) {
+            state.closeEvidence();
+          } else if (state.panel) {
             state.closePanel();
           } else if (document.activeElement instanceof HTMLElement) {
             document.activeElement.blur();

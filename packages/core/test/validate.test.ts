@@ -38,6 +38,22 @@ describe('validateGraph', () => {
     expect(errors).toEqual(['decisions["d1"].impact: must be one of "low", "medium" or "high"']);
   });
 
+  it('accepts structured reasoning details and rejects empty explanations', () => {
+    const g = graph([decision('d1', [{ id: 'a', scores: { speed: 1 } }, 'b'])]);
+    const evidence = g.decisions[0]!.options[0]!.tradeoffs[0]!.evidence[0]!;
+    evidence.detail = {
+      summary: 'The choice follows from the ordering guarantee.',
+      steps: ['The transport preserves order.', 'Consumers therefore need no reorder buffer.'],
+      assumptions: ['A single producer owns the stream.'],
+      limitations: ['Multiple producers need a separate sequencing policy.'],
+    };
+    expect(validateGraph(g).ok).toBe(true);
+    evidence.detail.steps = [];
+    expect(errorsOf(g)).toEqual([
+      'decisions["d1"].options["a"].tradeoffs[0].evidence[0].detail.steps: detailed reasoning needs at least one step',
+    ]);
+  });
+
   it('rejects out-of-range scores', () => {
     const g = graph([decision('d1', [{ id: 'a', scores: { speed: 3 } }, 'b'])]);
     const errors = errorsOf(g);

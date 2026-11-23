@@ -57,10 +57,45 @@ describe('forkmap server', () => {
     expect(body.version).toBe(1);
   });
 
+  it('serves only repository files through the evidence endpoint', async () => {
+    mkdirSync(join(dir, 'src'));
+    writeFileSync(join(dir, 'src', 'evidence.ts'), 'first\nsecond\nthird\n');
+    const graph = JSON.parse(readFileSync(graphPath, 'utf8')) as {
+      repo?: { name: string; path?: string };
+    };
+    graph.repo = { name: 'local', path: '.' };
+    writeFileSync(graphPath, JSON.stringify(graph));
+    await server.reload();
+
+    const response = await fetch(`${server.url}/api/repo-file?path=src%2Fevidence.ts`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({
+      path: 'src/evidence.ts',
+      content: 'first\nsecond\nthird\n',
+      totalLines: 4,
+    });
+    expect((await fetch(`${server.url}/api/repo-file?path=missing%20file`)).status).toBe(400);
+    expect((await fetch(`${server.url}/api/repo-file?path=..%2Fsecret.txt`)).status).toBe(400);
+    expect((await fetch(`${server.url}/api/repo-file?path=src%2Fmissing.ts`)).status).toBe(404);
+
+    writeFileSync(join(dir, 'Makefile'), 'all:\n\t@echo evidence\n');
+    const extensionless = await fetch(`${server.url}/api/repo-file?path=Makefile`);
+    expect(extensionless.status).toBe(200);
+    expect(await extensionless.json()).toMatchObject({ path: 'Makefile' });
+
+    writeFileSync(join(dir, 'large.log'), Buffer.alloc(1_000_001, 97));
+    expect((await fetch(`${server.url}/api/repo-file?path=large.log`)).status).toBe(413);
+    expect(
+      (await fetch(`${server.url}/api/repo-file?path=large.log`, { method: 'HEAD' })).status,
+    ).toBe(413);
+  });
+
   it('serves the viewer and assets but rejects missing routes', async () => {
     const index = await fetch(`${server.url}/`);
     expect(index.status).toBe(200);
     expect(index.headers.get('content-security-policy')).toContain("default-src 'self'");
+    expect(index.headers.get('content-security-policy')).not.toContain('frame-src');
     expect(await index.text()).toContain('<title>viewer</title>');
     const route = await fetch(`${server.url}/some/client/route`);
     expect(route.status).toBe(404);

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { GraphPayload } from '@forkmap/core';
+import type { Evidence, GraphPayload } from '@forkmap/core';
 import { decision, graph } from '../../core/test/helpers';
 import { analyze } from '../src/model/analyze-client';
 import { useViewer } from '../src/state/store';
@@ -69,6 +69,53 @@ it.each(['invalid', 'error'] as const)(
     });
   },
 );
+
+it('opens, switches, and closes evidence without losing the selected option detail', async () => {
+  useViewer.getState().showPayload(valid(), 'server');
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  useViewer.getState().select({ kind: 'option', id: 'b' });
+  const reasoning: Evidence = {
+    kind: 'reasoning',
+    ref: 'Ordering argument',
+    detail: { summary: 'Ordering is preserved.', steps: ['Writes use one ordered stream.'] },
+  };
+  const repo: Evidence = { kind: 'repo', ref: 'src/store.ts#L10-L14' };
+  useViewer.getState().openEvidence(reasoning);
+  expect(useViewer.getState()).toMatchObject({
+    selection: { kind: 'option', id: 'b' },
+    panel: 'detail',
+    evidence: reasoning,
+  });
+  useViewer.getState().openEvidence(repo);
+  expect(useViewer.getState().evidence).toBe(repo);
+  expect(useViewer.getState().panel).toBe('detail');
+  useViewer.getState().closeEvidence();
+  expect(useViewer.getState().evidence).toBeNull();
+  expect(useViewer.getState()).toMatchObject({
+    selection: { kind: 'option', id: 'b' },
+    panel: 'detail',
+  });
+  useViewer.getState().openEvidence(reasoning);
+  useViewer.getState().closePanel();
+  expect(useViewer.getState().evidence).toBeNull();
+});
+
+it('clears stale evidence when the selection or comparison changes', async () => {
+  useViewer.getState().showPayload(valid(), 'server');
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  useViewer.getState().select({ kind: 'option', id: 'b' });
+  const reasoning: Evidence = {
+    kind: 'reasoning',
+    ref: 'Ordering argument',
+    detail: { summary: 'Ordering is preserved.', steps: ['Writes use one ordered stream.'] },
+  };
+  useViewer.getState().openEvidence(reasoning);
+  useViewer.getState().select({ kind: 'option', id: 'a' });
+  expect(useViewer.getState().evidence).toBeNull();
+  useViewer.getState().openEvidence(reasoning);
+  useViewer.getState().openCompare();
+  expect(useViewer.getState().evidence).toBeNull();
+});
 
 it('filters removed options when the same graph recovers', async () => {
   const generation = await explore();

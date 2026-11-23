@@ -62,6 +62,10 @@ Two example graphs ship in [`examples/`](examples):
 - The detail panel shows an option's tradeoffs with evidence, production concerns (failure modes,
   operations, security, migration), constraints and fidelity. Decisions show an options-by-priority
   matrix.
+- Clickable local evidence opens beside the graph without closing the option detail. Reasoning
+  expands into its structured argument, local documents show their authored content, and
+  repository evidence shows a local file or links to its exact remote location. Web documents open
+  in a new browser tab. Press <kbd>Esc</kbd> to close evidence before closing the detail panel.
 - Compare any two universes side by side: which decisions differ and how each priority moves.
 - Dependencies stay visible: each option's edge runs to the decision that follows it, options
   that unlock a conditional decision connect with a dashed line, and hovering or selecting an
@@ -114,7 +118,20 @@ errors point at the exact item, for example
               "axis": "correctness",
               "score": 0,
               "claim": "Ordering is decided elsewhere.",
-              "evidence": [{ "kind": "reasoning", "ref": "Transport is order-agnostic" }],
+              "evidence": [
+                {
+                  "kind": "reasoning",
+                  "ref": "Transport is order-agnostic",
+                  "detail": {
+                    "summary": "Ordering must come from the system around the transport.",
+                    "steps": [
+                      "The socket delivers each sender's messages in order.",
+                      "Multiple editors still need one shared operation sequence.",
+                    ],
+                    "limitations": ["Per-sender ordering alone does not order concurrent edits."],
+                  },
+                },
+              ],
             },
           ],
           "concerns": { "failureModes": ["Reconnect storms after a deploy."] },
@@ -131,6 +148,27 @@ errors point at the exact item, for example
 Option status is one of `candidate`, `recommended`, `chosen`, `dominated` or `pruned` (the last two
 need a `statusReason`). Evidence kinds are `reasoning`, `repo`, `spike`, `benchmark` and `document`.
 Scores run from -2 to +2 per priority axis.
+
+### Clickable evidence
+
+Reasoning and local document evidence can carry optional `detail` with a `summary`, ordered
+`steps`, and optional `assumptions` and `limitations`. All four are structured authored content;
+the viewer does not generate additional reasoning. Reasoning without `detail` remains plain
+evidence. Local documents use their reference, note and optional detail in the side pane.
+
+Repository evidence uses a repository-relative path in `ref`, optionally followed by `#L12` for one
+line or `#L12-L18` for an inclusive range. A Markdown heading fragment such as `#storage-format` is
+also supported. Descriptive suffixes such as `docs/STORAGE.md §4 pin digests` are accepted, but a
+label without a usable file path is never turned into a guessed link.
+
+When `graph.repo.url` names a GitHub or GitLab repository, the evidence pane links to that file at
+`graph.repo.ref` (or `HEAD` when omitted), including the exact line range. With `forkmap open`, the
+pane can also read the local file through the loopback server. `graph.repo.path` locates the local
+repository relative to the graph file and defaults to the graph's directory. Paths cannot escape
+that repository. Browser-opened files and built-in examples have no local-file access; a configured
+remote remains available. Documents with a `url` open in a new browser tab, preserving the
+original external-document behavior; the viewer does not embed remote pages. Documents without a
+URL open directly in the side pane.
 
 ## Priority categories
 

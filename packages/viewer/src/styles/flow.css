@@ -169,7 +169,7 @@
   height: 16px;
 }
 
-/* Keep many domain axes inside the fixed-width option card. */
+/* Keep many priority axes inside the fixed-width option card. */
 .fm-option .fingerprint {
   min-width: 0;
   flex-shrink: 1;

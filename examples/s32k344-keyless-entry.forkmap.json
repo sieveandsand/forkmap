@@ -1,18 +1,17 @@
 {
-  "schema": "forkmap.graph/v2",
+  "schema": "forkmap.graph/v3",
   "id": "s32k344-keyless-entry",
   "title": "S32K344 · Wireless keyless entry",
   "feature": {
     "request": "Add wireless keyless entry to an NXP S32K344 automotive zonal controller, with deliberate proximity defense, low parked current and a recoverable credential lifecycle.",
     "context": "Architecture exploration, not a production design or certification. NXP public sources checked 2026-11-16; part variants, restricted radio documentation and software licenses need supplier confirmation. Ordinal scores and recommendations are engineering judgments. Current estimates are unverified; no prototype has been measured. The S32K344 is the controller, not an integrated BLE/UWB radio. Per-decision limits prune known violations. Estimates remain unverified; this graph does not compute system-wide resource totals."
   },
-  "domainPacks": ["embedded"],
   "priorities": [
     {
-      "axis": "correctness-safety",
-      "label": "Correctness and safety",
+      "axis": "correctness",
+      "label": "Correctness",
       "weight": 5,
-      "category": "correctness-safety"
+      "category": "correctness"
     },
     {
       "axis": "unlock-latency",
@@ -28,10 +27,10 @@
       "category": "operability"
     },
     {
-      "axis": "delivery-effort",
-      "label": "Delivery effort",
+      "axis": "effort",
+      "label": "Effort",
       "weight": 2,
-      "category": "delivery-effort"
+      "category": "effort"
     },
     {
       "axis": "risk",
@@ -40,37 +39,37 @@
       "category": "risk"
     },
     {
-      "axis": "embedded.power",
+      "axis": "power",
       "label": "Power budget",
       "weight": 5,
-      "category": "resource-footprint"
+      "category": "resource"
     },
     {
-      "axis": "embedded.flash-ram",
+      "axis": "flash-ram",
       "label": "Flash / RAM",
       "weight": 3,
-      "category": "resource-footprint"
+      "category": "resource"
     },
     {
-      "axis": "embedded.determinism",
+      "axis": "determinism",
       "label": "Real-time determinism",
       "weight": 4,
       "category": "performance"
     },
     {
-      "axis": "embedded.unit-cost",
+      "axis": "unit-cost",
       "label": "Volume unit cost",
       "weight": 2,
-      "category": "resource-footprint"
+      "category": "resource"
     },
     {
-      "axis": "embedded.certification",
+      "axis": "certification",
       "label": "Certification considerations",
       "weight": 4,
       "category": "risk"
     },
     {
-      "axis": "embedded.supply-chain",
+      "axis": "supply-chain",
       "label": "Supply chain",
       "weight": 2,
       "category": "risk"
@@ -93,7 +92,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 2,
               "claim": "A conventional fob path limits phone ecosystem integration.",
               "evidence": [
@@ -121,7 +120,7 @@
               ]
             },
             {
-              "axis": "embedded.unit-cost",
+              "axis": "unit-cost",
               "score": 1,
               "claim": "Fewer digital-key radio nodes may reduce the BOM; no supplier quote exists.",
               "evidence": [
@@ -141,7 +140,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Authenticated ranging supplies proximity evidence beyond BLE signal strength.",
               "evidence": [
@@ -158,7 +157,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Phone interoperability, credential lifecycle and radio firmware add integration work.",
               "evidence": [
@@ -175,7 +174,7 @@
               ]
             },
             {
-              "axis": "embedded.supply-chain",
+              "axis": "supply-chain",
               "score": -1,
               "claim": "Two radio families and restricted documentation create sourcing and enablement dependencies.",
               "evidence": [
@@ -212,7 +211,7 @@
               ]
             },
             {
-              "axis": "embedded.unit-cost",
+              "axis": "unit-cost",
               "score": -2,
               "claim": "Duplicate antennas, radios and validation raise volume cost; estimate only.",
               "evidence": [
@@ -331,7 +330,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Multiple observation locations support inside/outside discrimination; vehicle calibration is still required.",
               "evidence": [
@@ -348,7 +347,7 @@
               ]
             },
             {
-              "axis": "embedded.unit-cost",
+              "axis": "unit-cost",
               "score": -2,
               "claim": "Additional nodes, harness and calibration increase unit cost.",
               "evidence": [
@@ -368,7 +367,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "embedded.unit-cost",
+              "axis": "unit-cost",
               "score": 1,
               "claim": "Fewer distributed modules simplify the harness.",
               "evidence": [
@@ -410,7 +409,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Secure ranging provides a stronger proximity input.",
               "evidence": [
@@ -427,7 +426,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Session binding, calibration, error handling and adversarial tests remain application work.",
               "evidence": [
@@ -447,7 +446,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 1,
               "claim": "An explicit-intent path is feasible without UWB on the LF-only architecture.",
               "evidence": [
@@ -478,7 +477,7 @@
           "status": "pruned",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 2,
               "claim": "Signal-strength thresholds are easy to prototype.",
               "evidence": [
@@ -603,7 +602,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "HSE-backed services reduce exposure of key material to application code.",
               "evidence": [
@@ -620,7 +619,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Provisioning, debug lockdown, authenticated updates and recovery need production procedures.",
               "evidence": [
@@ -651,7 +650,7 @@
               ]
             },
             {
-              "axis": "embedded.unit-cost",
+              "axis": "unit-cost",
               "score": -1,
               "claim": "Another component and provisioning flow add cost and dependencies.",
               "evidence": [
@@ -681,7 +680,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "embedded.determinism",
+              "axis": "determinism",
               "score": 2,
               "claim": "Bounded transfers and explicit ready interrupts support schedulable service.",
               "evidence": [
@@ -704,7 +703,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "DMA ownership, retry rules, firmware compatibility and wake sequencing need integration.",
               "evidence": [
@@ -747,7 +746,7 @@
               ]
             },
             {
-              "axis": "embedded.determinism",
+              "axis": "determinism",
               "score": -1,
               "claim": "Arbitration and bus load enter the latency budget; a CAN controller is not a physical transceiver.",
               "evidence": [
@@ -777,7 +776,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "embedded.power",
+              "axis": "power",
               "score": 2,
               "claim": "Selective wake can avoid waking unrelated ECUs.",
               "evidence": [
@@ -831,7 +830,7 @@
               ]
             },
             {
-              "axis": "embedded.power",
+              "axis": "power",
               "score": -1,
               "claim": "PHY sleep and wake behavior must be included in the parked-vehicle current measurement.",
               "evidence": [
@@ -861,7 +860,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "embedded.power",
+              "axis": "power",
               "score": 2,
               "claim": "Keeping the main core and UWB idle may reduce standby draw.",
               "evidence": [
@@ -926,7 +925,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 1,
               "claim": "A periodic schedule is straightforward to instrument.",
               "evidence": [
@@ -937,7 +936,7 @@
               ]
             },
             {
-              "axis": "embedded.power",
+              "axis": "power",
               "score": -1,
               "claim": "Duty-cycle energy can dominate leakage; the estimate is not validated.",
               "evidence": [
@@ -982,7 +981,7 @@
               ]
             },
             {
-              "axis": "embedded.power",
+              "axis": "power",
               "score": -2,
               "claim": "Expected parked draw is much larger; needs measured evidence before treating a numerical budget failure as proven.",
               "evidence": [
@@ -1026,7 +1025,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 2,
               "claim": "A focused implementation reduces platform integration work.",
               "evidence": [
@@ -1043,7 +1042,7 @@
               ]
             },
             {
-              "axis": "embedded.certification",
+              "axis": "certification",
               "score": -1,
               "claim": "The team must produce the application lifecycle and integration assurance evidence.",
               "evidence": [
@@ -1063,7 +1062,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "embedded.certification",
+              "axis": "certification",
               "score": 2,
               "claim": "Existing process assets may simplify integration into an OEM program.",
               "evidence": [
@@ -1080,7 +1079,7 @@
               ]
             },
             {
-              "axis": "embedded.flash-ram",
+              "axis": "flash-ram",
               "score": -1,
               "claim": "The exact platform configuration may consume more flash/RAM; only a linker map and stack analysis can establish fit.",
               "evidence": [
@@ -1110,7 +1109,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Local interlocks can reject stale or unsafe requests even when a radio task fails.",
               "evidence": [
@@ -1121,7 +1120,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Fault injection, independence analysis and emergency-egress behavior must be validated.",
               "evidence": [
@@ -1193,7 +1192,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "embedded.flash-ram",
+              "axis": "flash-ram",
               "score": 2,
               "claim": "A fixed ring puts a known bound on this allocation.",
               "evidence": [
@@ -1239,7 +1238,7 @@
           "status": "dominated",
           "tradeoffs": [
             {
-              "axis": "embedded.flash-ram",
+              "axis": "flash-ram",
               "score": 2,
               "claim": "The queue reservation is small and explicit.",
               "evidence": [
@@ -1298,7 +1297,7 @@
               ]
             },
             {
-              "axis": "embedded.flash-ram",
+              "axis": "flash-ram",
               "score": -2,
               "claim": "The declared reservation alone exceeds the S32K344 internal RAM capacity; no whole-application estimate is needed.",
               "evidence": [
@@ -1391,7 +1390,7 @@
     {
       "id": "event-buffer-cap",
       "label": "Event-buffer RAM allocation",
-      "axis": "embedded.flash-ram",
+      "axis": "flash-ram",
       "decision": "event-storage",
       "metric": "event-buffer",
       "operator": "<=",
@@ -1402,7 +1401,7 @@
     {
       "id": "parked-current-cap",
       "label": "Wake-strategy parked current",
-      "axis": "embedded.power",
+      "axis": "power",
       "decision": "wake-strategy",
       "metric": "parked-current",
       "operator": "<=",

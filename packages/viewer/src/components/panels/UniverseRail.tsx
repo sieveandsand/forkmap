@@ -9,6 +9,7 @@ import {
 import { Columns2, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { rankOf } from '../../model/analysis';
+import { categoryTitle } from '../../model/categories';
 import {
   formatCount,
   formatRank,
@@ -57,6 +58,7 @@ function CurrentUniverse() {
       : ` · outside the ${ranking.approximate ? 'approximate ' : ''}top ${formatCount(ranking.top.length)}`;
   const custom = Object.keys(picks).length > 0 && !isRecommended;
   const maxAbs = Math.max(2, ...score.axes.map((a) => Math.abs(a.score)));
+  const categoryOf = new Map(index.priorities.map((p) => [p.axis, p.category]));
 
   return (
     <section className="current-universe" aria-label="Current universe">
@@ -112,7 +114,7 @@ function CurrentUniverse() {
       <dl className="axis-list">
         {score.axes.map((axis) => (
           <div className="axis-row" key={axis.axis}>
-            <dt title={axis.label}>{axis.label}</dt>
+            <dt title={categoryTitle(categoryOf.get(axis.axis)!)}>{axis.label}</dt>
             <dd>
               <ScoreBar value={axis.score} max={maxAbs} label={`${axis.label} ${axis.score}`} />
               <span
@@ -238,7 +240,12 @@ export function UniverseRail() {
           </div>
           <ul className="priority-list">
             {graph.priorities.map((priority) => (
-              <li key={priority.axis} title={priority.description}>
+              <li
+                key={priority.axis}
+                title={[priority.description, categoryTitle(priority.category)]
+                  .filter(Boolean)
+                  .join('\n')}
+              >
                 <span className="priority-label">{priority.label}</span>
                 <span className="priority-bar" aria-hidden>
                   <span style={{ width: `${(priority.weight / maxWeight) * 100}%` }} />

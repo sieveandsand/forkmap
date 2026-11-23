@@ -50,6 +50,7 @@ import {
   REVERSIBILITY_LABEL,
   STATUS_LABEL,
 } from '../../model/format';
+import { categoryTitle, ownLabel, prioritiesByCategory } from '../../model/categories';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
@@ -291,7 +292,9 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
             tradeoff ? (
               <li key={priority.axis} className="tradeoff">
                 <div className="tradeoff-head">
-                  <span className="tradeoff-axis">{priority.label}</span>
+                  <span className="tradeoff-axis" title={categoryTitle(priority.category)}>
+                    {priority.label}
+                  </span>
                   <span className="tradeoff-weight" title="Priority weight">
                     ×{priority.weight}
                   </span>
@@ -638,19 +641,22 @@ function OverviewDetail() {
           {graph.repo ? ` · repo ${graph.repo.name}` : ''}
         </p>
       </Section>
-      {graph.domainPacks?.length ? (
-        <p className="muted small">Domain packs: {graph.domainPacks.join(', ')}</p>
-      ) : null}
-      <Section title="Priorities" count={graph.priorities.length}>
-        <ul className="priority-detail">
-          {graph.priorities.map((p) => (
-            <li key={p.axis}>
-              <span className="priority-detail-head">
-                <strong>{p.label}</strong>
-                <span className="muted">weight {p.weight}</span>
-              </span>
-              <span className="muted small">{CORE_CATEGORIES[p.category]}</span>
-              {p.description ? <span className="muted">{p.description}</span> : null}
+      <Section title="Project priorities" count={graph.priorities.length}>
+        <ul className="category-detail">
+          {prioritiesByCategory(graph.priorities).map((group) => (
+            <li key={group.category}>
+              <span className="category-detail-head">{group.label}</span>
+              <ul className="priority-detail">
+                {group.priorities.map((p) => (
+                  <li key={p.axis}>
+                    <span className="priority-detail-head">
+                      {ownLabel(group, p) ? <strong>{p.label}</strong> : null}
+                      <span className="priority-detail-weight muted">weight {p.weight}</span>
+                    </span>
+                    {p.description ? <span className="muted">{p.description}</span> : null}
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>

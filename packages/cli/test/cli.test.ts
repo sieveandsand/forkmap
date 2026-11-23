@@ -98,7 +98,7 @@ describe('forkmap validate', () => {
   it('fails with readable errors for an invalid graph', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
     const file = join(dir, 'bad.json');
-    writeFileSync(file, JSON.stringify({ schema: 'forkmap.graph/v2', id: 'x' }));
+    writeFileSync(file, JSON.stringify({ schema: 'forkmap.graph/v3', id: 'x' }));
     const io = capture();
     const code = await run(['node', 'forkmap', 'validate', file], io);
     expect(code).toBe(1);
@@ -141,13 +141,13 @@ function wideGraph(count = 8, constraints: unknown[] = []) {
     evidence: [{ kind: 'reasoning', ref: 'r' }],
   });
   return {
-    schema: 'forkmap.graph/v2',
+    schema: 'forkmap.graph/v3',
     id: 'wide',
     title: 'Wide',
     feature: { request: 'Rank more universes than can be enumerated.' },
     priorities: [
       { axis: 'speed', category: 'performance', label: 'Speed', weight: 2 },
-      { axis: 'safety', category: 'correctness-safety', label: 'Safety', weight: 1 },
+      { axis: 'safety', category: 'correctness', label: 'Safety', weight: 1 },
     ],
     decisions: Array.from({ length: count }, (_, d) => ({
       id: `d${d}`,

@@ -108,7 +108,6 @@ describe('S32K344 wireless keyless entry', () => {
       'assurance',
       'event-storage',
     ]);
-    expect(graph.domainPacks).toEqual(['embedded']);
     expect(graph.priorities.find((p) => p.axis === 'unlock-latency')?.category).toBe('performance');
   });
 

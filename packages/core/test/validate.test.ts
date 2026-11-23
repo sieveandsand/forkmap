@@ -16,7 +16,7 @@ describe('validateGraph', () => {
 
   it('rejects a wrong schema literal with the expected value', () => {
     const errors = errorsOf({ ...graph([decision('d1', ['a', 'b'])]), schema: 'forkmap.graph/v0' });
-    expect(errors).toEqual(['schema: expected "forkmap.graph/v2"']);
+    expect(errors).toEqual(['schema: expected "forkmap.graph/v3"']);
   });
 
   it('reports missing fields as required and names array items by id', () => {

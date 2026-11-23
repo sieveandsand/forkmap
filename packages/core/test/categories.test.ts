@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   axisCatalog,
   CORE_CATEGORY_IDS,
-  DOMAIN_PACKS,
   validateGraph,
   indexGraph,
   rankUniverses,
@@ -12,36 +11,15 @@ import { decision, graph } from './helpers.js';
 describe('priority category contract', () => {
   it('provides the six universal categories without imposing weights', () => {
     expect(CORE_CATEGORY_IDS).toEqual([
-      'correctness-safety',
+      'correctness',
       'performance',
-      'resource-footprint',
+      'resource',
       'operability',
-      'delivery-effort',
+      'effort',
       'risk',
     ]);
     expect(axisCatalog().map((p) => p.axis)).toEqual([...CORE_CATEGORY_IDS]);
     expect(axisCatalog().some((p) => 'weight' in p)).toBe(false);
-  });
-
-  it('maps domain axes into the core vocabulary, with no automatic priority injection', () => {
-    expect(DOMAIN_PACKS.embedded.map((p) => [p.axis, p.category])).toEqual([
-      ['embedded.power', 'resource-footprint'],
-      ['embedded.flash-ram', 'resource-footprint'],
-      ['embedded.determinism', 'performance'],
-      ['embedded.unit-cost', 'resource-footprint'],
-      ['embedded.certification', 'risk'],
-      ['embedded.supply-chain', 'risk'],
-    ]);
-    expect(DOMAIN_PACKS.web.map((p) => [p.axis, p.category])).toEqual([
-      ['web.scale-cost', 'resource-footprint'],
-      ['web.consistency', 'correctness-safety'],
-      ['web.security-privacy', 'risk'],
-    ]);
-    const catalog = axisCatalog(['web', 'embedded', 'web']);
-    expect(new Set(catalog.map((p) => p.axis)).size).toBe(15);
-    expect(catalog).toHaveLength(15);
-    const parsed = validateGraph(graph([decision('d', ['a', 'b'])], { domainPacks: ['web'] }));
-    expect(parsed.ok && parsed.graph.priorities).toHaveLength(2);
   });
 
   it('accepts explicit project mappings', () => {
@@ -55,37 +33,34 @@ describe('priority category contract', () => {
     if (parsed.ok) expect(parsed.graph.priorities[0]?.category).toBe('performance');
   });
 
-  it('rejects invalid categories, built-in remapping, and disabled domain axes', () => {
+  it('rejects invalid categories and remapping of universal axis IDs', () => {
     const base = graph([decision('d', ['a', 'b'])]);
     for (const priority of [
       { axis: 'custom', category: 'made-up' },
       { axis: 'performance', category: 'risk' },
-      { axis: 'embedded.power', category: 'performance' },
-      { axis: 'web.consistency' },
+      { axis: 'consistency' },
     ]) {
       expect(
         validateGraph({ ...base, priorities: [{ ...priority, label: 'Test', weight: 2 }] }).ok,
       ).toBe(false);
     }
-    expect(
-      validateGraph({
-        ...base,
-        domainPacks: ['web'],
-        priorities: [
-          {
-            axis: 'web.consistency',
-            category: 'correctness-safety',
-            label: 'Consistency',
-            weight: 2,
-          },
-        ],
-      }).ok,
-    ).toBe(true);
+  });
+
+  it('accepts project-defined axes without domain selection or reserved domain mappings', () => {
+    const base = graph([decision('d', ['a', 'b'])]);
+    for (const axis of ['power', 'consistency', 'web.consistency', 'embedded.power']) {
+      const priority = { axis, category: 'risk', label: 'Project assurance concern', weight: 2 };
+      const parsed = validateGraph({ ...base, priorities: [priority] });
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) expect(parsed.graph.priorities).toEqual([priority]);
+    }
+    expect(validateGraph({ ...base, domainPacks: ['web'] }).ok).toBe(false);
   });
 
   it('requires mappings and the current schema rather than retaining a legacy reader', () => {
     const g = graph([decision('d', ['a', 'b'])]);
-    expect(validateGraph({ ...g, schema: 'forkmap.graph/v1' }).ok).toBe(false);
+    for (const schema of ['forkmap.graph/v1', 'forkmap.graph/v2'])
+      expect(validateGraph({ ...g, schema }).ok).toBe(false);
     expect(
       validateGraph({ ...g, priorities: [{ axis: 'custom', label: 'Custom', weight: 1 }] }).ok,
     ).toBe(false);
@@ -98,6 +73,9 @@ describe('priority category contract', () => {
         { id: 'b', scores: { speed: -1, safety: 2 } },
       ]),
     ]);
+    mapped.priorities.forEach((priority) => {
+      priority.category = 'performance';
+    });
     const parsed = validateGraph(mapped);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;

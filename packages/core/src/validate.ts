@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { axisCatalog, DOMAIN_PACK_IDS, DOMAIN_PACKS } from './categories.js';
+import { axisCatalog } from './categories.js';
 import { BUDGET_UNITS, checkOptionBudgets } from './budgets.js';
 import { computeDominance } from './dominance.js';
 import { indexGraph } from './graph.js';
@@ -117,17 +117,9 @@ function checkSemantics(graph: ForkGraph, errors: GraphIssue[], warnings: GraphI
       error(['priorities', i, 'axis'], `duplicate priority axis "${priority.axis}"`);
     }
     axes.add(priority.axis);
-    const known = axisCatalog(DOMAIN_PACK_IDS).find((item) => item.axis === priority.axis);
+    const known = axisCatalog().find((item) => item.axis === priority.axis);
     if (known && priority.category && priority.category !== known.category) {
       error(['priorities', i, 'category'], `built-in axis maps to ${known.category}`);
-    }
-    for (const pack of DOMAIN_PACK_IDS) {
-      if (
-        DOMAIN_PACKS[pack].some((item) => item.axis === priority.axis) &&
-        !graph.domainPacks?.includes(pack)
-      ) {
-        error(['priorities', i, 'axis'], `enable the ${pack} domain pack to use this axis`);
-      }
     }
   });
 

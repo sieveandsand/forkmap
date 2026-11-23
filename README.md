@@ -76,20 +76,20 @@ Without a server the viewer shows an empty state where you can open a file or tr
 
 ## Graph format
 
-Graphs are JSON documents with `"schema": "forkmap.graph/v2"`. They are validated on load, and
+Graphs are JSON documents with `"schema": "forkmap.graph/v3"`. They are validated on load, and
 errors point at the exact item, for example
 `decisions["d2"].options["allow-empty"].statusReason: is required when status is "pruned"`.
 
 ```jsonc
 {
-  "schema": "forkmap.graph/v2",
+  "schema": "forkmap.graph/v3",
   "id": "realtime-sync",
   "title": "Real-time sync",
   "feature": { "request": "Edits appear for every collaborator within 300 ms." },
   "priorities": [
     {
       "axis": "correctness",
-      "category": "correctness-safety",
+      "category": "correctness",
       "label": "Edit correctness",
       "weight": 5,
     },
@@ -134,27 +134,36 @@ Scores run from -2 to +2 per priority axis.
 
 ## Priority categories
 
-The shared vocabulary is **correctness and safety**, **performance**, **resource footprint**,
-**operability**, **delivery effort**, and **risk**. The core exports `CORE_CATEGORIES` and
-`axisCatalog(packs)`; catalogs supply labels and mappings, not weights or automatic priorities.
+The six universal categories, named by their IDs, are **correctness**, **performance**,
+**resource**, **operability**, **effort**, and **risk**. The core exports
+`CORE_CATEGORIES` and `axisCatalog()`; the catalog supplies these labels and mappings without
+weights or automatic priorities. A universal category used directly as an axis maps to itself.
 
-Enable a domain pack with `"domainPacks": ["embedded"]` or `["web"]`, then explicitly select its
-axes in `priorities`. The [category catalog](packages/core/src/categories.ts) defines the core
-category IDs and each pack's axes and mappings. Built-in axes cannot override those mappings.
-
-Project-specific axes can carry an explicit mapping, for example:
+Project-specific priorities keep their own names and explicitly map to one of the six categories,
+regardless of project domain. For example, both a request latency and a wake-to-unlock priority
+map to performance; buffer memory and energy demand map to resource. These labels are
+project axes, not replacement categories:
 
 ```json
 { "axis": "wake-to-unlock", "label": "Wake to unlock", "category": "performance", "weight": 4 }
 ```
 
-Every priority declares its category, including built-in axes. All shipped examples use v2;
-v1 documents must be migrated explicitly by updating the schema and mapping every priority.
+Every priority declares its category. All shipped examples use v3; older documents must be
+migrated by updating the schema, removing pack selection, and mapping each priority to one of the
+six category IDs.
 There is no legacy reader: the current example-data stage deliberately requires migration rather
 than backward compatibility. Revisit that policy before a real deployment. Names are never guessed
 into categories.
-Category mappings organize meaning; they do not add another scoring term or silently change weights.
+
+Category mappings organize meaning; they do not add another scoring term or change weights.
 Repository/model-generated axes and slider presets are separate future work.
+The viewer labels rows with project priorities only. The feature overview lists each used
+universal category once, in the fixed order above, with its priorities and weights beneath it (a
+category's only priority, named after the category, shows just its weight); the current-universe
+summary, priority list, option tradeoffs, and comparison rows show the category as a tooltip.
+Scores summarize authored -2 to +2 tradeoff judgments per axis; they do not sum memory, time,
+energy, or other incomparable quantities. There is no category-level aggregate score.
+Quantitative hard limits are checked separately.
 
 ## Per-decision hard budgets
 
@@ -162,6 +171,11 @@ Weights rank eligible options; hard budgets remove known violations before enume
 dominance and ranking. A budget names **one decision** and a metric on its options. These are
 per-option checks, **not accumulated system totals**: two decisions can each satisfy a 1 MiB
 limit without proving that their combined application fits in 1 MiB. Categories do not imply units.
+Memory allocations, elapsed time, and other supported quantities
+use the same mechanism in any project; a budget never needs a domain selector. The `axis` must
+name a selected priority, for example `buffer-memory` mapped to `resource`.
+Use a metric ID for one precisely scoped quantity and record its conditions and source in the
+budget description and measurement evidence. Use different metric IDs for different conditions.
 
 ```json
 {
@@ -169,7 +183,7 @@ limit without proving that their combined application fits in 1 MiB. Categories 
     {
       "id": "buffer-cap",
       "label": "Event-buffer allocation",
-      "axis": "embedded.flash-ram",
+      "axis": "buffer-memory",
       "decision": "event-storage",
       "metric": "event-buffer",
       "operator": "<=",

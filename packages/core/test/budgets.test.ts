@@ -89,7 +89,7 @@ describe('per-decision hard budgets', () => {
         {
           axis: 'working-memory',
           label: 'Working memory',
-          category: 'resource-footprint',
+          category: 'resource',
           weight: 1,
         },
         { axis: 'response-time', label: 'Response time', category: 'performance', weight: 1 },

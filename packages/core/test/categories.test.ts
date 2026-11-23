@@ -11,11 +11,11 @@ import { decision, graph } from './helpers.js';
 describe('priority category contract', () => {
   it('provides the six universal categories without imposing weights', () => {
     expect(CORE_CATEGORY_IDS).toEqual([
-      'correctness-safety',
+      'correctness',
       'performance',
-      'resource-footprint',
+      'resource',
       'operability',
-      'delivery-effort',
+      'effort',
       'risk',
     ]);
     expect(axisCatalog().map((p) => p.axis)).toEqual([...CORE_CATEGORY_IDS]);

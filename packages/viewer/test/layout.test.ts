@@ -59,7 +59,7 @@ export function syntheticGraph(count: number): ForkGraph {
     feature: { request: 'Stress the layout.' },
     priorities: [
       { axis: 'a', category: 'performance', label: 'A', weight: 2 },
-      { axis: 'b', category: 'correctness-safety', label: 'B', weight: 1 },
+      { axis: 'b', category: 'correctness', label: 'B', weight: 1 },
     ],
     decisions,
   };

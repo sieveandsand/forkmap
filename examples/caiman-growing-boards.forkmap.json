@@ -16,35 +16,35 @@
       "label": "Agent safety",
       "weight": 5,
       "description": "Agents never mistake an unfinished model for a finished one (rule I-9).",
-      "category": "correctness-safety"
+      "category": "correctness"
     },
     {
       "axis": "reproducibility",
       "label": "Reproducibility",
       "weight": 4,
       "description": "Every session answer traces to an exact board revision, and releases can freeze (I-4).",
-      "category": "correctness-safety"
+      "category": "correctness"
     },
     {
       "axis": "growth",
       "label": "Incremental growth",
       "weight": 4,
       "description": "Start from one part or just the schematic PDF and grow for weeks without re-adoption toil.",
-      "category": "delivery-effort"
+      "category": "effort"
     },
     {
       "axis": "rule-fit",
       "label": "Fits Caiman's rules",
       "weight": 3,
       "description": "Keeps I-7 opaque versions, I-8 declared-not-inferred and S-11 whole versions intact.",
-      "category": "correctness-safety"
+      "category": "correctness"
     },
     {
       "axis": "simplicity",
       "label": "Schema simplicity",
       "weight": 2,
       "description": "Few new fields, ref kinds and concepts.",
-      "category": "delivery-effort"
+      "category": "effort"
     }
   ],
   "decisions": [

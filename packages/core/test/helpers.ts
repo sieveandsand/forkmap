@@ -55,7 +55,7 @@ export function graph(decisions: Decision[], extra: Partial<ForkGraph> = {}): Fo
     feature: { request: 'Build the thing' },
     priorities: [
       { axis: 'speed', category: 'performance', label: 'Speed', weight: 2 },
-      { axis: 'safety', category: 'correctness-safety', label: 'Safety', weight: 1 },
+      { axis: 'safety', category: 'correctness', label: 'Safety', weight: 1 },
     ],
     decisions,
     ...extra,

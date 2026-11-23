@@ -147,7 +147,7 @@ function wideGraph(count = 8, constraints: unknown[] = []) {
     feature: { request: 'Rank more universes than can be enumerated.' },
     priorities: [
       { axis: 'speed', category: 'performance', label: 'Speed', weight: 2 },
-      { axis: 'safety', category: 'correctness-safety', label: 'Safety', weight: 1 },
+      { axis: 'safety', category: 'correctness', label: 'Safety', weight: 1 },
     ],
     decisions: Array.from({ length: count }, (_, d) => ({
       id: `d${d}`,

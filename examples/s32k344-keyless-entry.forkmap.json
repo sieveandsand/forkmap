@@ -8,10 +8,10 @@
   },
   "priorities": [
     {
-      "axis": "correctness-safety",
-      "label": "Correctness and safety",
+      "axis": "correctness",
+      "label": "Correctness",
       "weight": 5,
-      "category": "correctness-safety"
+      "category": "correctness"
     },
     {
       "axis": "unlock-latency",
@@ -27,10 +27,10 @@
       "category": "operability"
     },
     {
-      "axis": "delivery-effort",
-      "label": "Delivery effort",
+      "axis": "effort",
+      "label": "Effort",
       "weight": 2,
-      "category": "delivery-effort"
+      "category": "effort"
     },
     {
       "axis": "risk",
@@ -42,13 +42,13 @@
       "axis": "power",
       "label": "Power budget",
       "weight": 5,
-      "category": "resource-footprint"
+      "category": "resource"
     },
     {
       "axis": "flash-ram",
       "label": "Flash / RAM",
       "weight": 3,
-      "category": "resource-footprint"
+      "category": "resource"
     },
     {
       "axis": "determinism",
@@ -60,7 +60,7 @@
       "axis": "unit-cost",
       "label": "Volume unit cost",
       "weight": 2,
-      "category": "resource-footprint"
+      "category": "resource"
     },
     {
       "axis": "certification",
@@ -92,7 +92,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 2,
               "claim": "A conventional fob path limits phone ecosystem integration.",
               "evidence": [
@@ -140,7 +140,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Authenticated ranging supplies proximity evidence beyond BLE signal strength.",
               "evidence": [
@@ -157,7 +157,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Phone interoperability, credential lifecycle and radio firmware add integration work.",
               "evidence": [
@@ -330,7 +330,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Multiple observation locations support inside/outside discrimination; vehicle calibration is still required.",
               "evidence": [
@@ -409,7 +409,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Secure ranging provides a stronger proximity input.",
               "evidence": [
@@ -426,7 +426,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Session binding, calibration, error handling and adversarial tests remain application work.",
               "evidence": [
@@ -446,7 +446,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 1,
               "claim": "An explicit-intent path is feasible without UWB on the LF-only architecture.",
               "evidence": [
@@ -477,7 +477,7 @@
           "status": "pruned",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 2,
               "claim": "Signal-strength thresholds are easy to prototype.",
               "evidence": [
@@ -602,7 +602,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "HSE-backed services reduce exposure of key material to application code.",
               "evidence": [
@@ -619,7 +619,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Provisioning, debug lockdown, authenticated updates and recovery need production procedures.",
               "evidence": [
@@ -703,7 +703,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "DMA ownership, retry rules, firmware compatibility and wake sequencing need integration.",
               "evidence": [
@@ -925,7 +925,7 @@
           "status": "candidate",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 1,
               "claim": "A periodic schedule is straightforward to instrument.",
               "evidence": [
@@ -1025,7 +1025,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": 2,
               "claim": "A focused implementation reduces platform integration work.",
               "evidence": [
@@ -1109,7 +1109,7 @@
           "status": "recommended",
           "tradeoffs": [
             {
-              "axis": "correctness-safety",
+              "axis": "correctness",
               "score": 2,
               "claim": "Local interlocks can reject stale or unsafe requests even when a radio task fails.",
               "evidence": [
@@ -1120,7 +1120,7 @@
               ]
             },
             {
-              "axis": "delivery-effort",
+              "axis": "effort",
               "score": -1,
               "claim": "Fault injection, independence analysis and emergency-egress behavior must be validated.",
               "evidence": [

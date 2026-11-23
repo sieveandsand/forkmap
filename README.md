@@ -89,7 +89,7 @@ errors point at the exact item, for example
   "priorities": [
     {
       "axis": "correctness",
-      "category": "correctness-safety",
+      "category": "correctness",
       "label": "Edit correctness",
       "weight": 5,
     },
@@ -134,14 +134,14 @@ Scores run from -2 to +2 per priority axis.
 
 ## Priority categories
 
-The six universal categories are **correctness and safety**, **performance**,
-**resource footprint**, **operability**, **delivery effort**, and **risk**. The core exports
+The six universal categories are **correctness**, **performance**,
+**resource**, **operability**, **effort**, and **risk**. The core exports
 `CORE_CATEGORIES` and `axisCatalog()`; the catalog supplies these labels and mappings without
 weights or automatic priorities. A universal category used directly as an axis maps to itself.
 
 Project-specific priorities keep their own names and explicitly map to one of the six categories,
 regardless of project domain. For example, both a request latency and a wake-to-unlock priority
-map to performance; buffer memory and energy demand map to resource footprint. These labels are
+map to performance; buffer memory and energy demand map to resource. These labels are
 project axes, not replacement categories:
 
 ```json
@@ -172,7 +172,7 @@ per-option checks, **not accumulated system totals**: two decisions can each sat
 limit without proving that their combined application fits in 1 MiB. Categories do not imply units.
 Memory allocations, elapsed time, and other supported quantities
 use the same mechanism in any project; a budget never needs a domain selector. The `axis` must
-name a selected priority, for example `buffer-memory` mapped to `resource-footprint`.
+name a selected priority, for example `buffer-memory` mapped to `resource`.
 Use a metric ID for one precisely scoped quantity and record its conditions and source in the
 budget description and measurement evidence. Use different metric IDs for different conditions.
 

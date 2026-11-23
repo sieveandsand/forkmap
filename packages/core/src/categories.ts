@@ -1,19 +1,19 @@
 /** Universal categories for every project. No weights are implied. */
 export const CORE_CATEGORY_IDS = [
-  'correctness-safety',
+  'correctness',
   'performance',
-  'resource-footprint',
+  'resource',
   'operability',
-  'delivery-effort',
+  'effort',
   'risk',
 ] as const;
 export type CoreCategory = (typeof CORE_CATEGORY_IDS)[number];
 export const CORE_CATEGORIES: Record<CoreCategory, string> = {
-  'correctness-safety': 'Correctness and safety',
+  correctness: 'Correctness',
   performance: 'Performance',
-  'resource-footprint': 'Resource footprint',
+  resource: 'Resource',
   operability: 'Operability',
-  'delivery-effort': 'Delivery effort',
+  effort: 'Effort',
   risk: 'Risk',
 };
 /** Universal axes are optional defaults; projects may name their own mapped axes. */

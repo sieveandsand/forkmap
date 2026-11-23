@@ -59,9 +59,10 @@ Two example graphs ship in [`examples/`](examples):
 - The recommended universe is highlighted. Click options to build your own; the rest of the
   universe re-solves around your picks. Conflicting picks or an exhausted solver budget can leave
   a result marked inconsistent.
-- The detail panel shows an option's tradeoffs with evidence, production concerns (failure modes,
-  operations, security, migration), constraints and fidelity. Decisions show an options-by-priority
-  matrix.
+- The detail panel groups an option's tradeoffs into collapsible universal-category outlines,
+  with score previews on category rows and evidence beneath each claim. It also shows production
+  concerns (failure modes, operations, security, migration), constraints and fidelity. Decisions
+  show an options-by-priority matrix.
 - Clickable local evidence opens beside the graph without closing the option detail. Reasoning
   expands into its structured argument, local documents show their authored content, and
   repository evidence shows a local file or links to its exact remote location. Web documents open
@@ -195,11 +196,13 @@ into categories.
 
 Category mappings organize meaning; they do not add another scoring term or change weights.
 Repository/model-generated axes and slider presets are separate future work.
-The viewer labels rows with project priorities only. The feature overview lists each used
-universal category once, in the fixed order above, with its priorities and weights beneath it (a
-category's only priority, named after the category, shows just its weight); the current-universe
-summary, priority list, option tradeoffs, and comparison rows show the category as a tooltip.
-Scores summarize authored -2 to +2 tradeoff judgments per axis; they do not sum memory, time,
+The viewer labels rows with project priorities. Option tradeoffs are grouped under collapsible
+universal-category headings in the fixed order above; the first used category starts open, and
+small score dots preview each priority on category rows. The feature overview lists each used
+category once with its priorities and weights beneath it (a category's only priority, named after
+the category, shows just its weight); the current-universe summary, priority list, and comparison
+rows show the category as a tooltip. Scores summarize authored -2 to +2 tradeoff judgments per
+axis; they do not sum memory, time,
 energy, or other incomparable quantities. There is no category-level aggregate score.
 Quantitative hard limits are checked separately.
 

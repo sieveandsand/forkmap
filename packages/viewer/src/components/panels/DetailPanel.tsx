@@ -10,6 +10,7 @@ import {
   type Evidence,
   type GraphIndex,
   type Option,
+  type Priority,
 } from '@forkmap/core';
 import {
   ArrowRightLeft,
@@ -32,8 +33,10 @@ import {
 } from 'lucide-react';
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type CSSProperties,
@@ -52,6 +55,12 @@ import {
 } from '../../model/format';
 import { categoryTitle, ownLabel, prioritiesByCategory } from '../../model/categories';
 import { canOpenEvidence } from '../../model/evidence';
+import {
+  categoryOutlineReducer,
+  initialCategoryOutline,
+  tradeoffsByCategory,
+  type CategoryTradeoffs,
+} from '../../model/tradeoffs';
 import { useViewer } from '../../state/store';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
@@ -89,16 +98,29 @@ function OptionLink({ id }: { id: string }) {
   );
 }
 
-function EvidenceChip({ evidence }: { evidence: Evidence }) {
+function EvidenceChip({
+  evidence,
+  collapsible = false,
+}: {
+  evidence: Evidence;
+  collapsible?: boolean;
+}) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const Icon = EVIDENCE_ICON[evidence.kind];
   const openEvidence = useViewer((s) => s.openEvidence);
   const active = useViewer((s) => s.evidence === evidence);
   const openable = canOpenEvidence(evidence);
+  const hasLongRef = evidence.ref.length > 64;
+  const showDetails = !collapsible || detailsOpen;
   const content = (
     <>
       <Icon size={12} aria-hidden />
       <span className="evidence-kind">{EVIDENCE_LABEL[evidence.kind]}</span>
-      <span className="evidence-ref">{evidence.ref}</span>
+      <span
+        className={`evidence-ref${collapsible && hasLongRef && !detailsOpen ? ' evidence-ref-clamped' : ''}`}
+      >
+        {evidence.ref}
+      </span>
       {evidence.url ? <ExternalLink size={11} aria-hidden /> : null}
     </>
   );
@@ -127,7 +149,17 @@ function EvidenceChip({ evidence }: { evidence: Evidence }) {
       ) : (
         <span className={`evidence-chip kind-${evidence.kind}`}>{content}</span>
       )}
-      {evidence.note ? <span className="evidence-note">{evidence.note}</span> : null}
+      {collapsible && (evidence.note || hasLongRef) ? (
+        <button
+          type="button"
+          className="evidence-toggle"
+          aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen((open) => !open)}
+        >
+          {detailsOpen ? 'Hide details' : evidence.note ? 'Full evidence' : 'Full reference'}
+        </button>
+      ) : null}
+      {evidence.note && showDetails ? <span className="evidence-note">{evidence.note}</span> : null}
       {evidence.measurements?.length ? (
         <span className="measurements">
           {evidence.measurements.map((m) => (
@@ -149,19 +181,138 @@ function Section({
   title,
   count,
   children,
+  action,
 }: {
   title: string;
   count?: number;
   children: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <section className="panel-section">
-      <h3>
+      <h3 className={action ? 'has-action' : undefined}>
         {title}
         {count !== undefined ? <span className="count">{count}</span> : null}
+        {action ? <span className="panel-section-action">{action}</span> : null}
       </h3>
       {children}
     </section>
+  );
+}
+
+function TradeoffsSection({
+  groups,
+  count,
+  silentAxes,
+}: {
+  groups: readonly CategoryTradeoffs[];
+  count: number;
+  silentAxes: readonly Priority[];
+}) {
+  const outlineId = useId();
+  const categories = groups.map((group) => group.category);
+  const [openCategories, dispatch] = useReducer(
+    categoryOutlineReducer,
+    categories,
+    initialCategoryOutline,
+  );
+  const allOpen =
+    categories.length > 0 && categories.every((category) => openCategories.includes(category));
+
+  return (
+    <Section
+      title="Tradeoffs"
+      count={count}
+      action={
+        categories.length ? (
+          <button
+            type="button"
+            className="panel-section-action-button"
+            aria-expanded={allOpen}
+            aria-controls={outlineId}
+            onClick={() => dispatch({ type: 'set-all', categories, open: !allOpen })}
+          >
+            {allOpen ? 'Collapse categories' : 'Expand categories'}
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="tradeoff-category-outline" id={outlineId}>
+        {groups.map((group) => (
+          <details
+            key={group.category}
+            className="tradeoff-category"
+            open={openCategories.includes(group.category)}
+            onToggle={(event) =>
+              dispatch({
+                type: 'set',
+                category: group.category,
+                open: event.currentTarget.open,
+              })
+            }
+          >
+            <summary className="tradeoff-category-summary">
+              <ChevronRight className="tradeoff-category-chevron" size={12} aria-hidden />
+              <h4>{group.label}</h4>
+              <span className="count">{group.rows.length}</span>
+              <span className="tradeoff-score-dots" aria-hidden="true">
+                {group.rows.map(({ priority, tradeoff }) => (
+                  <span
+                    key={priority.axis}
+                    className={`tradeoff-score-dot ${tradeoff.score > 0 ? 'is-pos' : tradeoff.score < 0 ? 'is-neg' : 'is-zero'}`}
+                    title={`${priority.label} ${formatScore(tradeoff.score)}`}
+                  />
+                ))}
+              </span>
+            </summary>
+            <ul className="tradeoff-category-rows">
+              {group.rows.map(({ priority, tradeoff }) => {
+                const label = ownLabel(group, priority);
+                return (
+                  <li key={priority.axis} className="tradeoff">
+                    <div className="tradeoff-head">
+                      <span
+                        className={`tradeoff-axis${label ? '' : ' is-inherited'}`}
+                        title={categoryTitle(priority.category)}
+                      >
+                        {label ?? priority.label}
+                      </span>
+                      <span className="tradeoff-weight" title="Priority weight">
+                        ×{priority.weight}
+                      </span>
+                      <ScoreBar
+                        value={tradeoff.score}
+                        label={`${priority.label} ${tradeoff.score}`}
+                      />
+                      <span
+                        className={`tradeoff-score ${tradeoff.score > 0 ? 'is-pos' : tradeoff.score < 0 ? 'is-neg' : ''}`}
+                      >
+                        {formatScore(tradeoff.score)}
+                      </span>
+                    </div>
+                    <p className="tradeoff-claim">{tradeoff.claim}</p>
+                    <div className="evidence-list">
+                      {tradeoff.evidence.map((evidence, i) => (
+                        <EvidenceChip
+                          key={`${evidence.ref}-${i}`}
+                          evidence={evidence}
+                          collapsible
+                        />
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        ))}
+      </div>
+      {silentAxes.length ? (
+        <p className="muted small">
+          No claim on {silentAxes.map((p) => p.label).join(', ')} (scored neutral).
+        </p>
+      ) : null}
+    </Section>
   );
 }
 
@@ -213,12 +364,8 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
     kind,
     items: option.concerns?.[kind] ?? [],
   })).filter((group) => group.items.length > 0);
-  const tradeoffs = priorities
-    .map((priority) => ({
-      priority,
-      tradeoff: option.tradeoffs.find((t) => t.axis === priority.axis),
-    }))
-    .filter((row) => row.tradeoff !== undefined);
+  const tradeoffGroups = tradeoffsByCategory(priorities, option.tradeoffs);
+  const tradeoffCount = tradeoffGroups.reduce((total, group) => total + group.rows.length, 0);
   const silentAxes = priorities.filter((p) => !option.tradeoffs.some((t) => t.axis === p.axis));
   const score = optionScore(index, option);
 
@@ -301,41 +448,12 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
           </p>
         </Section>
       ) : null}
-      <Section title="Tradeoffs" count={tradeoffs.length}>
-        <ul className="tradeoff-list">
-          {tradeoffs.map(({ priority, tradeoff }) =>
-            tradeoff ? (
-              <li key={priority.axis} className="tradeoff">
-                <div className="tradeoff-head">
-                  <span className="tradeoff-axis" title={categoryTitle(priority.category)}>
-                    {priority.label}
-                  </span>
-                  <span className="tradeoff-weight" title="Priority weight">
-                    ×{priority.weight}
-                  </span>
-                  <ScoreBar value={tradeoff.score} label={`${priority.label} ${tradeoff.score}`} />
-                  <span
-                    className={`tradeoff-score ${tradeoff.score > 0 ? 'is-pos' : tradeoff.score < 0 ? 'is-neg' : ''}`}
-                  >
-                    {formatScore(tradeoff.score)}
-                  </span>
-                </div>
-                <p className="tradeoff-claim">{tradeoff.claim}</p>
-                <div className="evidence-list">
-                  {tradeoff.evidence.map((evidence, i) => (
-                    <EvidenceChip key={`${evidence.ref}-${i}`} evidence={evidence} />
-                  ))}
-                </div>
-              </li>
-            ) : null,
-          )}
-        </ul>
-        {silentAxes.length ? (
-          <p className="muted small">
-            No claim on {silentAxes.map((p) => p.label).join(', ')} (scored neutral).
-          </p>
-        ) : null}
-      </Section>
+      <TradeoffsSection
+        key={option.id}
+        groups={tradeoffGroups}
+        count={tradeoffCount}
+        silentAxes={silentAxes}
+      />
 
       {concerns.length ? (
         <Section title="Production concerns">

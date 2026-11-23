@@ -617,6 +617,7 @@
 
 .panel {
   grid-area: panel;
+  container-type: inline-size;
 }
 
 .evidence-pane {
@@ -739,18 +740,125 @@
   margin-bottom: 10px;
 }
 
+.panel-section h3.has-action {
+  display: flex;
+  align-items: center;
+}
+
+.panel-section-action {
+  margin-left: auto;
+}
+
+.panel-section-action-button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 520;
+}
+
+.panel-section-action-button:hover {
+  text-decoration: underline;
+}
+
 .panel-section > p + p,
 .panel-section > ul + p {
   margin-top: 8px;
 }
 
-.tradeoff-list {
+.tradeoff-category-outline {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  margin: 0;
-  padding: 0;
+  gap: 8px;
+}
+
+.tradeoff-category-outline + p {
+  margin-top: 12px;
+}
+
+.tradeoff-category {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.tradeoff-category[open] {
+  border-color: var(--border-2);
+}
+
+.tradeoff-category-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  cursor: pointer;
   list-style: none;
+  user-select: none;
+}
+
+.tradeoff-category-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tradeoff-category-summary h4 {
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.tradeoff-category-summary .count {
+  margin: 0;
+}
+
+.tradeoff-category-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--dur-fast) ease;
+}
+
+.tradeoff-category[open] .tradeoff-category-chevron {
+  transform: rotate(90deg);
+}
+
+.tradeoff-score-dots {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.tradeoff-score-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.tradeoff-score-dot.is-pos {
+  background: var(--good);
+}
+
+.tradeoff-score-dot.is-neg {
+  background: var(--bad);
+}
+
+.tradeoff-score-dot.is-zero {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.tradeoff-category-rows {
+  margin: 0;
+  padding: 0 10px;
+  list-style: none;
+}
+
+.tradeoff-category-rows .tradeoff {
+  padding: 10px 0;
+}
+
+.tradeoff-category-rows .tradeoff + .tradeoff {
+  border-top: 1px solid var(--border);
 }
 
 .tradeoff {
@@ -769,6 +877,11 @@
 .tradeoff-axis {
   font-size: 12.5px;
   font-weight: 600;
+}
+
+.tradeoff-axis.is-inherited {
+  color: var(--text-2);
+  font-weight: 520;
 }
 
 .tradeoff-weight {
@@ -848,6 +961,28 @@ button.evidence-chip.is-active {
 .evidence-ref {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.evidence-ref-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.evidence-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 520;
+}
+
+.evidence-toggle:hover {
+  text-decoration: underline;
 }
 
 .evidence-chip.kind-spike .evidence-kind,
@@ -954,6 +1089,49 @@ button.evidence-chip.is-active {
   padding: 1px 12px;
   color: var(--text);
   white-space: pre;
+}
+
+@container (max-width: 340px) {
+  .tradeoff-head {
+    grid-template-columns: minmax(0, 1fr) auto 52px 20px;
+    gap: 6px;
+  }
+
+  .tradeoff-head .score-bar {
+    width: 52px;
+  }
+
+  .tradeoff-axis {
+    font-size: 12px;
+  }
+
+  .tradeoff-category .evidence-chip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    font-size: 10.5px;
+  }
+
+  .tradeoff-category .evidence-chip > svg:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .tradeoff-category .evidence-chip .evidence-kind {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .tradeoff-category .evidence-chip > svg:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .tradeoff-category .evidence-chip .evidence-ref {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 2px;
+  }
 }
 
 .concerns {

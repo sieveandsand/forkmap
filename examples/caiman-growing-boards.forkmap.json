@@ -290,7 +290,15 @@
                 }
               ]
             }
-          ]
+          ],
+          "concerns": {
+            "failureModes": [
+              "A project stays on an older board snapshot after a correction until someone explicitly re-adopts it."
+            ],
+            "operations": [
+              "Re-adopt a new board revision in each affected project; the existing digest pin does not follow the board head."
+            ]
+          }
         },
         {
           "id": "d1-track-across",

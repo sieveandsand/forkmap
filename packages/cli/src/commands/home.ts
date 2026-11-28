@@ -1,5 +1,11 @@
 import { DESCRIPTION, type CommandContext } from '../command.js';
-import { discoverGraphs, GRAPH_SUFFIX, rawTitle, SCAN_LIMIT } from '../discover.js';
+import {
+  discoverGraphs,
+  enclosingRepository,
+  GRAPH_SUFFIX,
+  rawTitle,
+  SCAN_LIMIT,
+} from '../discover.js';
 import { loadGraphFile } from '../load-graph.js';
 import { issueSummary } from '../summary.js';
 import { blocks, collapseHome, displayPath, helpBlock, toon } from '../toon.js';
@@ -9,18 +15,35 @@ export const HOME_LIMIT = 100;
 
 /** The next steps the home view suggests; the skill repeats them. */
 export const HOME_HELP = [
-  "Run `forkmap show <file>` for a graph's decisions and recommended universe",
   "Run `forkmap validate <file>` to list a graph's errors and warnings",
   'Run `forkmap open <file>` to explore a graph in the browser viewer',
 ];
 
+/** Suggested when no graph is listed, for graph files discovery does not find. */
+const PATH_HELP = [
+  'Run `forkmap validate <path>` to check a graph file with another name',
+  'Run `forkmap open <path>` to explore a graph file in the browser viewer',
+];
+
 /**
  * Running `forkmap` with no arguments: identify the tool, then list the graph files under the
- * current directory. This is also what the session-start hooks inject as ambient context, so it
- * stays cheap (validation only, no ranking) and small.
+ * current directory when it is inside a git repository. This is also what the session-start
+ * hooks inject as ambient context, so it stays cheap (validation only, no ranking) and small, and
+ * never scans outside a repository such as the home directory.
  */
 export async function home({ io, cwd, bin, homeDir }: CommandContext): Promise<number> {
   const header = toon({ bin: collapseHome(bin, homeDir), description: DESCRIPTION });
+  const where = collapseHome(cwd, homeDir);
+  if ((await enclosingRepository(cwd, homeDir)) === null) {
+    io.out(
+      blocks(
+        header,
+        toon({ graphs: `0 forkmap graphs listed: ${where} is not inside a git repository` }),
+        helpBlock(['Run `forkmap` from inside a git repository to list its graphs', ...PATH_HELP]),
+      ),
+    );
+    return 0;
+  }
   const { files, incomplete } = await discoverGraphs(cwd);
   const listed = files.slice(0, HOME_LIMIT);
   const rows = await Promise.all(
@@ -47,26 +70,11 @@ export async function home({ io, cwd, bin, homeDir }: CommandContext): Promise<n
   }
 
   if (rows.length === 0) {
-    const graphs = `0 forkmap graphs (*${GRAPH_SUFFIX}) found under ${collapseHome(cwd, homeDir)}`;
-    io.out(
-      blocks(
-        header,
-        toon({ ...notes, graphs }),
-        helpBlock([
-          'Run `forkmap validate <path>` to check a graph file with another name',
-          'Run `forkmap open <path>` to explore a graph file in the browser viewer',
-          ...scopeHelp,
-        ]),
-      ),
-    );
+    const graphs = `0 forkmap graphs (*${GRAPH_SUFFIX}) found under ${where}`;
+    io.out(blocks(header, toon({ ...notes, graphs }), helpBlock([...PATH_HELP, ...scopeHelp])));
     return 0;
   }
 
-  // An invalid graph makes validation the most likely next step.
-  const [show, validate, open] = HOME_HELP as [string, string, string];
-  const next = rows.some((row) => row.status === 'invalid')
-    ? [validate, show, open]
-    : [show, validate, open];
-  io.out(blocks(header, toon({ ...notes, graphs: rows }), helpBlock([...next, ...scopeHelp])));
+  io.out(blocks(header, toon({ ...notes, graphs: rows }), helpBlock([...HOME_HELP, ...scopeHelp])));
   return 0;
 }

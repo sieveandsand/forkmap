@@ -2,7 +2,7 @@ import type { Io } from './io.js';
 
 /** One sentence that identifies the tool in the home view, the help and the skill. */
 export const DESCRIPTION =
-  "Explore a feature's implementation approaches as a graph of parallel universes with grounded tradeoffs: list, inspect, validate and open forkmap graphs (*.forkmap.json).";
+  "Explore a feature's implementation approaches as a graph of parallel universes with grounded tradeoffs: list, validate and open forkmap graphs (*.forkmap.json).";
 
 export interface FlagSpec {
   /** Long name without the leading dashes, such as `port` or `no-open`. */

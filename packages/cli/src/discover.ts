@@ -1,5 +1,5 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
+import { dirname, join, sep } from 'node:path';
 
 /** Graph files are found by name; any other file can still be passed to a command directly. */
 export const GRAPH_SUFFIX = '.forkmap.json';
@@ -14,6 +14,24 @@ export interface Discovery {
   files: string[];
   /** The scan stopped at {@link SCAN_LIMIT} directories, so deeper graphs may be missing. */
   incomplete: boolean;
+}
+
+/**
+ * The root of the git repository that encloses `dir`, or null when there is none. The home
+ * directory, its ancestors and the filesystem root never count, so discovery cannot crawl them.
+ */
+export async function enclosingRepository(dir: string, home: string): Promise<string | null> {
+  for (let current = dir; ; current = dirname(current)) {
+    if (current === dirname(current) || current === home || home.startsWith(current + sep)) {
+      return null;
+    }
+    try {
+      await access(join(current, '.git'));
+      return current;
+    } catch {
+      // Not a repository root; keep walking up.
+    }
+  }
 }
 
 /**

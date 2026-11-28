@@ -1,11 +1,18 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { discoverGraphs } from '../src/discover.js';
 import { caiman, forkmap, keyless, tempDir } from './helpers.js';
 
-function project() {
+/** A fresh git repository: discovery only scans inside one. */
+function repository() {
   const dir = tempDir();
+  mkdirSync(join(dir, '.git'));
+  return dir;
+}
+
+function project() {
+  const dir = repository();
   mkdirSync(join(dir, 'graphs', 'nested'), { recursive: true });
   mkdirSync(join(dir, 'node_modules', 'pkg'), { recursive: true });
   mkdirSync(join(dir, '.cache'), { recursive: true });
@@ -46,25 +53,78 @@ describe('forkmap (home view)', () => {
         issues: 'none',
       },
     ]);
-    // An invalid graph puts validation first.
     expect(output.help).toEqual([
       "Run `forkmap validate <file>` to list a graph's errors and warnings",
-      "Run `forkmap show <file>` for a graph's decisions and recommended universe",
       'Run `forkmap open <file>` to explore a graph in the browser viewer',
     ]);
   });
 
-  it('collapses the home directory in the executable path', async () => {
-    const result = await forkmap([], {
-      bin: '/home/me/.local/bin/forkmap',
-      cwd: tempDir(),
-      homeDir: '/home/me',
+  it('lists the graphs under a subdirectory of the repository', async () => {
+    const dir = project();
+    const result = await forkmap([], { cwd: join(dir, 'graphs', 'nested'), homeDir: '/nowhere' });
+    expect(result.code).toBe(0);
+    expect(result.toon().graphs).toEqual([
+      {
+        file: 'boards.forkmap.json',
+        title: 'Caiman · Growing boards',
+        status: 'valid',
+        issues: 'none',
+      },
+    ]);
+  });
+
+  /** A directory that holds a graph the home view must not list. */
+  function withGraph(dir: string): string {
+    writeFileSync(join(dir, 'skipped.forkmap.json'), readFileSync(caiman));
+    return dir;
+  }
+
+  it.each([
+    [
+      'outside a git repository',
+      () => {
+        const cwd = withGraph(tempDir());
+        return { cwd, homeDir: '/nowhere', where: cwd };
+      },
+    ],
+    [
+      'in the home directory, even when it is a repository',
+      () => {
+        const homeDir = withGraph(repository());
+        return { cwd: homeDir, homeDir, where: '~' };
+      },
+    ],
+    [
+      'below a home directory that is a repository',
+      () => {
+        const homeDir = repository();
+        mkdirSync(join(homeDir, 'notes'));
+        return { cwd: withGraph(join(homeDir, 'notes')), homeDir, where: '~/notes' };
+      },
+    ],
+    [
+      'at the filesystem root',
+      () => {
+        const cwd = parse(tempDir()).root;
+        return { cwd, homeDir: '/nowhere', where: cwd };
+      },
+    ],
+  ])('does not scan %s', async (_, place) => {
+    const { cwd, homeDir, where } = place();
+    const result = await forkmap([], { cwd, homeDir });
+    expect(result.code).toBe(0);
+    expect(result.toon()).toMatchObject({
+      graphs: `0 forkmap graphs listed: ${where} is not inside a git repository`,
+      help: [
+        'Run `forkmap` from inside a git repository to list its graphs',
+        'Run `forkmap validate <path>` to check a graph file with another name',
+        'Run `forkmap open <path>` to explore a graph file in the browser viewer',
+      ],
     });
-    expect(result.text).toMatch(/^bin: ~\/\.local\/bin\/forkmap\n/);
   });
 
   it('says definitively when there are no graphs', async () => {
-    const dir = tempDir();
+    const dir = repository();
     writeFileSync(join(dir, 'graph.json'), readFileSync(caiman));
     const result = await forkmap([], { cwd: dir });
     expect(result.code).toBe(0);

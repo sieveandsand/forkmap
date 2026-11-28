@@ -1,11 +1,6 @@
 import { accessSync, constants, existsSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
-import {
-  AxiError,
-  installSessionStartHooks,
-  sessionStartHookStatus,
-  type SessionStartHookScope,
-} from 'axi-sdk-js';
+import { delimiter, join, resolve } from 'node:path';
+import { AxiError, installSessionStartHooks, sessionStartHookStatus } from 'axi-sdk-js';
 import { USAGE } from '../args.js';
 import type { CommandSpec } from '../command.js';
 import { blocks, displayPath, helpBlock, shellArg, toon } from '../toon.js';
@@ -17,6 +12,17 @@ const AGENTS = 'Claude Code, Codex and OpenCode';
 
 function readOrNull(path: string): string | null {
   return existsSync(path) ? readFileSync(path, 'utf8') : null;
+}
+
+/** Whether a `forkmap` on PATH runs `path`, so the hooks can use the bare name. */
+function onPath(path: string): boolean {
+  return (process.env.PATH ?? '').split(delimiter).some((dir) => {
+    try {
+      return dir !== '' && realpathSync(join(dir, MARKER)) === path;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** The built entry point the hooks will run, checked before any agent config is touched. */
@@ -40,37 +46,37 @@ function entryPoint(bin: string): string {
         `Run \`chmod +x ${shellArg(path)}\` (or \`pnpm build\`), then rerun \`forkmap setup hooks\``,
       ]);
     }
+    if (shellArg(path) !== path && !onPath(path)) {
+      throw new AxiError(
+        `The CLI entry point path needs shell quoting, which hook commands do not get: ${path}`,
+        'SETUP_ERROR',
+        [
+          `Put it on your PATH as \`forkmap\`, for example \`ln -s ${shellArg(path)} ~/.local/bin/forkmap\`, then rerun \`forkmap setup hooks\``,
+        ],
+      );
+    }
   }
   return path;
 }
 
 export const setupCommand: CommandSpec = {
   name: 'setup',
-  usage: 'forkmap setup hooks [--project]',
+  usage: 'forkmap setup hooks',
   summary: `Install or repair session-start hooks that show forkmap's home view to ${AGENTS}`,
   args: [{ name: 'target', description: 'what to set up; only `hooks` is supported' }],
-  flags: [
-    {
-      name: 'project',
-      description:
-        "install into this directory's .claude, .codex and .opencode config (default: your user config)",
-    },
-  ],
-  examples: ['forkmap setup hooks', 'forkmap setup hooks --project'],
-  run: async ({ positionals, flags }, { io, cwd, bin, homeDir }) => {
+  flags: [],
+  examples: ['forkmap setup hooks'],
+  run: async ({ positionals }, { io, cwd, bin, homeDir }) => {
     const [target] = positionals;
     if (target !== 'hooks') {
       throw new AxiError(`Unknown setup target: ${target}`, USAGE, [
         'Run `forkmap setup hooks` to install session-start hooks',
       ]);
     }
-    const scope: SessionStartHookScope = flags.has('project') ? 'project' : 'user';
     const options = {
       marker: MARKER,
       execPath: entryPoint(bin),
       binaryNames: [MARKER],
-      scope,
-      projectDir: cwd,
       homeDir,
     };
 
@@ -94,7 +100,7 @@ export const setupCommand: CommandSpec = {
       io.out(
         blocks(
           toon({
-            hooks: { status: 'partial', scope, agents: AGENTS, updated },
+            hooks: { status: 'partial', agents: AGENTS, updated },
             failures: (failures.length > 0 ? failures : ['a hook was not written']).map(
               (message) => ({ message }),
             ),
@@ -105,12 +111,12 @@ export const setupCommand: CommandSpec = {
       return 1;
     }
     if (updated.length === 0) {
-      io.out(toon({ hooks: { status: 'already installed (no-op)', scope, agents: AGENTS } }));
+      io.out(toon({ hooks: { status: 'already installed (no-op)', agents: AGENTS } }));
       return 0;
     }
     io.out(
       blocks(
-        toon({ hooks: { status: 'installed', scope, agents: AGENTS, updated } }),
+        toon({ hooks: { status: 'installed', agents: AGENTS, updated } }),
         helpBlock([
           "Restart your agent session to see forkmap's home view as ambient context",
           'Run `forkmap` to preview what the hook shows in this directory',

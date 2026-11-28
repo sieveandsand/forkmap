@@ -3,10 +3,8 @@ import {
   indexGraph,
   rankUniverses,
   type ForkGraph,
-  type GraphIndex,
   type GraphIssue,
   type GraphPayload,
-  type Ranking,
 } from '@forkmap/core';
 import { style } from './io.js';
 import { plural, toon } from './toon.js';
@@ -24,28 +22,17 @@ export interface GraphStats {
   contenders: number;
 }
 
-export interface GraphAnalysis {
-  index: GraphIndex;
-  ranking: Ranking;
-  stats: GraphStats;
-}
-
-/** Index and rank a valid graph once; every command that reports counts shares this. */
-export function analyzeGraph(graph: ForkGraph): GraphAnalysis {
-  const index = indexGraph(graph);
-  const ranking = rankUniverses(index);
+/** Index and rank a valid graph for its counts; every command that reports counts shares this. */
+export function graphStats(graph: ForkGraph): GraphStats {
+  const ranking = rankUniverses(indexGraph(graph));
   return {
-    index,
-    ranking,
-    stats: {
-      decisions: graph.decisions.length,
-      options: graph.decisions.reduce((sum, d) => sum + d.options.length, 0),
-      universes: ranking.total,
-      universesTruncated: ranking.truncated,
-      rankedUniverses: ranking.universes.length,
-      rankingApproximate: ranking.approximate,
-      contenders: ranking.contenders,
-    },
+    decisions: graph.decisions.length,
+    options: graph.decisions.reduce((sum, d) => sum + d.options.length, 0),
+    universes: ranking.total,
+    universesTruncated: ranking.truncated,
+    rankedUniverses: ranking.universes.length,
+    rankingApproximate: ranking.approximate,
+    contenders: ranking.contenders,
   };
 }
 

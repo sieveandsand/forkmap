@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { CommandSpec } from '../command.js';
 import { loadGraphFile } from '../load-graph.js';
-import { analyzeGraph, errorsOf, isUnreadable, issueLists, statsFields } from '../summary.js';
+import { errorsOf, graphStats, isUnreadable, issueLists, statsFields } from '../summary.js';
 import { blocks, displayPath, helpBlock, shellArg, toon } from '../toon.js';
 
 export const validateCommand: CommandSpec = {
@@ -24,7 +24,7 @@ export const validateCommand: CommandSpec = {
   run: async ({ positionals, flags }, { io, cwd, homeDir }) => {
     const [graphPath = ''] = positionals;
     const payload = await loadGraphFile(resolve(cwd, graphPath));
-    const analysis = payload.status === 'ok' ? analyzeGraph(payload.graph) : undefined;
+    const stats = payload.status === 'ok' ? graphStats(payload.graph) : undefined;
     const code = payload.status === 'ok' ? 0 : 1;
 
     if (flags.has('json')) {
@@ -35,7 +35,7 @@ export const validateCommand: CommandSpec = {
             file: payload.source.path,
             errors: errorsOf(payload),
             warnings: payload.warnings,
-            ...(analysis ? { stats: analysis.stats } : {}),
+            ...(stats ? { stats } : {}),
           },
           null,
           2,
@@ -56,7 +56,6 @@ export const validateCommand: CommandSpec = {
     } else if (payload.status === 'invalid') {
       help.push(`Fix the errors above, then rerun \`forkmap validate ${arg}\``);
     } else {
-      help.push(`Run \`forkmap show ${arg}\` for its decisions and recommended universe`);
       help.push(`Run \`forkmap open ${arg}\` to explore it in the browser viewer`);
     }
     io.out(
@@ -67,7 +66,7 @@ export const validateCommand: CommandSpec = {
             status: payload.status === 'ok' ? 'valid' : 'invalid',
             errors: errorsOf(payload).length,
             warnings: payload.warnings.length,
-            ...(analysis ? statsFields(analysis.stats) : {}),
+            ...(stats ? statsFields(stats) : {}),
           },
         }),
         lists.text,

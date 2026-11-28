@@ -21,8 +21,8 @@ prompt for pros and cons one approach at a time:
 - **Fidelity rises where you look.** Every option records how well it is known: L0 sketch, L1
   grounded against the repo, L2 spiked with measured evidence, L3 built.
 
-This repository is the foundation: the graph model, an agent-ergonomic CLI that lists, inspects,
-validates and opens graphs, and the viewer itself. Generating graphs with a model, the MCP server,
+This repository is the foundation: the graph model, an agent-ergonomic CLI that lists, validates
+and opens graphs, and the viewer itself. Generating graphs with a model, the MCP server,
 spikes and decision records come next and build on the same pieces.
 
 ## Quickstart
@@ -40,10 +40,9 @@ whenever the graph file changes, so an agent can edit the JSON while you watch.
 
 ```sh
 pnpm forkmap                     # list the *.forkmap.json graphs in this repository
-pnpm forkmap show <graph.json> [--full] [--fields <a,b>]
 pnpm forkmap validate <graph.json> [--json] [--full]
 pnpm forkmap open <graph.json> [--port 4870] [--no-open] [--no-watch]
-pnpm forkmap setup hooks [--project]
+pnpm forkmap setup hooks
 ```
 
 `pnpm forkmap` runs from the repository root. To use forkmap in another directory, run
@@ -293,14 +292,10 @@ or guessing at flags.
 
 - **Content first.** `forkmap` with no arguments identifies itself (`bin`, `description`) and
   lists the `*.forkmap.json` files under the current directory as `file,title,status,issues`, or
-  says plainly that there are none. Discovery skips hidden directories and `node_modules` and
-  stops after 2,000 directories, saying so when it does. Graphs with other names still work when
-  passed to a command.
-- **`show <graph>`** summarizes one graph: feature, priorities, each decision with its option
-  count and the option the recommended universe takes (`inactive` when the decision does not
-  apply), and that universe's rank, contender status, weighted score and consistency. Text over
-  500 characters is cut with its full size and a `--full` hint; `--fields` adds `impact`,
-  `reversibility`, `question`, `whyItMatters` or `appliesWhen` to the decision rows.
+  says plainly that there are none. It only scans inside a git repository: outside one, and in
+  your home directory or the filesystem root, it says so instead of scanning. Discovery skips
+  hidden directories and `node_modules` and stops after 2,000 directories, saying so when it
+  does. Graphs with other names still work when passed to a command.
 - **`validate <graph>`** reports status, error and warning counts, and the graph's decision,
   option, universe and contender counts, then the issues themselves (the first 50 of each kind
   unless `--full`). `--json` prints the complete machine-readable result.
@@ -313,9 +308,9 @@ or guessing at flags.
   usage error. Unknown commands, unknown flags, missing values and wrong argument counts are
   rejected by name, with the command's valid flags and usage in the same response. Nothing
   prompts.
-- **Help.** `forkmap --help` lists the commands; `forkmap <command> --help` (or
-  `forkmap help <command>`) gives one command's arguments, flags with defaults, and examples.
-  `-v`, `-V` and `--version` print the bare version without loading the rest of the CLI.
+- **Help.** `forkmap --help` lists the commands; `forkmap <command> --help` (or `-h`) gives one
+  command's arguments, flags with defaults, and examples. `-v`, `-V` and `--version` print the
+  bare version without loading the rest of the CLI.
 
 ### Ambient context: session hook or skill
 
@@ -325,9 +320,10 @@ you only need one.
 - **Session hook (recommended).** `forkmap setup hooks` installs a session-start hook for Claude
   Code (`~/.claude/settings.json`), Codex (`~/.codex/hooks.json`, enabling hooks in
   `~/.codex/config.toml`) and OpenCode (`~/.config/opencode/plugins/`), so every session starts
-  with the graphs in its working directory. `--project` writes the Claude Code, Codex and
-  OpenCode files under the current directory instead. Run it from the built CLI; rerunning it is
-  a no-op, or repairs the hook's path if the checkout has moved.
+  with the graphs in its working directory when that is inside a git repository. Run it from the
+  built CLI; rerunning it is a no-op, or repairs the hook's path if the checkout has moved. If the
+  CLI's path contains spaces or other characters a shell would split, put it on your `PATH` as
+  `forkmap` first, so the hook runs the bare name.
 - **Skill.** [`skills/forkmap/SKILL.md`](skills/forkmap/SKILL.md) loads on demand in any agent
   that supports [Agent Skills](https://agentskills.io), for example with
   `npx skills add sieveandsand/forkmap --skill forkmap`. It holds no live state and is generated

@@ -5,19 +5,13 @@ import type { CommandContext, CommandSpec } from './command.js';
 import { home } from './commands/home.js';
 import { openCommand } from './commands/open.js';
 import { setupCommand } from './commands/setup.js';
-import { showCommand } from './commands/show.js';
 import { validateCommand } from './commands/validate.js';
 import { processIo, type Io } from './io.js';
 import { errorBlock } from './toon.js';
 import { VERSION } from './version.js';
 
 /** Every command, in help order. New commands (explore, mcp, …) register here. */
-export const COMMANDS: readonly CommandSpec[] = [
-  showCommand,
-  validateCommand,
-  openCommand,
-  setupCommand,
-];
+export const COMMANDS: readonly CommandSpec[] = [validateCommand, openCommand, setupCommand];
 
 const VERSION_FLAGS = new Set(['-v', '-V', '--version']);
 
@@ -26,15 +20,14 @@ export function topLevelHelp(): string {
   return [
     'usage: forkmap [command] [args] [flags]',
     `commands[${COMMANDS.length + 1}]:`,
-    `  ${'(none)'.padEnd(width)}  List the forkmap graphs under the current directory`,
+    `  ${'(none)'.padEnd(width)}  List the forkmap graphs under the current directory when it is in a git repository`,
     ...COMMANDS.map((command) => `  ${commandUsage(command).padEnd(width)}  ${command.summary}`),
     'flags:',
-    '  --help on any command (or `forkmap help <command>`), -v/-V/--version',
+    '  --help on any command, -v/-V/--version',
     'exit codes:',
     '  0 success, 1 the graph is invalid or the command failed, 2 usage error',
     'examples:',
     '  forkmap',
-    '  forkmap show examples/s32k344-keyless-entry.forkmap.json',
     '  forkmap validate graph.forkmap.json --json',
     '  forkmap open graph.forkmap.json --no-open',
     '  forkmap setup hooks',
@@ -73,15 +66,6 @@ async function dispatch(args: readonly string[], context: CommandContext): Promi
       'Run `forkmap <command> [args] [flags]`',
       `Move \`${first}\` after the command instead of before it`,
     ]);
-  }
-  if (first === 'help') {
-    if (rest.length > 1) {
-      throw new AxiError('`help` takes at most one command', USAGE, [
-        'Run `forkmap help <command>`',
-      ]);
-    }
-    context.io.out(rest[0] === undefined ? topLevelHelp() : commandHelp(findCommand(rest[0])));
-    return 0;
   }
   const command = findCommand(first);
   if (wantsHelp(rest)) {

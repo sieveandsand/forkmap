@@ -5,7 +5,7 @@ import type { CommandSpec } from '../command.js';
 import { style } from '../io.js';
 import { DEFAULT_PORT, startServer, type RunningServer } from '../server/server.js';
 import { resolveViewerDir } from '../server/viewer-assets.js';
-import { analyzeGraph, describeIssues, errorsOf, statsFields } from '../summary.js';
+import { describeIssues, errorsOf, graphStats, statsFields } from '../summary.js';
 import { blocks, displayPath, helpBlock, shellArg, toon } from '../toon.js';
 
 function parsePort(value: string): number {
@@ -126,7 +126,7 @@ export const openCommand: CommandSpec = {
             status: payload.status === 'ok' ? 'valid' : 'invalid',
             errors: errorsOf(payload).length,
             warnings: payload.warnings.length,
-            ...(payload.status === 'ok' ? statsFields(analyzeGraph(payload.graph).stats) : {}),
+            ...(payload.status === 'ok' ? statsFields(graphStats(payload.graph)) : {}),
             browser,
             watch: watch ? 'on' : 'off',
             ...(viewer.found

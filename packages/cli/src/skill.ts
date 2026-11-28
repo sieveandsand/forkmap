@@ -7,10 +7,9 @@ export const SKILL_PATH = 'skills/forkmap/SKILL.md';
 
 /** Trigger-shaped: what the agent is doing when it should load the skill. */
 export const SKILL_DESCRIPTION =
-  'Inspect, validate and open forkmap decision graphs (*.forkmap.json) with the forkmap CLI: ' +
-  'list the graphs in a repository, summarize decisions and the recommended universe, check a ' +
-  'graph after editing it, and serve it in the browser viewer. Use whenever a task creates, ' +
-  'edits, reviews or presents a forkmap graph.';
+  'Validate and open forkmap decision graphs (*.forkmap.json) with the forkmap CLI: list the ' +
+  'graphs in a repository, check a graph after editing it, and serve it in the browser viewer. ' +
+  'Use whenever a task creates, edits, reviews or presents a forkmap graph.';
 
 /** A YAML single-quoted scalar, the form Prettier keeps for this repository. */
 function yamlQuote(value: string): string {
@@ -36,13 +35,13 @@ ${DESCRIPTION}
 
 ## When to use
 
-Use forkmap whenever a task touches a forkmap graph: finding the graphs in a repository, reading
-a graph's decisions and recommended universe without loading the whole JSON, checking a graph
-after you edit it, or opening it in the viewer for a person to explore.
+Use forkmap whenever a task touches a forkmap graph: finding the graphs in a repository, checking
+a graph after you edit it, or opening it in the viewer for a person to explore.
 
 ## Commands
 
-Run \`forkmap\` with no arguments first: it lists the graph files under the current directory.
+Run \`forkmap\` with no arguments first: it lists the graph files under the current directory
+when that directory is inside a git repository.
 
 ${commands.join('\n')}
 

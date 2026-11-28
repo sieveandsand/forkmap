@@ -72,7 +72,7 @@ describe('forkmap open', () => {
     );
     expect(output.viewer).toMatchObject({ status: 'invalid', title: null, watch: 'off' });
     expect(output.viewer.errors).toBeGreaterThan(0);
-    expect(output.help[0]).toBe(
+    expect(output.help).toContain(
       'Run `forkmap validate bad.forkmap.json` to list the errors; the viewer shows them until the file is fixed',
     );
     expect(await stop()).toBe(0);

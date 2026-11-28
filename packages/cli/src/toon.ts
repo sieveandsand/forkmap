@@ -26,24 +26,6 @@ export function errorBlock(message: string, code: string, help: readonly string[
   return blocks(toon({ error: message, code }), helpBlock(help));
 }
 
-/** Long text fields are cut to this many characters unless `--full` is given. */
-export const TRUNCATE_AT = 500;
-
-export interface Truncated {
-  text: string;
-  truncated: boolean;
-}
-
-/** Cut long text to a preview that states the full size, so the agent knows what is missing. */
-export function truncate(text: string, full: boolean, limit = TRUNCATE_AT): Truncated {
-  const chars = [...text];
-  if (full || chars.length <= limit) return { text, truncated: false };
-  return {
-    text: `${chars.slice(0, limit).join('').trimEnd()}... (truncated, ${chars.length} chars total)`,
-    truncated: true,
-  };
-}
-
 /** Replace the home directory prefix with `~`. */
 export function collapseHome(path: string, home: string): string {
   if (path === home) return '~';
@@ -57,9 +39,11 @@ export function displayPath(path: string, cwd: string, home: string): string {
   return collapseHome(path, home);
 }
 
-/** Quote a path for a suggested shell command only when it needs it. */
+/** Quote a path for a suggested shell command only when it needs it, leaving `~/` expandable. */
 export function shellArg(value: string): string {
-  return /^[\w./~@%+=:,-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
+  if (/^[\w./~@%+=:,-]+$/.test(value)) return value;
+  const [prefix, rest] = value.startsWith('~/') ? ['~/', value.slice(2)] : ['', value];
+  return `${prefix}'${rest.replaceAll("'", "'\\''")}'`;
 }
 
 export function plural(count: number, noun: string): string {

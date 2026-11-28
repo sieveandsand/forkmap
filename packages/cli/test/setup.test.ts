@@ -1,20 +1,27 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forkmap, tempDir } from './helpers.js';
 
-/** A built-looking entry point and an empty home and project to install into. */
-function sandbox({ executable = true } = {}) {
+/** A built-looking entry point under `checkout` and an empty home and project to install into. */
+function sandbox({ executable = true, checkout = 'pkg' } = {}) {
   const root = tempDir();
-  const bin = join(root, 'pkg', 'dist', 'bin', 'forkmap.js');
-  mkdirSync(join(root, 'pkg', 'dist', 'bin'), { recursive: true });
+  const bin = join(root, checkout, 'dist', 'bin', 'forkmap.js');
+  mkdirSync(join(root, checkout, 'dist', 'bin'), { recursive: true });
   writeFileSync(bin, '#!/usr/bin/env node\n');
   if (executable) chmodSync(bin, 0o755);
   const homeDir = join(root, 'home');
   const project = join(root, 'project');
   mkdirSync(homeDir);
   mkdirSync(project);
-  return { bin, homeDir, project };
+  return { root, bin, homeDir, project };
 }
 
 function claudeHooks(path: string): string[] {
@@ -25,6 +32,10 @@ function claudeHooks(path: string): string[] {
 }
 
 describe('forkmap setup hooks', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('installs session-start hooks for Claude Code, Codex and OpenCode, then is a no-op', async () => {
     const { bin, homeDir, project } = sandbox();
     const first = await forkmap(['setup', 'hooks'], { bin, homeDir, cwd: project });
@@ -32,7 +43,6 @@ describe('forkmap setup hooks', () => {
     expect(first.toon()).toEqual({
       hooks: {
         status: 'installed',
-        scope: 'user',
         agents: 'Claude Code, Codex and OpenCode',
         updated: [
           '~/.claude/settings.json',
@@ -56,7 +66,6 @@ describe('forkmap setup hooks', () => {
     expect(again.toon()).toEqual({
       hooks: {
         status: 'already installed (no-op)',
-        scope: 'user',
         agents: 'Claude Code, Codex and OpenCode',
       },
     });
@@ -83,24 +92,6 @@ describe('forkmap setup hooks', () => {
     expect(claudeHooks(settings)).toEqual(['other-tool', bin]);
   });
 
-  it('installs into the project with --project', async () => {
-    const { bin, homeDir, project } = sandbox();
-    const result = await forkmap(['setup', 'hooks', '--project'], { bin, homeDir, cwd: project });
-    expect(result.code).toBe(0);
-    expect(result.toon().hooks).toMatchObject({
-      status: 'installed',
-      scope: 'project',
-      updated: [
-        '.claude/settings.json',
-        '.codex/hooks.json',
-        '~/.codex/config.toml',
-        '.opencode/plugins/axi-forkmap.js',
-      ],
-    });
-    expect(claudeHooks(join(project, '.claude', 'settings.json'))).toEqual([bin]);
-    expect(existsSync(join(homeDir, '.claude'))).toBe(false);
-  });
-
   it('refuses an entry point that is not the built CLI', async () => {
     const { homeDir, project } = sandbox();
     const result = await forkmap(['setup', 'hooks'], {
@@ -115,6 +106,43 @@ describe('forkmap setup hooks', () => {
     });
     expect(existsSync(join(homeDir, '.claude'))).toBe(false);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'refuses an entry point whose path a shell would split, before writing anything',
+    async () => {
+      const { bin, homeDir, project } = sandbox({ checkout: 'My Projects' });
+      vi.stubEnv('PATH', '');
+      const result = await forkmap(['setup', 'hooks'], { bin, homeDir, cwd: project });
+      expect(result.code).toBe(1);
+      expect(result.toon()).toMatchObject({
+        error: `The CLI entry point path needs shell quoting, which hook commands do not get: ${bin}`,
+        code: 'SETUP_ERROR',
+        help: [expect.stringMatching(/^Put it on your PATH as `forkmap`/)],
+      });
+      expect(existsSync(join(homeDir, '.claude'))).toBe(false);
+      expect(existsSync(join(homeDir, '.codex'))).toBe(false);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'installs the bare name when a `forkmap` on PATH runs that entry point',
+    async () => {
+      const { root, bin, homeDir, project } = sandbox({ checkout: 'My Projects' });
+      const pathDir = join(root, 'path-bin');
+      mkdirSync(pathDir);
+      symlinkSync(bin, join(pathDir, 'forkmap'));
+      vi.stubEnv('PATH', pathDir);
+      const result = await forkmap(['setup', 'hooks'], {
+        bin: join(pathDir, 'forkmap'),
+        homeDir,
+        cwd: project,
+      });
+      expect(result.code).toBe(0);
+      expect(result.toon().hooks).toMatchObject({ status: 'installed' });
+      expect(claudeHooks(join(homeDir, '.claude', 'settings.json'))).toEqual(['forkmap']);
+      expect(claudeHooks(join(homeDir, '.codex', 'hooks.json'))).toEqual(['forkmap']);
+    },
+  );
 
   it.skipIf(process.platform === 'win32')(
     'refuses an entry point that cannot be executed',

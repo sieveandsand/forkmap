@@ -1,92 +1,240 @@
 # forkmap
 
-Explore a feature's implementation approaches as a graph of parallel universes, with grounded
-tradeoffs.
+**Compare implementation paths, see their tradeoffs, and choose what to build.**
 
-Most features can be built several production-grade ways. forkmap maps them instead of making you
-prompt for pros and cons one approach at a time:
+Forkmap is a local web app and CLI for exploring a feature before committing to an approach.
+Open a graph, follow its decisions, and try different combinations. Each path brings its own
+tradeoffs, evidence, and constraints into view.
 
-- **Decisions, not whole solutions.** A feature breaks into a few high-impact or hard-to-reverse
-  decision points (storage, sync model, API shape…), each with distinct options. Low-impact choices
-  collapse to sensible defaults.
-- **Universes.** One coherent path through the decisions is a _universe_. Constraints between
-  options (`requires`, `excludes`) and decisions that only apply after a particular option keep
-  every universe consistent.
-- **Ranked by your priorities.** Tradeoffs are scored per priority axis and weighted by what the
-  project cares about. Options another option beats on every axis are marked dominated, and the
-  universes nobody beats on every axis are the real contenders. If counting reaches its
-  20,000-universe limit or work budget, the total is shown as a lower bound with `+`, and forkmap
-  searches for up to 300 best universes and counts contenders among them. That ranking is exact
-  unless this separate search exhausts its budget, in which case it is labelled approximate.
-- **Fidelity rises where you look.** Every option records how well it is known: L0 sketch, L1
-  grounded against the repo, L2 spiked with measured evidence, L3 built.
+<p align="center">
+  <img src="docs/assets/showcase.gif" width="1000" alt="Forkmap opens the bundled keyless-entry graph, follows its decision path, and expands the path summary to show the selected choices, tradeoffs, and warnings.">
+</p>
+<p align="center"><sub>The real local viewer with the bundled S32K344 example. Scores, estimates, and budget checks are example data, not measured implementation outcomes.</sub></p>
 
-This repository is the foundation: the graph model, an agent-ergonomic CLI that lists, validates
-and opens graphs, and the viewer itself. Generating graphs with a model, the MCP server,
-spikes and decision records come next and build on the same pieces.
+## Highlights
+
+- **See the forks in the road.** Break a feature into the decisions that matter, with the
+  alternatives for each arranged in a graph.
+- **Try a different path.** Pick an option and the remaining choices re-solve around it,
+  respecting dependencies and conditional decisions. Compare two paths side by side.
+- **Read the reasons.** Inspect authored tradeoffs, evidence, failure modes, and operational
+  concerns beside the graph. Fidelity labels distinguish a sketch from something built.
+- **Keep priorities and limits separate.** Weighted scores rank the alternatives; hard budgets
+  remove known violations and keep unknown measurements visible.
+- **Finish with a digest.** The path summary collects selected choices, gains, costs, concerns,
+  and warnings, including changes from the recommended path.
+- **Work alongside an agent.** The CLI validates JSON graphs and the viewer reloads when the file
+  changes. No model account or API key is needed to explore the examples.
+
+## At a glance
+
+| You see                  | It means                                                                                                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Decision**             | A question that shapes the implementation, such as which radio or storage model to use.                                                                                      |
+| **Option**               | One answer, with its tradeoffs, evidence, constraints, and production concerns.                                                                                              |
+| **Universe**             | A complete path: one option for every decision that applies. Consistent universes satisfy the graph's constraints.                                                           |
+| **Contender**            | A universe no other ranked universe matches or beats on every priority while improving at least one.                                                                         |
+| **Dominance**            | Another option in the same decision matches or beats this one's scores on every priority and improves at least one. This compares scores, not compatibility with every path. |
+| **L0 → L3**              | How well an option is known: sketch → grounded against the repo → spiked with measured evidence → built.                                                                     |
+| **Budget**               | A hard limit on one decision's option measurement. Known violations are pruned; estimates or missing measurements stay unverified.                                           |
+| **Conditional decision** | A question that only applies after selecting an option that unlocks it, connected with a dashed line.                                                                        |
+| **Path summary**         | The live digest at the end of the graph: what this path chooses, gains, costs, and leaves unresolved.                                                                        |
+| **`+` / approximate**    | `+` marks a lower-bound universe count. Approximate means the ranking search ran out of work budget; neither label measures engineering confidence.                          |
+
+## Requirements
+
+- **Node.js 24 or newer.**
+- **pnpm 12.19.0**, pinned in `package.json`; enable it with `corepack enable` if Corepack is installed,
+  or install that pnpm version with `npm install --global pnpm@12.19.0`.
+- **Git and a browser** to clone the repository and open the local viewer.
 
 ## Quickstart
 
-Requires Node 24 or newer and pnpm (via `corepack enable`).
+Clone the repository, build it, and open a bundled graph:
 
 ```sh
+git clone https://github.com/sieveandsand/forkmap.git
+cd forkmap
 pnpm install
 pnpm build
-node packages/cli/dist/bin/forkmap.js open examples/s32k344-keyless-entry.forkmap.json
+pnpm forkmap open examples/s32k344-keyless-entry.forkmap.json
 ```
 
-`forkmap open` starts a server on `127.0.0.1`, opens the viewer in your browser, and reloads it
-whenever the graph file changes, so an agent can edit the JSON while you watch.
+The command prints a URL on `127.0.0.1` and opens it in your browser. Keep the terminal running;
+press <kbd>Ctrl</kbd>+<kbd>C</kbd> there when you are done. Saving changes to the graph file reloads
+the viewer automatically.
+
+**Try this first:** follow the highlighted path, select an option to inspect its tradeoffs, then
+select **Path summary** at the end of the graph. Use **Compare** to see how another universe
+changes the choices and priority scores.
+
+Two examples are included:
+
+| Example                                                                         | What to explore                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [S32K344 · Wireless keyless entry](examples/s32k344-keyless-entry.forkmap.json) | Radio choices, relay defense, secure key logic, vehicle networking, and low-power wake. Includes source-backed component facts and explicitly unverified estimates; read the [design assumptions](examples/s32k344-keyless-entry-notes.md). |
+| [Caiman · Growing boards](examples/caiman-growing-boards.forkmap.json)          | Four settled design decisions for growing hardware boards, with the alternatives that lost and why.                                                                                                                                         |
+
+To browse the examples without attaching a graph file, run `pnpm dev` and open the local URL it
+prints. The empty state offers both examples, a file picker, and drag-and-drop for your own JSON.
+
+### Find your way around
+
+The feature starts on the left, followed by a column for each decision and its options. Conditional
+decisions sit immediately after the choice that unlocks them. The minimap helps you cross a large
+graph; <kbd>F</kbd> returns to a readable view and <kbd>Shift</kbd>+<kbd>F</kbd> fits the whole graph.
+
+Option details group tradeoffs under six collapsible categories, with score previews and evidence
+beneath each claim. Decision details show an options-by-priority matrix. Local evidence opens
+beside the graph; web documents open in a new tab. Press <kbd>Esc</kbd> to close evidence before
+closing the detail panel.
+
+| Shortcut                                     | Action                                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| <kbd>⌘K</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search decisions and options.                                                                  |
+| Arrow keys / <kbd>Enter</kbd>                | Move between nodes / pick an option.                                                           |
+| <kbd>C</kbd>                                 | Compare universes.                                                                             |
+| <kbd>L</kbd>                                 | Show all `requires` and `excludes` links; hovering or selecting an option shows its own links. |
+| <kbd>T</kbd>                                 | Switch between dark and light themes.                                                          |
+| <kbd>?</kbd>                                 | Open the full shortcut list.                                                                   |
+
+### Read the path summary
+
+<p align="center">
+  <img src="docs/assets/path-summary.png" width="384" alt="Expanded path summary after choosing BLE / UWB digital key: changes from recommended, gains, costs, unverified budget checks, and production concerns.">
+</p>
+<p align="center"><sub>A still you can inspect at your own pace. The bundled example's authored judgments and estimates are illustrative, not measured outcomes or proof of budget compliance.</sub></p>
+
+The digest updates as you change choices. Expand it for gains, costs, concerns, unverified budget
+checks, changes from recommended, and exceptions that may require another choice. Its text comes
+from the graph's authored content; the viewer does not generate new reasoning.
+
+## How ranking and constraints work
+
+Forkmap currently provides the graph model, CLI, and viewer. You or an agent author the graph's
+JSON. Model-driven graph generation, an MCP server, automated spikes, and decision records remain
+future work.
+
+### Scores express priorities
+
+Each option has authored scores from **−2 to +2** on the project's priority axes; an omitted score
+is neutral (`0`). For a universe, Forkmap sums the selected active options' scores on each axis,
+then takes a weighted mean of those axis totals using the graph's priority weights. Higher scores
+rank first; authored `chosen` and `recommended` statuses break score ties.
+
+The initial **recommended path** is solved separately: it prefers authored `chosen` options,
+then `recommended`, then candidates, then dominated options, with weighted scores ordering options
+within each status. It is not necessarily the highest-scoring universe. Your picks constrain the
+solver as it fills the remaining active decisions. Conflicting picks or an exhausted solver
+budget can leave a path marked **inconsistent**.
+
+Dominance compares priority scores: at least as good on every axis and strictly better on one.
+An option can be dominated within its decision; a universe is a **contender** when no other ranked
+universe dominates it. Dominated options remain available, since dependencies can still make them
+relevant. Pruned options cannot be selected.
+
+Enumeration stops at 20,000 universes or its work budget. If it stops early, the total is a lower
+bound shown with `+`, and a separate search finds up to 300 best universes. Contenders are then
+counted among those results. The ranking remains exact unless that search also exhausts its
+budget, at which point it is labelled **approximate**.
+
+### Constraints keep paths coherent
+
+- **`requires`:** selecting the source option requires at least one of its listed target options.
+- **`excludes`:** selecting the source option rules out each listed target option.
+- **`appliesWhen`:** a conditional decision is active only when one of its unlocking options is
+  selected and its parent decision is active. Inactive decisions contribute no choice or score.
+- **Hard budgets:** known violations prune options before enumeration, solving, dominance, and
+  ranking. Unknowns remain eligible with warnings.
+
+Budgets check **one option in one decision**, not accumulated system totals. Two decisions can
+individually fit a 1 MiB limit without proving their combined application fits in 1 MiB. Scores
+summarize judgments; they do not add memory, time, energy, or other incomparable quantities.
+A consistent path can still contain unverified measurements.
+
+## Privacy and local files
+
+The built CLI serves the viewer on loopback (`127.0.0.1`). Graph loading, layout, and ranking run
+locally; exploring a graph does not call a model service. Opening external evidence links makes
+normal browser requests to those destinations.
+
+With `forkmap open`, repository evidence can read files inside the graph's configured
+`repo.path` (relative to the graph file, defaulting to its directory). Paths cannot escape that
+repository. Browser-opened files and built-in examples have no local repository-file access.
+The viewer stores your theme preference in browser local storage; selecting options does not
+write changes back to the graph file.
+
+## Troubleshooting
+
+| Symptom                                        | What to do                                                                                                                                                |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm` is missing                              | Enable Corepack if available, or install the pinned pnpm version listed in [Requirements](#requirements).                                                 |
+| Viewer assets or the built CLI cannot be found | Run `pnpm install` and `pnpm build` from the repository root.                                                                                             |
+| The browser did not open                       | Open the URL printed by `pnpm forkmap open <graph.json> --no-open`.                                                                                       |
+| An explicitly selected port is in use          | Choose another with `--port 4871`, or omit `--port` to allow automatic fallback.                                                                          |
+| A graph cannot be shown                        | Run `pnpm forkmap validate <graph.json> --full`; fix the reported item paths and save. Graphs must use `forkmap.graph/v3`.                                |
+| A path is inconsistent                         | Inspect constraints and summary exceptions, then change conflicting picks. A solver work limit can also prevent finding a consistent path.                |
+| A budget is unverified                         | Supply a measurement valid for that budget's conditions, with supported units and the required evidence. An estimate below the limit is still unverified. |
+| Local repository evidence is unavailable       | Open through the CLI and check `graph.repo.path` and the evidence's repository-relative path. Browser-opened graphs cannot read repository files.         |
+
+## Agent integration
+
+The `forkmap` CLI follows the [AXI](https://github.com/kunchenguid/axi) principles for
+agent-ergonomic command lines, so an agent can work with graphs without reading whole JSON files
+or guessing at flags.
 
 ```sh
-pnpm forkmap                     # list the *.forkmap.json graphs in this repository
+pnpm forkmap                     # discover *.forkmap.json graphs in this repository
 pnpm forkmap validate <graph.json> [--json] [--full]
 pnpm forkmap open <graph.json> [--port 4870] [--no-open] [--no-watch]
 pnpm forkmap setup hooks
 ```
 
-`pnpm forkmap` runs from the repository root. To use forkmap in another directory, run
-`node <checkout>/packages/cli/dist/bin/forkmap.js` there, or put that file on your `PATH` as
-`forkmap`. See [Agent interface](#agent-interface) for what each command prints.
+`pnpm forkmap` runs from the repository root. In another project, run
+`node <checkout>/packages/cli/dist/bin/forkmap.js` from that project's directory, or put the built
+executable on your `PATH` as `forkmap`. An agent can edit the JSON, validate it, and let the open
+viewer reload the result.
 
-Two example graphs ship in [`examples/`](examples):
+- **Content first.** `forkmap` with no arguments identifies itself (`bin`, `description`) and
+  lists the `*.forkmap.json` files in the git repository that encloses the current directory, from
+  any subdirectory, as `file,title,status,issues` with each file relative to the current
+  directory, or says plainly that there are none. Outside a repository, or in one that spans your
+  home directory or the filesystem root, it says so instead of scanning. Discovery skips hidden
+  directories and `node_modules` and stops after 2,000 directories, saying so when it does. Graphs
+  with other names still work when passed to a command.
+- **`validate <graph>`** reports status, error and warning counts, and the graph's decision,
+  option, universe and contender counts, then the issues themselves (the first 50 of each kind
+  unless `--full`). `--json` prints the complete machine-readable result.
+- **`open <graph>`** prints the viewer URL and the graph's status once, then keeps serving until
+  interrupted; reload logs go to stderr for the person watching the terminal.
+- **Output.** Everything an agent reads goes to stdout as [TOON](https://github.com/toon-format/toon), errors
+  included, and most outputs end with `help` lines naming the next useful command. Counts that
+  stopped at a limit are marked: `20000+` universes, or contenders `among the top 300`.
+- **Errors and exit codes.** `0` success, `1` the graph is invalid or the command failed, `2` a
+  usage error. Unknown commands, unknown flags, missing values and wrong argument counts are
+  rejected by name, with the command's valid flags and usage in the same response. Nothing
+  prompts.
+- **Help.** `forkmap --help` lists the commands; `forkmap <command> --help` (or `-h`) gives one
+  command's arguments, flags with defaults, and examples. `-v`, `-V` and `--version` print the
+  bare version without loading the rest of the CLI.
 
-- `caiman-growing-boards.forkmap.json`: four settled design decisions for growing hardware boards
-  in Caiman, with the alternatives that lost and why.
-- `s32k344-keyless-entry.forkmap.json`: wireless keyless entry on an NXP S32K344 zonal controller;
-  radio choices, relay defense, secure key logic, vehicle networking and low-power wake, with
-  source-backed component facts and explicitly unverified estimates. See the
-  [design assumptions](examples/s32k344-keyless-entry-notes.md).
+### Ambient context: session hook or skill
 
-## The viewer
+Agents can see forkmap's home view without being told to run it. Use whichever of these fits;
+you only need one.
 
-- Left to right: the feature, then one column per decision with its options. Conditional decisions
-  appear right after the option that unlocks them.
-- The recommended universe is highlighted. Click options to build your own; the rest of the
-  universe re-solves around your picks. Conflicting picks or an exhausted solver budget can leave
-  a result marked inconsistent.
-- The detail panel groups an option's tradeoffs into collapsible universal-category outlines,
-  with score previews on category rows and evidence beneath each claim. It also shows production
-  concerns (failure modes, operations, security, migration), constraints and fidelity. Decisions
-  show an options-by-priority matrix.
-- Clickable local evidence opens beside the graph without closing the option detail. Reasoning
-  expands into its structured argument, local documents show their authored content, and
-  repository evidence shows a local file or links to its exact remote location. Web documents open
-  in a new browser tab. Press <kbd>Esc</kbd> to close evidence before closing the detail panel.
-- Compare any two universes side by side: which decisions differ and how each priority moves.
-- The flow ends in a live path summary of the selected choices, authored tradeoffs and warnings.
-  Select it to expand the digest's gains, costs, concerns, and unverified budget checks, alongside
-  changes from recommended and exceptions that may require another choice.
-- Dependencies stay visible: each option's edge runs to the decision that follows it, options
-  that unlock a conditional decision connect with a dashed line, and hovering or selecting an
-  option draws its `requires` and `excludes` links (<kbd>L</kbd> shows them all).
-- Opens at a readable zoom; the minimap and <kbd>Shift</kbd>+<kbd>F</kbd> show the whole graph.
-- Keyboard first: <kbd>⌘K</kbd> search, arrow keys between nodes, <kbd>Enter</kbd> to pick,
-  <kbd>C</kbd> compare, <kbd>F</kbd> readable view, <kbd>T</kbd> theme, <kbd>?</kbd> for the full
-  list.
-- Dark and light themes.
-
-Without a server the viewer shows an empty state where you can open a file or try an example.
+- **Session hook (recommended).** `forkmap setup hooks` installs a session-start hook for Claude
+  Code (`~/.claude/settings.json`), Codex (`~/.codex/hooks.json`, enabling hooks in
+  `~/.codex/config.toml`) and OpenCode (`~/.config/opencode/plugins/`), so every session starts
+  with the graphs in the git repository it starts in. Run it from the built CLI; rerunning it is a
+  no-op, or repairs the hook's path if the checkout has moved. If the CLI's path contains spaces
+  or other characters a shell would split, put it on your `PATH` as `forkmap` first, so the hook
+  runs the bare name.
+- **Skill.** [`skills/forkmap/SKILL.md`](skills/forkmap/SKILL.md) loads on demand in any agent
+  that supports [Agent Skills](https://agentskills.io), for example with
+  `npx skills add sieveandsand/forkmap --skill forkmap`. It holds no live state and is generated
+  from the CLI's own help: after changing commands, run `pnpm build` and
+  `pnpm --filter forkmap skill`. A test fails while the committed skill is stale.
 
 ## Graph format
 
@@ -287,54 +435,9 @@ warnings for all options, including inactive branches. A consistent universe can
 still contain unknown measurements; exact/approximate ranking describes search accuracy, not
 engineering confidence or certification.
 
-## Agent interface
+## Development
 
-The `forkmap` CLI follows the [AXI](https://github.com/kunchenguid/axi) principles for
-agent-ergonomic command lines, so an agent can work with graphs without reading whole JSON files
-or guessing at flags.
-
-- **Content first.** `forkmap` with no arguments identifies itself (`bin`, `description`) and
-  lists the `*.forkmap.json` files in the git repository that encloses the current directory, from
-  any subdirectory, as `file,title,status,issues` with each file relative to the current
-  directory, or says plainly that there are none. Outside a repository, or in one that spans your
-  home directory or the filesystem root, it says so instead of scanning. Discovery skips hidden
-  directories and `node_modules` and stops after 2,000 directories, saying so when it does. Graphs
-  with other names still work when passed to a command.
-- **`validate <graph>`** reports status, error and warning counts, and the graph's decision,
-  option, universe and contender counts, then the issues themselves (the first 50 of each kind
-  unless `--full`). `--json` prints the complete machine-readable result.
-- **`open <graph>`** prints the viewer URL and the graph's status once, then keeps serving until
-  interrupted; reload logs go to stderr for the person watching the terminal.
-- **Output.** Everything an agent reads goes to stdout as [TOON](https://toonformat.dev/), errors
-  included, and most outputs end with `help` lines naming the next useful command. Counts that
-  stopped at a limit are marked: `20000+` universes, or contenders `among the top 300`.
-- **Errors and exit codes.** `0` success, `1` the graph is invalid or the command failed, `2` a
-  usage error. Unknown commands, unknown flags, missing values and wrong argument counts are
-  rejected by name, with the command's valid flags and usage in the same response. Nothing
-  prompts.
-- **Help.** `forkmap --help` lists the commands; `forkmap <command> --help` (or `-h`) gives one
-  command's arguments, flags with defaults, and examples. `-v`, `-V` and `--version` print the
-  bare version without loading the rest of the CLI.
-
-### Ambient context: session hook or skill
-
-Agents can see forkmap's home view without being told to run it. Use whichever of these fits;
-you only need one.
-
-- **Session hook (recommended).** `forkmap setup hooks` installs a session-start hook for Claude
-  Code (`~/.claude/settings.json`), Codex (`~/.codex/hooks.json`, enabling hooks in
-  `~/.codex/config.toml`) and OpenCode (`~/.config/opencode/plugins/`), so every session starts
-  with the graphs in the git repository it starts in. Run it from the built CLI; rerunning it is a
-  no-op, or repairs the hook's path if the checkout has moved. If the CLI's path contains spaces
-  or other characters a shell would split, put it on your `PATH` as `forkmap` first, so the hook
-  runs the bare name.
-- **Skill.** [`skills/forkmap/SKILL.md`](skills/forkmap/SKILL.md) loads on demand in any agent
-  that supports [Agent Skills](https://agentskills.io), for example with
-  `npx skills add sieveandsand/forkmap --skill forkmap`. It holds no live state and is generated
-  from the CLI's own help: after changing commands, run `pnpm build` and
-  `pnpm --filter forkmap skill`. A test fails while the committed skill is stale.
-
-## Repository layout
+### Repository layout
 
 | Package           | What it is                                                                             |
 | ----------------- | -------------------------------------------------------------------------------------- |
@@ -342,7 +445,7 @@ you only need one.
 | `packages/cli`    | The agent-facing `forkmap` command and the local server. Commands register together.   |
 | `packages/viewer` | The React web app: React Flow with ELK layout, running layout and ranking in a worker. |
 
-## Development
+### Workspace checks
 
 ```sh
 pnpm dev          # viewer dev server (set FORKMAP_API=http://127.0.0.1:4870 to use a running `forkmap open`)
@@ -356,4 +459,4 @@ CI runs install, typecheck, lint, tests and the build on every pull request.
 
 ## License
 
-Not chosen yet.
+[MIT](LICENSE) © 2026 Feifan Qiao.

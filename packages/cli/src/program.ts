@@ -76,7 +76,7 @@ async function dispatch(args: readonly string[], context: CommandContext): Promi
 }
 
 export interface RunOptions {
-  /** Directory to resolve paths and discover graphs from. Defaults to the process cwd. */
+  /** Directory to resolve paths against and find the enclosing repository from. Defaults to cwd. */
   cwd?: string;
   /** Home directory for collapsing paths and installing hooks. Defaults to the user's. */
   homeDir?: string;

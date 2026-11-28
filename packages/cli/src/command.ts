@@ -27,7 +27,7 @@ export interface ParsedArgs {
 /** Everything a command needs from the process, injectable so commands can be tested. */
 export interface CommandContext {
   io: Io;
-  /** Directory that relative paths and graph discovery start from. */
+  /** Directory relative paths resolve against; graphs are found in its enclosing repository. */
   cwd: string;
   /** Path of the running executable, as the process was started. */
   bin: string;

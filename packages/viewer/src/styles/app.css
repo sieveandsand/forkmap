@@ -693,26 +693,9 @@
   overflow-wrap: anywhere;
 }
 
-.path-summary-steps,
 .path-summary-changes {
   margin: 0;
   padding-left: 20px;
-}
-
-.path-summary-steps > li {
-  padding: 0 0 18px 4px;
-}
-
-.path-summary-steps > li.is-conditional {
-  margin-left: 12px;
-}
-
-.path-summary-steps p {
-  margin: 6px 0;
-}
-
-.path-summary-decision {
-  font-weight: 650;
 }
 
 .path-summary-changes > li {

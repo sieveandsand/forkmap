@@ -843,15 +843,12 @@ function PathSummaryDetail() {
   const recommended = useViewer((s) => s.recommended);
   const openCompare = useViewer((s) => s.openCompare);
   if (!summary || !index || !recommended) return null;
-  const maxAbs = Math.max(2, ...(summary.score?.axes ?? []).map((a) => Math.abs(a.score)));
   return (
     <div className="path-summary-detail">
       <div className="panel-hero">
-        <span className="eyebrow">Path summary</span>
         <h2 className="panel-title" id="panel-title">
           {summary.headline}
         </h2>
-        <p className="muted">{index.graph.feature.request}</p>
         <div className="panel-badges">
           {summary.score ? (
             <span className="score-pill">
@@ -859,13 +856,7 @@ function PathSummaryDetail() {
             </span>
           ) : null}
           {summary.standing ? <span className="muted small">{summary.standing}</span> : null}
-          <span className="muted small">
-            {summary.steps.length} of {index.sequence.length} decisions apply
-          </span>
         </div>
-        {summary.state === 'recommended' ? (
-          <p className="muted small">Click options to explore another path.</p>
-        ) : null}
       </div>
       {summary.missing.map(({ decision }) => (
         <div className="callout is-bad" key={decision.id}>
@@ -914,10 +905,10 @@ function PathSummaryDetail() {
         </div>
       ))}
       {summary.budgets
-        .filter((budget) => budget.status === 'unknown')
+        .filter((budget) => budget.status === 'exceeded')
         .map((budget) => (
-          <div className="callout" key={budget.budget.id}>
-            <strong>Budget check unverified</strong>
+          <div className="callout is-bad" key={budget.budget.id}>
+            <strong>Budget exceeded</strong>
             <p>{budget.reason}</p>
           </div>
         ))}
@@ -943,10 +934,8 @@ function PathSummaryDetail() {
           </ul>
           {summary.changeCount ? (
             <p className="muted small">
-              {plural(summary.pickedChanges, 'change')} fixed by current picks;{' '}
-              {plural(summary.followOnChanges, 'follow-on change')} from constraints and
-              preferences. Picks include parents selected to enable conditional decisions. Decisions
-              that no longer apply are listed separately from the change count.
+              {plural(summary.pickedChanges, 'pinned change')} ·{' '}
+              {plural(summary.followOnChanges, 'follow-on change')}
             </p>
           ) : null}
           {summary.state !== 'only' ? (
@@ -954,113 +943,6 @@ function PathSummaryDetail() {
               Compare with recommended
             </button>
           ) : null}
-        </Section>
-      ) : null}
-      <Section title="The path, decision by decision" count={summary.steps.length}>
-        <ol className="path-summary-steps">
-          {summary.steps.map(({ decision, option, change }) => (
-            <li key={decision.id} className={decision.appliesWhen ? 'is-conditional' : undefined}>
-              <button
-                type="button"
-                className="inline-link path-summary-decision"
-                onClick={() => goTo(decision.id)}
-              >
-                {decision.title}
-              </button>
-              {decision.appliesWhen ? (
-                <p className="muted small">
-                  Only if{' '}
-                  {decision.appliesWhen
-                    .map((id) => index.options.get(id)?.title ?? id)
-                    .join(' or ')}
-                </p>
-              ) : null}
-              {option ? (
-                <>
-                  <div>
-                    <OptionLink id={option.id} />
-                  </div>
-                  <p>{option.summary}</p>
-                  <div className="panel-badges">
-                    {option.status !== 'recommended' && option.status !== 'chosen' ? (
-                      <StatusBadge status={option.status} />
-                    ) : null}
-                    <FidelityMeter level={option.fidelity} />
-                    {decision.reversibility === 'hard' ||
-                    decision.reversibility === 'irreversible' ? (
-                      <span className="muted small">
-                        {REVERSIBILITY_LABEL[decision.reversibility]}
-                      </span>
-                    ) : null}
-                    {change ? (
-                      <span className="small accent-icon">
-                        {change === 'only-b' ? 'Now applies' : 'Changed'}
-                      </span>
-                    ) : null}
-                  </div>
-                </>
-              ) : (
-                <p className="muted">No available choice</p>
-              )}
-            </li>
-          ))}
-        </ol>
-        {summary.inactive.length ? (
-          <p className="muted small">
-            Not on this path:{' '}
-            {summary.inactive.map((id) => index.decisions.get(id)?.title).join(', ')}.
-          </p>
-        ) : null}
-      </Section>
-      {summary.score ? (
-        <Section title="Net effect on priorities">
-          <dl className="axis-list">
-            {summary.score.axes.map((axis) => (
-              <div className="axis-row" key={axis.axis}>
-                <dt>{axis.label}</dt>
-                <dd>
-                  <ScoreBar
-                    value={axis.score}
-                    max={maxAbs}
-                    label={`${axis.label} ${formatScore(axis.score)}`}
-                  />
-                  <span
-                    className={`axis-value ${axis.score > 0 ? 'is-pos' : axis.score < 0 ? 'is-neg' : ''}`}
-                  >
-                    {formatScore(axis.score)}
-                  </span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="muted small">
-            Sums of authored −2…+2 judgments across the path; not measured quantities or changes
-            from recommended.
-          </p>
-        </Section>
-      ) : null}
-      {summary.concerns.length ? (
-        <Section title="Production concerns on this path" count={summary.concerns.length}>
-          <div className="concerns">
-            {CONCERN_KINDS.map((kind) => {
-              const items = summary.concerns.filter((concern) => concern.kind === kind);
-              const Icon = CONCERN_ICON[kind];
-              return items.length ? (
-                <div key={kind} className={`concern concern-${kind}`}>
-                  <h4>
-                    <Icon size={13} aria-hidden /> {CONCERN_LABEL[kind]}
-                  </h4>
-                  <ul>
-                    {items.map(({ option, text }, i) => (
-                      <li key={`${option.id}-${i}`}>
-                        <OptionLink id={option.id} />: {text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null;
-            })}
-          </div>
         </Section>
       ) : null}
     </div>

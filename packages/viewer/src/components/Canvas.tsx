@@ -294,7 +294,8 @@ export function Canvas() {
   // Track the focused node so its decision column can show which decision the arrows act on.
   const onFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    useViewer.getState().setFocused(target.dataset.fmNode ?? null);
+    const visible = target.matches(':focus-visible');
+    useViewer.getState().setFocused(visible ? (target.dataset.fmNode ?? null) : null);
   }, []);
   const onBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
     const next = event.relatedTarget as HTMLElement | null;

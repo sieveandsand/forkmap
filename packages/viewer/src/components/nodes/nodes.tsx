@@ -87,11 +87,6 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
   const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
   const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
   const score = optionScore(index, option);
-  const owner = index.decisions.get(index.decisionOf.get(id) ?? '');
-  const position = owner ? owner.options.findIndex((o) => o.id === id) + 1 : 0;
-  const placement = owner
-    ? ` Option ${position} of ${owner.options.length} in ${owner.title}.`
-    : '';
   const muted = option.status === 'dominated' || option.status === 'pruned';
   const body = (
     <div
@@ -100,7 +95,7 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
       tabIndex={0}
       role="button"
       aria-pressed={state.onPath}
-      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}${placement}`}
+      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}`}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />

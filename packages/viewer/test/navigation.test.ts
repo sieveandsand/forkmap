@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { decision, graph } from '../../core/test/helpers';
-import { DecisionNode, OptionNode } from '../src/components/nodes/nodes';
+import { DecisionNode } from '../src/components/nodes/nodes';
 import {
   isNavigationKey,
   navigationStart,
@@ -125,8 +125,4 @@ describe('focus indication', () => {
     expect(render(DecisionNode, 'a')).not.toContain('is-current');
   });
 
-  it("announces an option's place within its decision", () => {
-    useViewer.setState({ index, focused: null });
-    expect(render(OptionNode, 'a2')).toContain('Option 2 of 3 in Decision a.');
-  });
 });

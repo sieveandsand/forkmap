@@ -10,7 +10,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * Global single-key shortcuts. Arrow-key navigation between nodes lives on the canvas; an arrow
- * key pressed while nothing has focus enters the graph there.
+ * key pressed while nothing has focus enters the graph, unless the last click was outside the canvas.
  */
 export function useShortcuts(actions: {
   fit: () => void;
@@ -19,6 +19,10 @@ export function useShortcuts(actions: {
   zoomOut: () => void;
 }): void {
   useEffect(() => {
+    let pointerOutsideCanvas = false;
+    const onPointerDown = (event: PointerEvent) => {
+      pointerOutsideCanvas = !(event.target instanceof Element && event.target.closest('.canvas'));
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       const state = useViewer.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -58,7 +62,7 @@ export function useShortcuts(actions: {
       if (isNavigationKey(event.key)) {
         const nothingFocused =
           document.activeElement === null || document.activeElement === document.body;
-        if (event.shiftKey || event.defaultPrevented || !nothingFocused || !state.index) return;
+        if (event.shiftKey || event.defaultPrevented || !nothingFocused || pointerOutsideCanvas || !state.index) return;
         event.preventDefault();
         revealNode(navigationStart(state.index, state.selection?.id), { focus: true });
         return;
@@ -96,7 +100,11 @@ export function useShortcuts(actions: {
           return;
       }
     };
+    window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [actions]);
 }

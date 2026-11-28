@@ -62,6 +62,7 @@ import {
   type CategoryTradeoffs,
 } from '../../model/tradeoffs';
 import { useViewer } from '../../state/store';
+import { usePathSummary } from '../../state/use-path-summary';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
 import { Fingerprint } from '../nodes/nodes';
@@ -836,6 +837,236 @@ function OverviewDetail() {
   );
 }
 
+function PathSummaryDetail() {
+  const summary = usePathSummary();
+  const index = useViewer((s) => s.index);
+  const recommended = useViewer((s) => s.recommended);
+  const openCompare = useViewer((s) => s.openCompare);
+  if (!summary || !index || !recommended) return null;
+  const maxAbs = Math.max(2, ...(summary.score?.axes ?? []).map((a) => Math.abs(a.score)));
+  return (
+    <div className="path-summary-detail">
+      <div className="panel-hero">
+        <span className="eyebrow">Path summary</span>
+        <h2 className="panel-title" id="panel-title">
+          {summary.headline}
+        </h2>
+        <p className="muted">{index.graph.feature.request}</p>
+        <div className="panel-badges">
+          {summary.score ? (
+            <span className="score-pill">
+              {formatScore(summary.score.weighted, 2)} weighted score
+            </span>
+          ) : null}
+          {summary.standing ? <span className="muted small">{summary.standing}</span> : null}
+          <span className="muted small">
+            {summary.steps.length} of {index.sequence.length} decisions apply
+          </span>
+        </div>
+        {summary.state === 'recommended' ? (
+          <p className="muted small">Click options to explore another path.</p>
+        ) : null}
+      </div>
+      {summary.missing.map(({ decision }) => (
+        <div className="callout is-bad" key={decision.id}>
+          <strong>No choice for {decision.title}</strong>
+          <p>
+            {decision.options.every((option) => option.status === 'pruned')
+              ? 'Every option is pruned, so no complete path can pass through this decision.'
+              : 'No option is selected for this applicable decision.'}
+          </p>
+        </div>
+      ))}
+      {summary.violations.length ? (
+        <div className="callout is-bad">
+          <strong>Inconsistent picks</strong>
+          {summary.violations.map((violation, i) => (
+            <p key={i}>{violation.message}</p>
+          ))}
+        </div>
+      ) : null}
+      {summary.state === 'inconsistent' && !summary.violations.length ? (
+        <div className="callout is-bad">
+          <strong>No consistent path found</strong>
+          <p>
+            The solver could not complete a consistent path for these picks within its search
+            budget.
+          </p>
+        </div>
+      ) : null}
+      {summary.dominated.map((option) => (
+        <div className="callout status-dominated" key={option.id}>
+          <strong>
+            Dominated pick: <OptionLink id={option.id} />
+          </strong>
+          <p>{option.statusReason}</p>
+          {option.dominatedBy?.length ? (
+            <p>
+              Beaten by{' '}
+              {option.dominatedBy.map((id, i) => (
+                <span key={id}>
+                  {i ? ', ' : ''}
+                  <OptionLink id={id} />
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+      ))}
+      {summary.budgets
+        .filter((budget) => budget.status === 'unknown')
+        .map((budget) => (
+          <div className="callout" key={budget.budget.id}>
+            <strong>Budget check unverified</strong>
+            <p>{budget.reason}</p>
+          </div>
+        ))}
+      {summary.changeCount || summary.dropped.length ? (
+        <Section title="Changes from recommended" count={summary.changeCount}>
+          <ul className="path-summary-changes">
+            {summary.steps
+              .filter((step) => step.change)
+              .map(({ decision, option, was, change }) => (
+                <li key={decision.id}>
+                  <strong>{decision.title}</strong>:{' '}
+                  {change === 'only-b' ? (
+                    'Now applies → '
+                  ) : (
+                    <>{was ? <OptionLink id={was.id} /> : 'No choice'} → </>
+                  )}
+                  {option ? <OptionLink id={option.id} /> : 'No choice'}
+                </li>
+              ))}
+            {summary.dropped.map((id) => (
+              <li key={id}>No longer applies: {index.decisions.get(id)?.title}</li>
+            ))}
+          </ul>
+          {summary.changeCount ? (
+            <p className="muted small">
+              {plural(summary.pickedChanges, 'change')} fixed by current picks;{' '}
+              {plural(summary.followOnChanges, 'follow-on change')} from constraints and
+              preferences. Picks include parents selected to enable conditional decisions. Decisions
+              that no longer apply are listed separately from the change count.
+            </p>
+          ) : null}
+          {summary.state !== 'only' ? (
+            <button type="button" className="inline-link" onClick={() => openCompare(recommended)}>
+              Compare with recommended
+            </button>
+          ) : null}
+        </Section>
+      ) : null}
+      <Section title="The path, decision by decision" count={summary.steps.length}>
+        <ol className="path-summary-steps">
+          {summary.steps.map(({ decision, option, change }) => (
+            <li key={decision.id} className={decision.appliesWhen ? 'is-conditional' : undefined}>
+              <button
+                type="button"
+                className="inline-link path-summary-decision"
+                onClick={() => goTo(decision.id)}
+              >
+                {decision.title}
+              </button>
+              {decision.appliesWhen ? (
+                <p className="muted small">
+                  Only if{' '}
+                  {decision.appliesWhen
+                    .map((id) => index.options.get(id)?.title ?? id)
+                    .join(' or ')}
+                </p>
+              ) : null}
+              {option ? (
+                <>
+                  <div>
+                    <OptionLink id={option.id} />
+                  </div>
+                  <p>{option.summary}</p>
+                  <div className="panel-badges">
+                    {option.status !== 'recommended' && option.status !== 'chosen' ? (
+                      <StatusBadge status={option.status} />
+                    ) : null}
+                    <FidelityMeter level={option.fidelity} />
+                    {decision.reversibility === 'hard' ||
+                    decision.reversibility === 'irreversible' ? (
+                      <span className="muted small">
+                        {REVERSIBILITY_LABEL[decision.reversibility]}
+                      </span>
+                    ) : null}
+                    {change ? (
+                      <span className="small accent-icon">
+                        {change === 'only-b' ? 'Now applies' : 'Changed'}
+                      </span>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <p className="muted">No available choice</p>
+              )}
+            </li>
+          ))}
+        </ol>
+        {summary.inactive.length ? (
+          <p className="muted small">
+            Not on this path:{' '}
+            {summary.inactive.map((id) => index.decisions.get(id)?.title).join(', ')}.
+          </p>
+        ) : null}
+      </Section>
+      {summary.score ? (
+        <Section title="Net effect on priorities">
+          <dl className="axis-list">
+            {summary.score.axes.map((axis) => (
+              <div className="axis-row" key={axis.axis}>
+                <dt>{axis.label}</dt>
+                <dd>
+                  <ScoreBar
+                    value={axis.score}
+                    max={maxAbs}
+                    label={`${axis.label} ${formatScore(axis.score)}`}
+                  />
+                  <span
+                    className={`axis-value ${axis.score > 0 ? 'is-pos' : axis.score < 0 ? 'is-neg' : ''}`}
+                  >
+                    {formatScore(axis.score)}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="muted small">
+            Sums of authored −2…+2 judgments across the path; not measured quantities or changes
+            from recommended.
+          </p>
+        </Section>
+      ) : null}
+      {summary.concerns.length ? (
+        <Section title="Production concerns on this path" count={summary.concerns.length}>
+          <div className="concerns">
+            {CONCERN_KINDS.map((kind) => {
+              const items = summary.concerns.filter((concern) => concern.kind === kind);
+              const Icon = CONCERN_ICON[kind];
+              return items.length ? (
+                <div key={kind} className={`concern concern-${kind}`}>
+                  <h4>
+                    <Icon size={13} aria-hidden /> {CONCERN_LABEL[kind]}
+                  </h4>
+                  <ul>
+                    {items.map(({ option, text }, i) => (
+                      <li key={`${option.id}-${i}`}>
+                        <OptionLink id={option.id} />: {text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            })}
+          </div>
+        </Section>
+      ) : null}
+    </div>
+  );
+}
+
 export function DetailPanel() {
   const selection = useViewer((s) => s.selection);
   const index = useViewer((s) => s.index);
@@ -854,6 +1085,8 @@ export function DetailPanel() {
   } else if (selection.kind === 'decision') {
     const decision = index.decisions.get(selection.id);
     if (decision) content = <DecisionDetail decision={decision} />;
+  } else if (selection.kind === 'end') {
+    content = <PathSummaryDetail />;
   } else {
     content = <OverviewDetail />;
   }
@@ -866,7 +1099,9 @@ export function DetailPanel() {
             ? 'Option'
             : selection.kind === 'decision'
               ? 'Decision'
-              : 'Overview'}
+              : selection.kind === 'end'
+                ? 'Path summary'
+                : 'Overview'}
         </span>
         {option ? <Fingerprint option={option} /> : null}
         <IconButton label="Close panel" onClick={closePanel} className="panel-close">

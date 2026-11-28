@@ -18,7 +18,7 @@ import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
 export type NodeKind = 'feature' | 'decision' | 'option' | 'end';
 
 export const FEATURE_SIZE = { width: 280, height: 132 };
-export const END_SIZE = { width: 212, height: 60 };
+export const END_SIZE = { width: 320, height: 216 };
 export const OPTION_SIZE = { width: 240, height: 88 };
 export const GROUP = {
   insetLeft: 26,

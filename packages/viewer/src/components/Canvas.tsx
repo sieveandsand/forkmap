@@ -1,4 +1,4 @@
-import { END_NODE_ID, FEATURE_NODE_ID } from '@forkmap/core';
+import { FEATURE_NODE_ID } from '@forkmap/core';
 import {
   Background,
   BackgroundVariant,
@@ -11,8 +11,16 @@ import {
   type ReactFlowInstance,
 } from '@xyflow/react';
 import { Focus, Link2, Maximize, Minus, Plus } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react';
 import type { LayoutResult } from '../model/layout';
+import { isNavigationKey, navigationTarget } from '../model/navigation';
 import { activeConstraintSources, useViewer } from '../state/store';
 import {
   EdgeMarkers,
@@ -139,38 +147,6 @@ function ZoomControls() {
       </Tooltip>
     </div>
   );
-}
-
-function neighbor(id: string, key: string): string | undefined {
-  const { index, path, current, layout } = useViewer.getState();
-  if (!index || !layout || !current) return undefined;
-  const pathNodes = [...path.nodes];
-  const along = (offset: number) => {
-    const at = pathNodes.indexOf(id);
-    return at === -1 ? undefined : pathNodes[at + offset];
-  };
-  const firstEdge = (match: (e: LayoutResult['edges'][number]) => boolean) =>
-    layout.edges.find(match);
-  if (id === FEATURE_NODE_ID) return key === 'ArrowRight' ? index.sequence[0] : undefined;
-  if (id === END_NODE_ID) return key === 'ArrowLeft' ? along(-1) : undefined;
-  const decision = index.decisions.get(id);
-  if (decision) {
-    const position = index.sequence.indexOf(id);
-    if (key === 'ArrowUp') return index.sequence[position - 1];
-    if (key === 'ArrowDown') return index.sequence[position + 1];
-    if (key === 'ArrowRight') return current.universe.choices[id] ?? decision.options[0]?.id;
-    if (key === 'ArrowLeft') return along(-1) ?? firstEdge((e) => e.target === id)?.source;
-    return undefined;
-  }
-  const decisionId = index.decisionOf.get(id);
-  const owner = decisionId === undefined ? undefined : index.decisions.get(decisionId);
-  if (!owner) return undefined;
-  const at = owner.options.findIndex((o) => o.id === id);
-  if (key === 'ArrowUp') return owner.options[at - 1]?.id;
-  if (key === 'ArrowDown') return owner.options[at + 1]?.id;
-  if (key === 'ArrowLeft') return owner.id;
-  if (key === 'ArrowRight') return along(1) ?? firstEdge((e) => e.source === id)?.target;
-  return undefined;
 }
 
 const PORT_GAP = 7;
@@ -304,13 +280,25 @@ export function Canvas() {
   const onNodeMouseLeave = useCallback(() => useViewer.getState().setHovered(null), []);
 
   const onKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
-    if (!event.key.startsWith('Arrow')) return;
+    if (!isNavigationKey(event.key)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const active = document.activeElement as HTMLElement | null;
     const id = active?.dataset.fmNode;
-    if (!id) return;
-    const next = neighbor(id, event.key);
+    const index = useViewer.getState().index;
+    if (!id || !index) return;
     event.preventDefault();
+    const next = navigationTarget(index, id, event.key);
     if (next) revealNode(next, { focus: true });
+  }, []);
+
+  // Track the focused node so its decision column can show which decision the arrows act on.
+  const onFocus = useCallback((event: FocusEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    useViewer.getState().setFocused(target.dataset.fmNode ?? null);
+  }, []);
+  const onBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget as HTMLElement | null;
+    if (!next?.dataset.fmNode) useViewer.getState().setFocused(null);
   }, []);
 
   const pathNodes = useViewer((s) => s.path.nodes);
@@ -327,7 +315,7 @@ export function Canvas() {
   );
 
   return (
-    <div className="canvas" ref={wrapper} onKeyDown={onKeyDown}>
+    <div className="canvas" ref={wrapper} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
       <EdgeMarkers />
       <ReactFlow
         nodes={nodes}

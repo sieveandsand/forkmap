@@ -6,19 +6,26 @@ The feature starts on the left, followed by a column for each decision and its o
 decisions sit immediately after the choice that unlocks them. The minimap helps you cross a large
 graph; <kbd>F</kbd> returns to a readable view and <kbd>Shift</kbd>+<kbd>F</kbd> fits the whole graph.
 
+The arrow keys follow the same layout. Left and right step across the columns in flow order, and up
+and down step through the options of the current decision; while an option has focus, a softer ring
+marks its decision. Moving does not change the universe; <kbd>Enter</kbd> picks the focused option.
+When nothing has focus, the first arrow key press starts on the selected node or the first decision.
+
 Option details group tradeoffs under six collapsible categories, with score previews and evidence
 beneath each claim. Decision details show an options-by-priority matrix. Local evidence opens
 beside the graph; web documents open in a new tab. Press <kbd>Esc</kbd> to close evidence before
 closing the detail panel.
 
-| Shortcut                                     | Action                                                                                         |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| <kbd>⌘K</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search decisions and options.                                                                  |
-| Arrow keys / <kbd>Enter</kbd>                | Move between nodes / pick an option.                                                           |
-| <kbd>C</kbd>                                 | Compare universes.                                                                             |
-| <kbd>L</kbd>                                 | Show all `requires` and `excludes` links; hovering or selecting an option shows its own links. |
-| <kbd>T</kbd>                                 | Switch between dark and light themes.                                                          |
-| <kbd>?</kbd>                                 | Open the full shortcut list.                                                                   |
+| Shortcut                                     | Action                                                                                          |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| <kbd>⌘K</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search decisions and options.                                                                   |
+| <kbd>←</kbd> / <kbd>→</kbd>                  | Move to the previous or next decision, from the feature through to the path summary.            |
+| <kbd>↑</kbd> / <kbd>↓</kbd>                  | Move between the current decision's options; <kbd>↑</kbd> from the first returns to its header. |
+| <kbd>Enter</kbd>                             | Pick the focused option.                                                                        |
+| <kbd>C</kbd>                                 | Compare universes.                                                                              |
+| <kbd>L</kbd>                                 | Show all `requires` and `excludes` links; hovering or selecting an option shows its own links.  |
+| <kbd>T</kbd>                                 | Switch between dark and light themes.                                                           |
+| <kbd>?</kbd>                                 | Open the full shortcut list.                                                                    |
 
 To browse the examples without attaching a graph file, run `pnpm dev` and open the local URL it
 prints. The empty state offers both examples, a file picker, and drag-and-drop for your own JSON.

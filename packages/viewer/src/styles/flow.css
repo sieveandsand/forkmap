@@ -414,6 +414,12 @@
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
+/* An option inside has keyboard focus: a softer echo of the focus ring marks its decision. */
+.fm-decision.is-current {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 3px;
+}
+
 .impact-dot {
   flex: none;
   display: inline-block;

@@ -87,6 +87,11 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
   const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
   const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
   const score = optionScore(index, option);
+  const owner = index.decisions.get(index.decisionOf.get(id) ?? '');
+  const position = owner ? owner.options.findIndex((o) => o.id === id) + 1 : 0;
+  const placement = owner
+    ? ` Option ${position} of ${owner.options.length} in ${owner.title}.`
+    : '';
   const muted = option.status === 'dominated' || option.status === 'pruned';
   const body = (
     <div
@@ -95,7 +100,7 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
       tabIndex={0}
       role="button"
       aria-pressed={state.onPath}
-      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}`}
+      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}${placement}`}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
@@ -175,6 +180,10 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
   const chosenB = useViewer((s) =>
     s.compareB && s.bPath.nodes.has(id) ? s.compareB.choices[id] : undefined,
   );
+  // One of this decision's options has keyboard focus, so the arrow keys act on this decision.
+  const current = useViewer(
+    (s) => s.focused !== null && s.focused !== id && s.index?.decisionOf.get(s.focused) === id,
+  );
   const state = useNodeState(id);
   if (!decision) return null;
   const conditional = decision.appliesWhen !== undefined;
@@ -183,7 +192,7 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
   const chosenBAt = decision.options.findIndex((o) => o.id === chosenB);
   return (
     <div
-      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${stateClass(state)}`}
+      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${current ? ' is-current' : ''}${stateClass(state)}`}
       data-fm-node={id}
       tabIndex={0}
       role="button"

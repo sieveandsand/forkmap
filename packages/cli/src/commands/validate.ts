@@ -52,7 +52,7 @@ export const validateCommand: CommandSpec = {
       help.push(`Run \`forkmap validate ${arg} --full\` to list all ${lists.cut.join(' and ')}`);
     }
     if (isUnreadable(payload)) {
-      help.push('Run `forkmap` to list the graph files under the current directory');
+      help.push('Run `forkmap` to list the graph files in the enclosing git repository');
     } else if (payload.status === 'invalid') {
       help.push(`Fix the errors above, then rerun \`forkmap validate ${arg}\``);
     } else {

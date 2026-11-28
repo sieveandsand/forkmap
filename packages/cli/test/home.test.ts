@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { discoverGraphs } from '../src/discover.js';
 import { caiman, forkmap, keyless, tempDir } from './helpers.js';
 
-/** A fresh git repository: discovery only scans inside one. */
+/** A fresh git repository: discovery only scans one. */
 function repository() {
   const dir = tempDir();
   mkdirSync(join(dir, '.git'));
@@ -30,7 +30,7 @@ function project() {
 }
 
 describe('forkmap (home view)', () => {
-  it('identifies itself, then lists the graphs under the working directory', async () => {
+  it('identifies itself, then lists the graphs in the repository', async () => {
     const dir = project();
     const result = await forkmap([], { cwd: dir, homeDir: '/nowhere' });
     expect(result.code).toBe(0);
@@ -59,11 +59,23 @@ describe('forkmap (home view)', () => {
     ]);
   });
 
-  it('lists the graphs under a subdirectory of the repository', async () => {
+  it("lists the whole repository's graphs from a subdirectory, as paths usable there", async () => {
     const dir = project();
     const result = await forkmap([], { cwd: join(dir, 'graphs', 'nested'), homeDir: '/nowhere' });
     expect(result.code).toBe(0);
     expect(result.toon().graphs).toEqual([
+      {
+        file: join(dir, 'broken.forkmap.json'),
+        title: 'Half written',
+        status: 'invalid',
+        issues: '4 errors',
+      },
+      {
+        file: join(dir, 'graphs', 'keyless.forkmap.json'),
+        title: 'S32K344 · Wireless keyless entry',
+        status: 'valid',
+        issues: '4 warnings',
+      },
       {
         file: 'boards.forkmap.json',
         title: 'Caiman · Growing boards',
@@ -79,19 +91,32 @@ describe('forkmap (home view)', () => {
     return dir;
   }
 
+  const TOO_BROAD = 'is too broad to scan (it covers your home directory or the whole filesystem)';
+
   it.each([
     [
       'outside a git repository',
       () => {
         const cwd = withGraph(tempDir());
-        return { cwd, homeDir: '/nowhere', where: cwd };
+        return { cwd, homeDir: '/nowhere', reason: `${cwd} is not inside a git repository` };
       },
     ],
     [
-      'in the home directory, even when it is a repository',
+      'in a home directory that is not a repository',
+      () => {
+        const homeDir = withGraph(tempDir());
+        return { cwd: homeDir, homeDir, reason: '~ is not inside a git repository' };
+      },
+    ],
+    [
+      'in the home directory when it is a repository',
       () => {
         const homeDir = withGraph(repository());
-        return { cwd: homeDir, homeDir, where: '~' };
+        return {
+          cwd: homeDir,
+          homeDir,
+          reason: `the enclosing git repository ~ ${TOO_BROAD}`,
+        };
       },
     ],
     [
@@ -99,24 +124,41 @@ describe('forkmap (home view)', () => {
       () => {
         const homeDir = repository();
         mkdirSync(join(homeDir, 'notes'));
-        return { cwd: withGraph(join(homeDir, 'notes')), homeDir, where: '~/notes' };
+        return {
+          cwd: withGraph(join(homeDir, 'notes')),
+          homeDir,
+          reason: `the enclosing git repository ~ ${TOO_BROAD}`,
+        };
+      },
+    ],
+    [
+      'in a repository that contains the home directory',
+      () => {
+        const outer = repository();
+        const homeDir = join(outer, 'me');
+        mkdirSync(homeDir);
+        return {
+          cwd: withGraph(homeDir),
+          homeDir,
+          reason: `the enclosing git repository ${outer} ${TOO_BROAD}`,
+        };
       },
     ],
     [
       'at the filesystem root',
       () => {
         const cwd = parse(tempDir()).root;
-        return { cwd, homeDir: '/nowhere', where: cwd };
+        return { cwd, homeDir: '/nowhere', reason: `${cwd} is not inside a git repository` };
       },
     ],
   ])('does not scan %s', async (_, place) => {
-    const { cwd, homeDir, where } = place();
+    const { cwd, homeDir, reason } = place();
     const result = await forkmap([], { cwd, homeDir });
     expect(result.code).toBe(0);
     expect(result.toon()).toMatchObject({
-      graphs: `0 forkmap graphs listed: ${where} is not inside a git repository`,
+      graphs: `0 forkmap graphs listed: ${reason}`,
       help: [
-        'Run `forkmap` from inside a git repository to list its graphs',
+        "Run `forkmap` from inside a project's git repository to list its graphs",
         'Run `forkmap validate <path>` to check a graph file with another name',
         'Run `forkmap open <path>` to explore a graph file in the browser viewer',
       ],
@@ -129,7 +171,9 @@ describe('forkmap (home view)', () => {
     const result = await forkmap([], { cwd: dir });
     expect(result.code).toBe(0);
     const output = result.toon();
-    expect(output.graphs).toBe(`0 forkmap graphs (*.forkmap.json) found under ${dir}`);
+    expect(output.graphs).toBe(
+      `0 forkmap graphs (*.forkmap.json) found in the git repository ${dir}`,
+    );
     expect(output.help).toEqual([
       'Run `forkmap validate <path>` to check a graph file with another name',
       'Run `forkmap open <path>` to explore a graph file in the browser viewer',

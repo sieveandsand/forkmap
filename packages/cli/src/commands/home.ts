@@ -1,3 +1,4 @@
+import { dirname, sep } from 'node:path';
 import { DESCRIPTION, type CommandContext } from '../command.js';
 import {
   discoverGraphs,
@@ -26,25 +27,34 @@ const PATH_HELP = [
 ];
 
 /**
- * Running `forkmap` with no arguments: identify the tool, then list the graph files under the
- * current directory when it is inside a git repository. This is also what the session-start
- * hooks inject as ambient context, so it stays cheap (validation only, no ranking) and small, and
- * never scans outside a repository such as the home directory.
+ * Running `forkmap` with no arguments: identify the tool, then list the graph files in the git
+ * repository that encloses the current directory. This is also what the session-start hooks
+ * inject as ambient context, so it stays cheap (validation only, no ranking) and small, and never
+ * scans outside a repository, or a repository that spans the home directory or the filesystem.
  */
 export async function home({ io, cwd, bin, homeDir }: CommandContext): Promise<number> {
   const header = toon({ bin: collapseHome(bin, homeDir), description: DESCRIPTION });
-  const where = collapseHome(cwd, homeDir);
-  if ((await enclosingRepository(cwd, homeDir)) === null) {
+  const root = await enclosingRepository(cwd);
+  const skipped =
+    root === null
+      ? `${collapseHome(cwd, homeDir)} is not inside a git repository`
+      : root === dirname(root) || root === homeDir || homeDir.startsWith(root + sep)
+        ? `the enclosing git repository ${collapseHome(root, homeDir)} is too broad to scan (it covers your home directory or the whole filesystem)`
+        : null;
+  if (root === null || skipped !== null) {
     io.out(
       blocks(
         header,
-        toon({ graphs: `0 forkmap graphs listed: ${where} is not inside a git repository` }),
-        helpBlock(['Run `forkmap` from inside a git repository to list its graphs', ...PATH_HELP]),
+        toon({ graphs: `0 forkmap graphs listed: ${skipped}` }),
+        helpBlock([
+          "Run `forkmap` from inside a project's git repository to list its graphs",
+          ...PATH_HELP,
+        ]),
       ),
     );
     return 0;
   }
-  const { files, incomplete } = await discoverGraphs(cwd);
+  const { files, incomplete } = await discoverGraphs(root);
   const listed = files.slice(0, HOME_LIMIT);
   const rows = await Promise.all(
     listed.map(async (path) => {
@@ -59,22 +69,19 @@ export async function home({ io, cwd, bin, homeDir }: CommandContext): Promise<n
   );
 
   const notes: Record<string, string> = {};
-  const scopeHelp: string[] = [];
   if (files.length > listed.length) {
     notes.count = `${listed.length} of ${files.length} graphs shown`;
-    scopeHelp.push('Run `forkmap` from a subdirectory to list fewer graphs');
   }
   if (incomplete) {
     notes.scan = `stopped after ${SCAN_LIMIT} directories; graphs deeper in the tree are not listed`;
-    scopeHelp.push('Run `forkmap` from the directory that holds your graphs');
   }
 
   if (rows.length === 0) {
-    const graphs = `0 forkmap graphs (*${GRAPH_SUFFIX}) found under ${where}`;
-    io.out(blocks(header, toon({ ...notes, graphs }), helpBlock([...PATH_HELP, ...scopeHelp])));
+    const graphs = `0 forkmap graphs (*${GRAPH_SUFFIX}) found in the git repository ${collapseHome(root, homeDir)}`;
+    io.out(blocks(header, toon({ ...notes, graphs }), helpBlock(PATH_HELP)));
     return 0;
   }
 
-  io.out(blocks(header, toon({ ...notes, graphs: rows }), helpBlock([...HOME_HELP, ...scopeHelp])));
+  io.out(blocks(header, toon({ ...notes, graphs: rows }), helpBlock(HOME_HELP)));
   return 0;
 }

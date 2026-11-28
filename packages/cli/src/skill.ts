@@ -40,8 +40,8 @@ a graph after you edit it, or opening it in the viewer for a person to explore.
 
 ## Commands
 
-Run \`forkmap\` with no arguments first: it lists the graph files under the current directory
-when that directory is inside a git repository.
+Run \`forkmap\` with no arguments first: it lists the graph files in the git repository that
+encloses the current directory.
 
 ${commands.join('\n')}
 

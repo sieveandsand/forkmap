@@ -14,8 +14,8 @@ a graph after you edit it, or opening it in the viewer for a person to explore.
 
 ## Commands
 
-Run `forkmap` with no arguments first: it lists the graph files under the current directory
-when that directory is inside a git repository.
+Run `forkmap` with no arguments first: it lists the graph files in the git repository that
+encloses the current directory.
 
 - `forkmap validate <graph> [--json] [--full]`: Check a graph against the forkmap schema and list its errors and warnings.
 - `forkmap open <graph> [--port <port>] [--no-open] [--no-watch]`: Serve a graph in the browser viewer on 127.0.0.1, reloading it when the file changes.

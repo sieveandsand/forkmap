@@ -153,7 +153,7 @@ describe('forkmap validate', () => {
     expect(result.code).toBe(1);
     expect(result.toon()).toMatchObject({
       errors: [{ path: '(file)', message: 'Cannot read file: no such file' }],
-      help: ['Run `forkmap` to list the graph files under the current directory'],
+      help: ['Run `forkmap` to list the graph files in the enclosing git repository'],
     });
 
     const json = await forkmap(['validate', '--json', missing]);

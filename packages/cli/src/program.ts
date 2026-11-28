@@ -20,7 +20,7 @@ export function topLevelHelp(): string {
   return [
     'usage: forkmap [command] [args] [flags]',
     `commands[${COMMANDS.length + 1}]:`,
-    `  ${'(none)'.padEnd(width)}  List the forkmap graphs under the current directory when it is in a git repository`,
+    `  ${'(none)'.padEnd(width)}  List the forkmap graphs in the enclosing git repository`,
     ...COMMANDS.map((command) => `  ${commandUsage(command).padEnd(width)}  ${command.summary}`),
     'flags:',
     '  --help on any command, -v/-V/--version',

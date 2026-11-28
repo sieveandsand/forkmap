@@ -4,7 +4,7 @@ import {
   type Evidence,
   type ReasoningDetail,
 } from '@forkmap/core';
-import { ExternalLink, FileCode2, X } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { markdownSectionLine } from '../../model/evidence';
 import { EVIDENCE_LABEL } from '../../model/format';
@@ -151,9 +151,6 @@ function EvidenceContent({ evidence }: { evidence: Evidence }) {
       </div>
       <div className="panel-body evidence-body" ref={body}>
         <div className="panel-hero">
-          <span className="eyebrow">
-            <FileCode2 size={12} aria-hidden /> Side-by-side evidence
-          </span>
           <h2 className="panel-title" id="evidence-title">
             {reference ? reference.path : evidence.ref}
           </h2>

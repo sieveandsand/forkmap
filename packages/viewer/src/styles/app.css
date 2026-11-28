@@ -297,6 +297,34 @@
   text-transform: uppercase;
 }
 
+.rail-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -2px 0 -2px -3px;
+  padding: 2px 3px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.rail-section-toggle:hover {
+  color: var(--text);
+}
+
+.rail-section-toggle svg {
+  transform: rotate(-90deg);
+  transition: transform var(--dur-fast) ease;
+}
+
+.rail-section-toggle svg.is-open {
+  transform: none;
+}
+
 .rail-section-head .muted {
   font-size: 11.5px;
 }

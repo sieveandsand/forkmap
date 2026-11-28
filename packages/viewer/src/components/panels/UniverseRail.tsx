@@ -5,7 +5,7 @@ import {
   type RankedUniverse,
   type Universe,
 } from '@forkmap/core';
-import { Columns2, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Columns2, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { rankOf } from '../../model/analysis';
 import { categoryTitle } from '../../model/categories';
@@ -182,6 +182,7 @@ export function UniverseRail() {
   const ranking = useViewer((s) => s.ranking);
   const graph = useViewer((s) => s.graph);
   const [filter, setFilter] = useState<'contenders' | 'all'>('contenders');
+  const [rankedOpen, setRankedOpen] = useState(false);
   if (!ranking || !graph) return null;
   const list = (filter === 'contenders' ? ranking.topContenders : ranking.top).slice(0, 30);
   const maxWeight = Math.max(...graph.priorities.map((p) => p.weight));
@@ -191,47 +192,6 @@ export function UniverseRail() {
     <aside className="rail" aria-label="Universes">
       <div className="rail-scroll">
         <CurrentUniverse />
-        <section className="rail-section" aria-labelledby="ranked-heading">
-          <div className="rail-section-head">
-            <h2 id="ranked-heading">Ranked universes</h2>
-            <span className="muted">
-              {ranking.truncated ? top : `${formatUniverseCount(ranking)} total`}
-            </span>
-          </div>
-          <div className="segmented" role="radiogroup" aria-label="Which universes to list">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={filter === 'contenders'}
-              className={filter === 'contenders' ? 'is-on' : undefined}
-              onClick={() => setFilter('contenders')}
-            >
-              Contenders <span className="count">{formatCount(ranking.contenders)}</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={filter === 'all'}
-              className={filter === 'all' ? 'is-on' : undefined}
-              onClick={() => setFilter('all')}
-            >
-              All by score
-            </button>
-          </div>
-          <p className="rail-hint">
-            {filter === 'contenders'
-              ? `Universes no other universe beats on every priority${ranking.truncated ? `, among the ${top}` : ''}.`
-              : ranking.truncated
-                ? `The ${top} consistent universes, ranked by weighted priorities.`
-                : 'Every consistent universe, ranked by weighted priorities.'}
-            {ranking.approximate ? ' The search stopped early, so better universes may exist.' : ''}
-          </p>
-          <ol className="universe-list">
-            {list.map((ranked) => (
-              <UniverseRow key={ranked.key} ranked={ranked} />
-            ))}
-          </ol>
-        </section>
         <section className="rail-section" aria-labelledby="priorities-heading">
           <div className="rail-section-head">
             <h2 id="priorities-heading">Priorities</h2>
@@ -253,6 +213,62 @@ export function UniverseRail() {
               </li>
             ))}
           </ul>
+        </section>
+        <section className="rail-section" aria-labelledby="ranked-heading">
+          <div className="rail-section-head">
+            <h2 id="ranked-heading">
+              <button
+                type="button"
+                className="rail-section-toggle"
+                aria-expanded={rankedOpen}
+                aria-controls="ranked-universes"
+                onClick={() => setRankedOpen((open) => !open)}
+              >
+                <ChevronDown size={13} aria-hidden className={rankedOpen ? 'is-open' : undefined} />
+                Ranked universes
+              </button>
+            </h2>
+            <span className="muted">
+              {ranking.truncated ? top : `${formatUniverseCount(ranking)} total`}
+            </span>
+          </div>
+          <div id="ranked-universes" hidden={!rankedOpen}>
+            <div className="segmented" role="radiogroup" aria-label="Which universes to list">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={filter === 'contenders'}
+                className={filter === 'contenders' ? 'is-on' : undefined}
+                onClick={() => setFilter('contenders')}
+              >
+                Contenders <span className="count">{formatCount(ranking.contenders)}</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={filter === 'all'}
+                className={filter === 'all' ? 'is-on' : undefined}
+                onClick={() => setFilter('all')}
+              >
+                All by score
+              </button>
+            </div>
+            <p className="rail-hint">
+              {filter === 'contenders'
+                ? `Universes no other universe beats on every priority${ranking.truncated ? `, among the ${top}` : ''}.`
+                : ranking.truncated
+                  ? `The ${top} consistent universes, ranked by weighted priorities.`
+                  : 'Every consistent universe, ranked by weighted priorities.'}
+              {ranking.approximate
+                ? ' The search stopped early, so better universes may exist.'
+                : ''}
+            </p>
+            <ol className="universe-list">
+              {list.map((ranked) => (
+                <UniverseRow key={ranked.key} ranked={ranked} />
+              ))}
+            </ol>
+          </div>
         </section>
       </div>
     </aside>

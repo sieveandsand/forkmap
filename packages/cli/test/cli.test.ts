@@ -1,69 +1,88 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { run } from '../src/program.js';
-import type { Io } from '../src/io.js';
-
-const examples = join(import.meta.dirname, '..', '..', '..', 'examples');
-
-function capture(): Io & { stdout: string[]; stderr: string[] } {
-  const stdout: string[] = [];
-  const stderr: string[] = [];
-  return { stdout, stderr, out: (t) => stdout.push(t), err: (t) => stderr.push(t) };
-}
+import { forkmap, keyless, tempDir, wideGraph } from './helpers.js';
 
 describe('forkmap validate', () => {
-  it('accepts the example graphs', async () => {
-    const io = capture();
-    const code = await run(
-      ['node', 'forkmap', 'validate', join(examples, 's32k344-keyless-entry.forkmap.json')],
-      io,
-    );
-    expect(code).toBe(0);
-    expect(io.stdout.join('\n')).toMatch(
-      /12 decisions · 28 options · [\d,]+ universes · \d+ contenders/,
-    );
+  it('reports a valid example graph with its counts', async () => {
+    const result = await forkmap(['validate', keyless]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe('');
+    const output = result.toon();
+    expect(output.validation).toMatchObject({
+      status: 'valid',
+      errors: 0,
+      warnings: 4,
+      decisions: 12,
+      options: 28,
+      // 4,560 original coherent paths, with one of three independent buffer choices removed.
+      universes: 3040,
+    });
+    expect(output.help).toEqual([
+      expect.stringMatching(/^Run `forkmap show \S+keyless-entry\.forkmap\.json`/),
+      expect.stringMatching(/^Run `forkmap open \S+keyless-entry\.forkmap\.json`/),
+    ]);
   });
 
-  it('exposes budget pruning and unverified estimates in text and JSON output', async () => {
-    const file = join(examples, 's32k344-keyless-entry.forkmap.json');
-    const io = capture();
-    expect(await run(['node', 'forkmap', 'validate', file], io)).toBe(0);
-    expect(io.stdout.join('\n')).toContain('Pruned by budget: Event-buffer RAM allocation');
-    expect(io.stdout.join('\n')).toContain('estimate 250 uA; compliance unverified');
-    const json = capture();
-    expect(await run(['node', 'forkmap', 'validate', '--json', file], json)).toBe(0);
-    const result = JSON.parse(json.stdout.join('')) as {
+  it('exposes budget pruning and unverified estimates in TOON and JSON output', async () => {
+    const result = await forkmap(['validate', keyless]);
+    const warnings = result.toon().warnings as { path: string; message: string }[];
+    expect(warnings.map((w) => w.message)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Pruned by budget: Event-buffer RAM allocation'),
+        expect.stringContaining('estimate 250 uA; compliance unverified'),
+      ]),
+    );
+
+    const json = await forkmap(['validate', '--json', keyless]);
+    expect(json.code).toBe(0);
+    const parsed = JSON.parse(json.text) as {
       ok: boolean;
       warnings: { message: string }[];
       stats: { universes: number };
     };
-    expect(result.ok).toBe(true);
-    expect(result.warnings.filter((w) => w.message.startsWith('Pruned by budget:'))).toHaveLength(
+    expect(parsed.ok).toBe(true);
+    expect(parsed.warnings.filter((w) => w.message.startsWith('Pruned by budget:'))).toHaveLength(
       1,
     );
-    expect(result.warnings.filter((w) => w.message.includes('compliance unverified'))).toHaveLength(
+    expect(parsed.warnings.filter((w) => w.message.includes('compliance unverified'))).toHaveLength(
       3,
     );
-    // 4,560 original coherent paths, with one of three independent buffer choices removed.
-    expect(result.stats.universes).toBe(3040);
+    expect(parsed.stats.universes).toBe(3040);
   });
 
-  it('labels contenders as among the top universes when the count is truncated', async () => {
-    const file = join(dir(), 'wide.json');
-    writeFileSync(file, JSON.stringify(wideGraph()));
-    const io = capture();
-    expect(await run(['node', 'forkmap', 'validate', file], io)).toBe(0);
-    // Every option trades speed for safety one for one, so no universe beats another on both.
-    expect(io.stdout.join('\n')).toContain(
-      '8 decisions · 32 options · 20,000+ universes · 300 contenders among the top 300',
-    );
+  it('keeps the JSON result shape', async () => {
+    const parsed = JSON.parse((await forkmap(['validate', keyless, '--json'])).text) as object;
+    expect(Object.keys(parsed)).toEqual(['ok', 'file', 'errors', 'warnings', 'stats']);
+    expect(parsed).toMatchObject({ file: keyless, errors: [] });
+    expect(Object.keys((parsed as { stats: object }).stats)).toEqual([
+      'decisions',
+      'options',
+      'universes',
+      'universesTruncated',
+      'rankedUniverses',
+      'rankingApproximate',
+      'contenders',
+    ]);
+  });
 
-    const json = capture();
-    expect(await run(['node', 'forkmap', 'validate', '--json', file], json)).toBe(0);
-    const result = JSON.parse(json.stdout.join('')) as { stats: Record<string, unknown> };
-    expect(result.stats).toMatchObject({
+  it('marks the universe count as a lower bound and contenders as among the top', async () => {
+    const file = join(tempDir(), 'wide.json');
+    writeFileSync(file, JSON.stringify(wideGraph()));
+    // Every option trades speed for safety one for one, so no universe beats another on both.
+    const result = await forkmap(['validate', file]);
+    expect(result.code).toBe(0);
+    expect(result.toon().validation).toMatchObject({
+      decisions: 8,
+      options: 32,
+      universes: '20000+',
+      contenders: '300 among the top 300',
+    });
+
+    const json = JSON.parse((await forkmap(['validate', '--json', file])).text) as {
+      stats: Record<string, unknown>;
+    };
+    expect(json.stats).toMatchObject({
       universes: 20_000,
       universesTruncated: true,
       rankedUniverses: 300,
@@ -81,90 +100,74 @@ describe('forkmap validate', () => {
       to: [`d${d + 14}-o3`, `d${d + 15}-o3`],
       reason: 'Needs a slower decision downstream.',
     }));
-    const file = join(dir(), 'constrained.json');
+    const file = join(tempDir(), 'constrained.json');
     writeFileSync(file, JSON.stringify(wideGraph(20, constraints)));
-    const io = capture();
-    expect(await run(['node', 'forkmap', 'validate', file], io)).toBe(0);
-    expect(io.stdout.join('\n')).toMatch(
-      /20 decisions · 80 options · 20,000\+ universes · \d+ contenders among an approximate top \d+/,
-    );
+    const result = await forkmap(['validate', file]);
+    expect(result.code).toBe(0);
+    expect(result.toon().validation).toMatchObject({
+      decisions: 20,
+      options: 80,
+      universes: '20000+',
+      contenders: expect.stringMatching(/^\d+ among an approximate top \d+$/),
+    });
 
-    const json = capture();
-    expect(await run(['node', 'forkmap', 'validate', '--json', file], json)).toBe(0);
-    const result = JSON.parse(json.stdout.join('')) as { stats: Record<string, unknown> };
-    expect(result.stats).toMatchObject({ universesTruncated: true, rankingApproximate: true });
+    const json = JSON.parse((await forkmap(['validate', '--json', file])).text) as {
+      stats: Record<string, unknown>;
+    };
+    expect(json.stats).toMatchObject({ universesTruncated: true, rankingApproximate: true });
   });
 
-  it('fails with readable errors for an invalid graph', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
-    const file = join(dir, 'bad.json');
+  it('reports an invalid graph on stdout with exit code 1', async () => {
+    const file = join(tempDir(), 'bad.json');
     writeFileSync(file, JSON.stringify({ schema: 'forkmap.graph/v3', id: 'x' }));
-    const io = capture();
-    const code = await run(['node', 'forkmap', 'validate', file], io);
-    expect(code).toBe(1);
-    const output = io.stderr.join('\n');
-    expect(output).toContain('bad.json is not a valid forkmap graph');
-    expect(output).toContain('title: is required');
-  });
-
-  it('prints machine-readable results with --json', async () => {
-    const io = capture();
-    const code = await run(
-      ['node', 'forkmap', 'validate', '--json', join(dir(), 'missing.json')],
-      io,
+    const result = await forkmap(['validate', file]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toBe('');
+    const output = result.toon();
+    expect(output.validation).toMatchObject({ status: 'invalid', warnings: 0 });
+    expect(output.errors).toEqual(
+      expect.arrayContaining([{ path: 'title', message: 'is required (expected string)' }]),
     );
-    expect(code).toBe(1);
-    const result = JSON.parse(io.stdout.join('')) as { ok: boolean; errors: { message: string }[] };
-    expect(result.ok).toBe(false);
-    expect(result.errors[0]?.message).toBe('Cannot read file: no such file');
+    expect(output.help).toEqual([expect.stringMatching(/^Fix the errors above, then rerun/)]);
   });
 
-  it('shows help for unknown commands', async () => {
-    const io = capture();
-    const code = await run(['node', 'forkmap', 'explode'], io);
-    expect(code).toBe(1);
-    expect(io.stderr.join('')).toContain("unknown command 'explode'");
+  it('caps long issue lists and lifts the cap with --full', async () => {
+    const graph = wideGraph(60) as { decisions: { options: { fidelity: string }[] }[] };
+    for (const decision of graph.decisions) decision.options[0]!.fidelity = 'L9';
+    const file = join(tempDir(), 'many-errors.json');
+    writeFileSync(file, JSON.stringify(graph));
+
+    const capped = (await forkmap(['validate', file])).toon();
+    expect(capped.validation).toMatchObject({ status: 'invalid', errors: 60 });
+    expect(capped.errors).toHaveLength(50);
+    expect(capped.help).toContain(`Run \`forkmap validate ${file} --full\` to list all 60 errors`);
+
+    const full = (await forkmap(['validate', file, '--full'])).toon();
+    expect(full.errors).toHaveLength(60);
+    expect(full.help).not.toEqual(expect.arrayContaining([expect.stringContaining('--full')]));
+  });
+
+  it('points at the graph list when the file is missing, in TOON and JSON', async () => {
+    const missing = join(tempDir(), 'missing.json');
+    const result = await forkmap(['validate', missing]);
+    expect(result.code).toBe(1);
+    expect(result.toon()).toMatchObject({
+      errors: [{ path: '(file)', message: 'Cannot read file: no such file' }],
+      help: ['Run `forkmap` to list the graph files under the current directory'],
+    });
+
+    const json = await forkmap(['validate', '--json', missing]);
+    expect(json.code).toBe(1);
+    const parsed = JSON.parse(json.text) as { ok: boolean; errors: { message: string }[] };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.errors[0]?.message).toBe('Cannot read file: no such file');
+  });
+
+  it('resolves relative paths from the working directory and shows them relative', async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, 'g.forkmap.json'), JSON.stringify(wideGraph(2)));
+    const result = await forkmap(['validate', 'g.forkmap.json'], { cwd: dir });
+    expect(result.code).toBe(0);
+    expect(result.toon().validation).toMatchObject({ file: 'g.forkmap.json', status: 'valid' });
   });
 });
-
-function dir() {
-  return mkdtempSync(join(tmpdir(), 'forkmap-cli-'));
-}
-
-/** `count` decisions of four options; eight give 65,536 universes, past the enumeration limit. */
-function wideGraph(count = 8, constraints: unknown[] = []) {
-  const scores = [2, 1, -1, -2];
-  const tradeoff = (axis: string, score: number) => ({
-    axis,
-    score,
-    claim: 'c',
-    evidence: [{ kind: 'reasoning', ref: 'r' }],
-  });
-  return {
-    schema: 'forkmap.graph/v3',
-    id: 'wide',
-    title: 'Wide',
-    feature: { request: 'Rank more universes than can be enumerated.' },
-    priorities: [
-      { axis: 'speed', category: 'performance', label: 'Speed', weight: 2 },
-      { axis: 'safety', category: 'correctness', label: 'Safety', weight: 1 },
-    ],
-    decisions: Array.from({ length: count }, (_, d) => ({
-      id: `d${d}`,
-      title: `Decision ${d}`,
-      question: `Which ${d}?`,
-      whyItMatters: 'It is wide.',
-      impact: 'high',
-      reversibility: 'hard',
-      options: scores.map((score, o) => ({
-        id: `d${d}-o${o}`,
-        title: `Option ${d}.${o}`,
-        summary: 'A tradeoff.',
-        fidelity: 'L0',
-        status: 'candidate',
-        tradeoffs: [tradeoff('speed', score), tradeoff('safety', -score)],
-      })),
-    })),
-    constraints,
-  };
-}

@@ -14,7 +14,7 @@
     "format": "prettier --write .",
     "test": "pnpm -r test",
     "dev": "pnpm --filter @forkmap/viewer dev",
-    "forkmap": "node packages/cli/dist/bin.js"
+    "forkmap": "node packages/cli/dist/bin/forkmap.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

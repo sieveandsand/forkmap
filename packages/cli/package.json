@@ -4,20 +4,23 @@
   "description": "Explore a feature's implementation approaches as a graph of parallel universes.",
   "type": "module",
   "bin": {
-    "forkmap": "./dist/bin.js"
+    "forkmap": "./dist/bin/forkmap.js"
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/bin/forkmap.js', 0o755)\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "skill": "node scripts/skill.mjs",
+    "skill:check": "node scripts/skill.mjs --check"
   },
   "dependencies": {
     "@forkmap/core": "workspace:*",
     "@forkmap/viewer": "workspace:*",
-    "commander": "^15.1.0",
+    "@toon-format/toon": "^2.3.1",
+    "axi-sdk-js": "^0.1.14",
     "open": "^11.0.4"
   },
   "devDependencies": {

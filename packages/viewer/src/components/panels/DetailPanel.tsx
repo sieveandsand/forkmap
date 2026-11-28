@@ -843,6 +843,11 @@ function PathSummaryDetail() {
   const recommended = useViewer((s) => s.recommended);
   const openCompare = useViewer((s) => s.openCompare);
   if (!summary || !index || !recommended) return null;
+  const effects = [
+    { label: 'Gains', axes: (summary.score?.axes ?? []).filter((axis) => axis.score > 0) },
+    { label: 'Costs', axes: (summary.score?.axes ?? []).filter((axis) => axis.score < 0) },
+  ].filter((group) => group.axes.length);
+  const unverified = summary.budgets.filter((budget) => budget.status === 'unknown');
   return (
     <div className="path-summary-detail">
       <div className="panel-hero">
@@ -904,14 +909,6 @@ function PathSummaryDetail() {
           ) : null}
         </div>
       ))}
-      {summary.budgets
-        .filter((budget) => budget.status === 'exceeded')
-        .map((budget) => (
-          <div className="callout is-bad" key={budget.budget.id}>
-            <strong>Budget exceeded</strong>
-            <p>{budget.reason}</p>
-          </div>
-        ))}
       {summary.changeCount || summary.dropped.length ? (
         <Section title="Changes from recommended" count={summary.changeCount}>
           <ul className="path-summary-changes">
@@ -943,6 +940,63 @@ function PathSummaryDetail() {
               Compare with recommended
             </button>
           ) : null}
+        </Section>
+      ) : null}
+      {effects.length ? (
+        <Section title="Gains and costs">
+          {effects.map(({ label, axes }) => (
+            <div className="path-summary-effect-group" key={label}>
+              <h4>{label}</h4>
+              <dl className="path-summary-effects">
+                {axes
+                  .sort((a, b) => Math.abs(b.weight * b.score) - Math.abs(a.weight * a.score))
+                  .map((axis) => (
+                    <div key={axis.axis}>
+                      <dt>{axis.label}</dt>
+                      <dd className={axis.score > 0 ? 'is-pos' : 'is-neg'}>
+                        {formatScore(axis.score)}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </div>
+          ))}
+          <p className="muted small">
+            Authored scores across this path, not measured outcomes or changes from recommended.
+          </p>
+        </Section>
+      ) : null}
+      {unverified.length ? (
+        <Section title="Unverified budget checks" count={unverified.length}>
+          <ul className="path-summary-checks">
+            {unverified.map((check) => (
+              <li key={check.budget.id}>{check.reason}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      {summary.concerns.length ? (
+        <Section title="Production concerns" count={summary.concerns.length}>
+          <div className="concerns">
+            {CONCERN_KINDS.map((kind) => {
+              const items = summary.concerns.filter((concern) => concern.kind === kind);
+              const Icon = CONCERN_ICON[kind];
+              return items.length ? (
+                <div key={kind} className={`concern concern-${kind}`}>
+                  <h4>
+                    <Icon size={13} aria-hidden /> {CONCERN_LABEL[kind]}
+                  </h4>
+                  <ul>
+                    {items.map(({ option, text }, i) => (
+                      <li key={`${option.id}-${i}`}>
+                        <OptionLink id={option.id} />: {text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            })}
+          </div>
         </Section>
       ) : null}
     </div>

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SKILL_PATH, skillMarkdown } from '../src/skill.js';
 import { forkmap, keyless } from './helpers.js';
 
-/** The published commands, as the README documents them. */
+/** The published commands, as docs/agent-integration.md documents them. */
 const PUBLISHED = [
   {
     name: 'validate',

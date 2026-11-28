@@ -8,7 +8,7 @@ const examples = join(import.meta.dirname, '..', '..', '..', 'examples');
 
 describe('categoryTitle', () => {
   it('names the universal category behind each project priority tooltip', () => {
-    // Category names as published in the README's "Priority categories" section.
+    // Category names as published in docs/graph-format.md's "Priority categories" section.
     expect(CORE_CATEGORY_IDS.map(categoryTitle)).toEqual([
       'Universal category: Correctness',
       'Universal category: Performance',
@@ -35,7 +35,7 @@ describe('prioritiesByCategory', () => {
         g.priorities.map((p) => `${p.label} ×${p.weight}`),
       ]),
     ).toEqual([
-      // Universal order from the README, not authored order; unused categories are omitted.
+      // Universal order from docs/graph-format.md, not authored order; unused categories are omitted.
       ['Performance', ['Boot time ×3']],
       ['Resource', ['Flash / RAM ×4', 'Energy demand ×2']],
       ['Operability', ['Audit trail ×2']],

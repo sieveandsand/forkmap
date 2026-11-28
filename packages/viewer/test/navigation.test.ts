@@ -124,5 +124,4 @@ describe('focus indication', () => {
     useViewer.setState({ focused: null });
     expect(render(DecisionNode, 'a')).not.toContain('is-current');
   });
-
 });

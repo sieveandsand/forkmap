@@ -7,8 +7,9 @@ decisions sit immediately after the choice that unlocks them. The minimap helps 
 graph; <kbd>F</kbd> returns to a readable view and <kbd>Shift</kbd>+<kbd>F</kbd> fits the whole graph.
 
 The arrow keys follow the same layout. Left and right step across the columns in flow order, and up
-and down step through the options of the current decision; while an option has focus, a softer ring
-marks its decision. Moving does not change the universe; <kbd>Enter</kbd> picks the focused option.
+and down step through the options of the current decision; while an option has keyboard focus, a
+softer ring marks its decision. Moving does not change the universe; <kbd>Enter</kbd> picks the
+focused option.
 When nothing has focus, the first arrow key press starts on the selected node or the first decision,
 unless you last clicked outside the graph, where the arrows keep scrolling panels as usual.
 

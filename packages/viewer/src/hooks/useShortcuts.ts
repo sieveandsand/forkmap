@@ -62,7 +62,14 @@ export function useShortcuts(actions: {
       if (isNavigationKey(event.key)) {
         const nothingFocused =
           document.activeElement === null || document.activeElement === document.body;
-        if (event.shiftKey || event.defaultPrevented || !nothingFocused || pointerOutsideCanvas || !state.index) return;
+        if (
+          event.shiftKey ||
+          event.defaultPrevented ||
+          !nothingFocused ||
+          pointerOutsideCanvas ||
+          !state.index
+        )
+          return;
         event.preventDefault();
         revealNode(navigationStart(state.index, state.selection?.id), { focus: true });
         return;

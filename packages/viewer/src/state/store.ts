@@ -64,6 +64,8 @@ export interface ViewerState {
   notice: { id: number; text: string } | null;
   /** Option under the pointer; its constraints are drawn on the canvas. */
   hovered: string | null;
+  /** Graph node that has keyboard focus; its decision is the one the arrow keys act on. */
+  focused: string | null;
   /** Draw every requires/excludes constraint, not just the hovered or selected option's. */
   showConstraints: boolean;
 
@@ -85,6 +87,7 @@ export interface ViewerState {
   setTheme: (theme: Theme) => void;
   notify: (text: string) => void;
   setHovered: (id: string | null) => void;
+  setFocused: (id: string | null) => void;
   setShowConstraints: (show: boolean) => void;
 }
 
@@ -145,6 +148,7 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   theme: typeof document === 'undefined' ? 'dark' : initialTheme(),
   notice: null,
   hovered: null,
+  focused: null,
   showConstraints: false,
 
   showPayload: (payload, origin, options = {}) => {
@@ -320,6 +324,9 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   notify: (text) => set({ notice: { id: ++noticeId, text } }),
   setHovered: (hovered) => {
     if (get().hovered !== hovered) set({ hovered });
+  },
+  setFocused: (focused) => {
+    if (get().focused !== focused) set({ focused });
   },
   setShowConstraints: (showConstraints) => set({ showConstraints }),
 }));

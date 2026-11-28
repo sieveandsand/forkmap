@@ -175,6 +175,10 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
   const chosenB = useViewer((s) =>
     s.compareB && s.bPath.nodes.has(id) ? s.compareB.choices[id] : undefined,
   );
+  // One of this decision's options has keyboard focus, so the arrow keys act on this decision.
+  const current = useViewer(
+    (s) => s.focused !== null && s.focused !== id && s.index?.decisionOf.get(s.focused) === id,
+  );
   const state = useNodeState(id);
   if (!decision) return null;
   const conditional = decision.appliesWhen !== undefined;
@@ -183,7 +187,7 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
   const chosenBAt = decision.options.findIndex((o) => o.id === chosenB);
   return (
     <div
-      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${stateClass(state)}`}
+      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${current ? ' is-current' : ''}${stateClass(state)}`}
       data-fm-node={id}
       tabIndex={0}
       role="button"

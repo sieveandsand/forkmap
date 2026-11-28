@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { revealNode } from '../components/Canvas';
+import { isNavigationKey, navigationStart } from '../model/navigation';
 import { useViewer } from '../state/store';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -6,7 +8,10 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-/** Global single-key shortcuts. Arrow-key navigation lives on the canvas. */
+/**
+ * Global single-key shortcuts. Arrow-key navigation between nodes lives on the canvas; an arrow
+ * key pressed while nothing has focus enters the graph, unless the last click was outside the canvas.
+ */
 export function useShortcuts(actions: {
   fit: () => void;
   fitAll: () => void;
@@ -14,6 +19,10 @@ export function useShortcuts(actions: {
   zoomOut: () => void;
 }): void {
   useEffect(() => {
+    let pointerOutsideCanvas = false;
+    const onPointerDown = (event: PointerEvent) => {
+      pointerOutsideCanvas = !(event.target instanceof Element && event.target.closest('.canvas'));
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       const state = useViewer.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -50,6 +59,21 @@ export function useShortcuts(actions: {
           return;
       }
       if (!ready) return;
+      if (isNavigationKey(event.key)) {
+        const nothingFocused =
+          document.activeElement === null || document.activeElement === document.body;
+        if (
+          event.shiftKey ||
+          event.defaultPrevented ||
+          !nothingFocused ||
+          pointerOutsideCanvas ||
+          !state.index
+        )
+          return;
+        event.preventDefault();
+        revealNode(navigationStart(state.index, state.selection?.id), { focus: true });
+        return;
+      }
       switch (event.key) {
         case 'f':
           actions.fit();
@@ -83,7 +107,11 @@ export function useShortcuts(actions: {
           return;
       }
     };
+    window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [actions]);
 }

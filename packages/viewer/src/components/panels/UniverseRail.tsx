@@ -1,5 +1,4 @@
 import {
-  compareUniverses,
   universeBudgetChecks,
   scoreUniverse,
   universeKey,
@@ -18,6 +17,7 @@ import {
   plural,
 } from '../../model/format';
 import { useViewer } from '../../state/store';
+import { changesFromRecommended } from '../../model/path-summary';
 import { IconButton, ScoreBar, Tooltip } from '../ui/primitives';
 
 function useDiffTitles(universe: Universe | null): string[] {
@@ -25,8 +25,7 @@ function useDiffTitles(universe: Universe | null): string[] {
   const recommended = useViewer((s) => s.recommended);
   return useMemo(() => {
     if (!index || !recommended || !universe) return [];
-    return compareUniverses(index, recommended, universe)
-      .decisions.filter((d) => d.kind === 'different' || d.kind === 'only-b')
+    return changesFromRecommended(index, recommended, universe)
       .map((d) => (d.b ? (index.options.get(d.b)?.title ?? d.b) : ''))
       .filter(Boolean);
   }, [index, recommended, universe]);

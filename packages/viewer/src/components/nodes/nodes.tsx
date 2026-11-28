@@ -3,9 +3,8 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
 import { memo, type CSSProperties, type KeyboardEvent } from 'react';
 import {
-  describeContenders,
   formatScore,
-  formatUniverseCount,
+  plural,
   IMPACT_LABEL,
   REVERSIBILITY_LABEL,
   STATUS_LABEL,
@@ -19,6 +18,7 @@ import {
   optionOffset,
 } from '../../model/layout';
 import { constraintMark, useViewer } from '../../state/store';
+import { usePathSummary } from '../../state/use-path-summary';
 import { FidelityMeter, STATUS_ICON, Tooltip } from '../ui/primitives';
 import { activateNode } from './activate';
 
@@ -265,26 +265,95 @@ export const FeatureNode = memo(function FeatureNode({ id }: NodeProps) {
 });
 
 export const EndNode = memo(function EndNode({ id }: NodeProps) {
-  const ranking = useViewer((s) => s.ranking);
+  const summary = usePathSummary();
   const state = useNodeState(id);
-  if (!ranking) return null;
+  if (!summary) return null;
+  const ordered = [
+    ...summary.steps.filter((step) => step.change),
+    ...summary.steps.filter((step) => !step.change),
+  ];
+  const preview = ordered.slice(0, 3);
+  const gains = summary.gains.map((axis) => `${axis.label} ${formatScore(axis.score)}`).join(' · ');
+  const costs = summary.costs.map((axis) => `${axis.label} ${formatScore(axis.score)}`).join(' · ');
+  const warning = summary.missing.length
+    ? `Missing: ${summary.missing.map((step) => step.decision.title).join(', ')}`
+    : summary.violations.map((v) => v.message).join(' ') ||
+      (summary.state === 'inconsistent' ? 'No consistent path found for these picks.' : '');
+  const score = summary.score ? `Weighted score ${formatScore(summary.score.weighted, 2)}` : '';
   return (
     <div
       className={`fm-node fm-end${stateClass(state)}`}
       data-fm-node={id}
       tabIndex={0}
       role="button"
-      aria-label={`${formatUniverseCount(ranking)} universes, ${describeContenders(ranking)}`}
+      aria-label={[
+        'Path summary',
+        summary.headline,
+        ...preview.map((step) => step.option?.title ?? step.decision.title),
+        score,
+        warning,
+        summary.flags,
+      ]
+        .filter(Boolean)
+        .join('. ')}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
-      <span className="fm-end-icon">
-        <Flag size={14} strokeWidth={2.25} aria-hidden />
-      </span>
-      <span className="fm-end-text">
-        <strong>{formatUniverseCount(ranking)} universes</strong>
-        <span>{describeContenders(ranking)}</span>
-      </span>
+      <div className="fm-end-head">
+        <span>
+          <Flag size={12} strokeWidth={2.25} aria-hidden /> Path summary
+        </span>
+        {summary.score ? (
+          <span title={[score, summary.standing].filter(Boolean).join(' · ')}>
+            {formatScore(summary.score.weighted, 2)}
+            {summary.rank !== undefined && summary.state !== 'only' ? ` · ${summary.standing}` : ''}
+          </span>
+        ) : null}
+      </div>
+      <strong className="fm-end-line fm-end-title" title={summary.headline}>
+        {summary.headline}
+      </strong>
+      <div className="fm-end-choices">
+        {preview.map(({ decision, option, change }) => (
+          <div
+            className={`fm-end-line${change ? ' is-changed' : ''}`}
+            key={decision.id}
+            title={`${decision.title}: ${option?.title ?? 'No available choice'}`}
+          >
+            <span aria-hidden>• </span>
+            {option?.title ?? `${decision.title}: no choice`}
+          </div>
+        ))}
+      </div>
+      <div className="fm-end-line fm-end-more">
+        {summary.steps.length > 3 ? `+${summary.steps.length - 3} more · ` : ''}
+        {plural(summary.steps.length, summary.inactive.length ? 'applicable decision' : 'decision')}
+      </div>
+      <div className="fm-end-effects">
+        {warning ? (
+          <div className="fm-end-line fm-end-flags" title={warning}>
+            {warning}
+          </div>
+        ) : (
+          <>
+            {gains ? (
+              <div className="fm-end-line is-pos" title={`Net authored scores: ${gains}`}>
+                ▲ {gains}
+              </div>
+            ) : null}
+            {costs ? (
+              <div className="fm-end-line is-neg" title={`Net authored scores: ${costs}`}>
+                ▼ {costs}
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
+      {summary.flags ? (
+        <div className="fm-end-line fm-end-flags" title={summary.flags}>
+          {summary.flags}
+        </div>
+      ) : null}
     </div>
   );
 });

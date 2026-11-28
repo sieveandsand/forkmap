@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { Evidence, GraphPayload } from '@forkmap/core';
+import { END_NODE_ID, type Evidence, type GraphPayload } from '@forkmap/core';
 import { decision, graph } from '../../core/test/helpers';
 import { analyze } from '../src/model/analyze-client';
 import { useViewer } from '../src/state/store';
+import { summarizePath } from '../src/model/path-summary';
 
 vi.mock('../src/model/analyze-client', () => ({ analyze: vi.fn() }));
 
@@ -128,6 +129,33 @@ it('filters removed options when the same graph recovers', async () => {
     compareB: { choices: { d: 'a' } },
     graphGeneration: generation,
   });
+});
+
+it('keeps the path summary selected and derives fresh content after a live reload', async () => {
+  await explore();
+  useViewer.getState().select({ kind: 'end', id: END_NODE_ID });
+  const generation = useViewer.getState().graphGeneration;
+  const revised = valid('test-graph', ['a', 'c']);
+  if (revised.status !== 'ok') throw new Error('Expected a valid graph');
+  revised.graph.decisions[0]!.options[0]!.summary = 'The revised implementation';
+  useViewer.getState().showPayload(revised, 'server', { live: true });
+  await vi.waitFor(() => expect(useViewer.getState().phase).toBe('ready'));
+  const state = useViewer.getState();
+  expect(state).toMatchObject({
+    selection: { kind: 'end', id: END_NODE_ID },
+    panel: 'detail',
+    picks: {},
+    graphGeneration: generation,
+  });
+  const summary = summarizePath({
+    index: state.index!,
+    current: state.current!,
+    recommended: state.recommended!,
+    ranking: state.ranking,
+    picks: state.picks,
+  });
+  expect(summary.state).toBe('recommended');
+  expect(summary.steps[0]?.option?.summary).toBe('The revised implementation');
 });
 
 it('resets exploration when a different server graph replaces the invalid graph', async () => {

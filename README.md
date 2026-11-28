@@ -74,6 +74,9 @@ Two example graphs ship in [`examples/`](examples):
   repository evidence shows a local file or links to its exact remote location. Web documents open
   in a new browser tab. Press <kbd>Esc</kbd> to close evidence before closing the detail panel.
 - Compare any two universes side by side: which decisions differ and how each priority moves.
+- The flow ends in a live path summary of the selected choices, authored tradeoffs and warnings.
+  Select it to expand the digest's gains, costs, concerns, and unverified budget checks, alongside
+  changes from recommended and exceptions that may require another choice.
 - Dependencies stay visible: each option's edge runs to the decision that follows it, options
   that unlock a conditional decision connect with a dashed line, and hovering or selecting an
   option draws its `requires` and `excludes` links (<kbd>L</kbd> shows them all).

@@ -15,7 +15,6 @@ export function activateNode(id: string): void {
     return;
   }
   if (id === END_NODE_ID) {
-    state.setRailOpen(true);
     state.select({ kind: 'end', id });
     return;
   }

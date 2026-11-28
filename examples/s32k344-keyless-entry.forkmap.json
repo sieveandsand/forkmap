@@ -150,7 +150,12 @@
                 }
               ]
             }
-          ]
+          ],
+          "concerns": {
+            "security": [
+              "A valid fob response does not establish proximity; review the selected confirmation policy against relayed responses."
+            ]
+          }
         },
         {
           "id": "access-digital",

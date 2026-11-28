@@ -62,6 +62,7 @@ import {
   type CategoryTradeoffs,
 } from '../../model/tradeoffs';
 import { useViewer } from '../../state/store';
+import { usePathSummary } from '../../state/use-path-summary';
 import { revealNode } from '../Canvas';
 import { activateNode } from '../nodes/activate';
 import { Fingerprint } from '../nodes/nodes';
@@ -836,6 +837,172 @@ function OverviewDetail() {
   );
 }
 
+function PathSummaryDetail() {
+  const summary = usePathSummary();
+  const index = useViewer((s) => s.index);
+  const recommended = useViewer((s) => s.recommended);
+  const openCompare = useViewer((s) => s.openCompare);
+  if (!summary || !index || !recommended) return null;
+  const effects = [
+    { label: 'Gains', axes: (summary.score?.axes ?? []).filter((axis) => axis.score > 0) },
+    { label: 'Costs', axes: (summary.score?.axes ?? []).filter((axis) => axis.score < 0) },
+  ].filter((group) => group.axes.length);
+  const unverified = summary.budgets.filter((budget) => budget.status === 'unknown');
+  return (
+    <div className="path-summary-detail">
+      <div className="panel-hero">
+        <h2 className="panel-title" id="panel-title">
+          {summary.headline}
+        </h2>
+        <div className="panel-badges">
+          {summary.score ? (
+            <span className="score-pill">
+              {formatScore(summary.score.weighted, 2)} weighted score
+            </span>
+          ) : null}
+          {summary.standing ? <span className="muted small">{summary.standing}</span> : null}
+        </div>
+      </div>
+      {summary.missing.map(({ decision }) => (
+        <div className="callout is-bad" key={decision.id}>
+          <strong>No choice for {decision.title}</strong>
+          <p>
+            {decision.options.every((option) => option.status === 'pruned')
+              ? 'Every option is pruned, so no complete path can pass through this decision.'
+              : 'No option is selected for this applicable decision.'}
+          </p>
+        </div>
+      ))}
+      {summary.violations.length ? (
+        <div className="callout is-bad">
+          <strong>Inconsistent picks</strong>
+          {summary.violations.map((violation, i) => (
+            <p key={i}>{violation.message}</p>
+          ))}
+        </div>
+      ) : null}
+      {summary.state === 'inconsistent' && !summary.violations.length ? (
+        <div className="callout is-bad">
+          <strong>No consistent path found</strong>
+          <p>
+            The solver could not complete a consistent path for these picks within its search
+            budget.
+          </p>
+        </div>
+      ) : null}
+      {summary.dominated.map((option) => (
+        <div className="callout status-dominated" key={option.id}>
+          <strong>
+            Dominated pick: <OptionLink id={option.id} />
+          </strong>
+          <p>{option.statusReason}</p>
+          {option.dominatedBy?.length ? (
+            <p>
+              Beaten by{' '}
+              {option.dominatedBy.map((id, i) => (
+                <span key={id}>
+                  {i ? ', ' : ''}
+                  <OptionLink id={id} />
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+      ))}
+      {summary.changeCount || summary.dropped.length ? (
+        <Section title="Changes from recommended" count={summary.changeCount}>
+          <ul className="path-summary-changes">
+            {summary.steps
+              .filter((step) => step.change)
+              .map(({ decision, option, was, change }) => (
+                <li key={decision.id}>
+                  <strong>{decision.title}</strong>:{' '}
+                  {change === 'only-b' ? (
+                    'Now applies → '
+                  ) : (
+                    <>{was ? <OptionLink id={was.id} /> : 'No choice'} → </>
+                  )}
+                  {option ? <OptionLink id={option.id} /> : 'No choice'}
+                </li>
+              ))}
+            {summary.dropped.map((id) => (
+              <li key={id}>No longer applies: {index.decisions.get(id)?.title}</li>
+            ))}
+          </ul>
+          {summary.changeCount ? (
+            <p className="muted small">
+              {plural(summary.pickedChanges, 'pinned change')} ·{' '}
+              {plural(summary.followOnChanges, 'follow-on change')}
+            </p>
+          ) : null}
+          {summary.state !== 'only' ? (
+            <button type="button" className="inline-link" onClick={() => openCompare(recommended)}>
+              Compare with recommended
+            </button>
+          ) : null}
+        </Section>
+      ) : null}
+      {effects.length ? (
+        <Section title="Gains and costs">
+          {effects.map(({ label, axes }) => (
+            <div className="path-summary-effect-group" key={label}>
+              <h4>{label}</h4>
+              <dl className="path-summary-effects">
+                {axes
+                  .sort((a, b) => Math.abs(b.weight * b.score) - Math.abs(a.weight * a.score))
+                  .map((axis) => (
+                    <div key={axis.axis}>
+                      <dt>{axis.label}</dt>
+                      <dd className={axis.score > 0 ? 'is-pos' : 'is-neg'}>
+                        {formatScore(axis.score)}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </div>
+          ))}
+          <p className="muted small">
+            Authored scores across this path, not measured outcomes or changes from recommended.
+          </p>
+        </Section>
+      ) : null}
+      {unverified.length ? (
+        <Section title="Unverified budget checks" count={unverified.length}>
+          <ul className="path-summary-checks">
+            {unverified.map((check) => (
+              <li key={check.budget.id}>{check.reason}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      {summary.concerns.length ? (
+        <Section title="Production concerns" count={summary.concerns.length}>
+          <div className="concerns">
+            {CONCERN_KINDS.map((kind) => {
+              const items = summary.concerns.filter((concern) => concern.kind === kind);
+              const Icon = CONCERN_ICON[kind];
+              return items.length ? (
+                <div key={kind} className={`concern concern-${kind}`}>
+                  <h4>
+                    <Icon size={13} aria-hidden /> {CONCERN_LABEL[kind]}
+                  </h4>
+                  <ul>
+                    {items.map(({ option, text }, i) => (
+                      <li key={`${option.id}-${i}`}>
+                        <OptionLink id={option.id} />: {text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            })}
+          </div>
+        </Section>
+      ) : null}
+    </div>
+  );
+}
+
 export function DetailPanel() {
   const selection = useViewer((s) => s.selection);
   const index = useViewer((s) => s.index);
@@ -854,6 +1021,8 @@ export function DetailPanel() {
   } else if (selection.kind === 'decision') {
     const decision = index.decisions.get(selection.id);
     if (decision) content = <DecisionDetail decision={decision} />;
+  } else if (selection.kind === 'end') {
+    content = <PathSummaryDetail />;
   } else {
     content = <OverviewDetail />;
   }
@@ -866,7 +1035,9 @@ export function DetailPanel() {
             ? 'Option'
             : selection.kind === 'decision'
               ? 'Decision'
-              : 'Overview'}
+              : selection.kind === 'end'
+                ? 'Path summary'
+                : 'Overview'}
         </span>
         {option ? <Fingerprint option={option} /> : null}
         <IconButton label="Close panel" onClick={closePanel} className="panel-close">

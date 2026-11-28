@@ -1,38 +1,78 @@
-import type { CommandRegistrar } from '../program.js';
+import { resolve } from 'node:path';
+import type { CommandSpec } from '../command.js';
 import { loadGraphFile } from '../load-graph.js';
-import { style } from '../io.js';
-import { describeIssues, describeStats, graphStats } from '../summary.js';
+import { errorsOf, graphStats, isUnreadable, issueLists, statsFields } from '../summary.js';
+import { blocks, displayPath, helpBlock, shellArg, toon } from '../toon.js';
 
-export const registerValidate: CommandRegistrar = (program, { io, setExitCode }) => {
-  program
-    .command('validate')
-    .description('Check a graph file against the forkmap schema')
-    .argument('<graph>', 'path to a forkmap graph JSON file')
-    .option('--json', 'print the result as JSON')
-    .action(async (graphPath: string, options: { json?: boolean }) => {
-      const payload = await loadGraphFile(graphPath);
-      const stats = payload.status === 'ok' ? graphStats(payload) : undefined;
-      if (options.json) {
-        io.out(
-          JSON.stringify(
-            {
-              ok: payload.status === 'ok',
-              file: payload.source.path,
-              errors: payload.status === 'invalid' ? payload.errors : [],
-              warnings: payload.warnings,
-              ...(stats ? { stats } : {}),
-            },
-            null,
-            2,
-          ),
-        );
-      } else {
-        if (payload.status === 'ok' && stats) {
-          io.out(`${style.green('✓')} ${payload.source.name}  ${style.dim(describeStats(stats))}`);
-        }
-        const issues = describeIssues(payload);
-        if (issues) (payload.status === 'ok' ? io.out : io.err)(issues);
-      }
-      setExitCode(payload.status === 'ok' ? 0 : 1);
-    });
+export const validateCommand: CommandSpec = {
+  name: 'validate',
+  usage: 'forkmap validate <graph> [--json] [--full]',
+  summary: 'Check a graph against the forkmap schema and list its errors and warnings',
+  args: [{ name: 'graph', description: 'path to a forkmap graph JSON file' }],
+  flags: [
+    {
+      name: 'json',
+      description: 'print the complete result as JSON: ok, file, errors, warnings and stats',
+    },
+    { name: 'full', description: 'list every issue (default: the first 50 of each kind)' },
+  ],
+  examples: [
+    'forkmap validate examples/s32k344-keyless-entry.forkmap.json',
+    'forkmap validate graph.forkmap.json --full',
+    'forkmap validate graph.forkmap.json --json',
+  ],
+  run: async ({ positionals, flags }, { io, cwd, homeDir }) => {
+    const [graphPath = ''] = positionals;
+    const payload = await loadGraphFile(resolve(cwd, graphPath));
+    const stats = payload.status === 'ok' ? graphStats(payload.graph) : undefined;
+    const code = payload.status === 'ok' ? 0 : 1;
+
+    if (flags.has('json')) {
+      io.out(
+        JSON.stringify(
+          {
+            ok: payload.status === 'ok',
+            file: payload.source.path,
+            errors: errorsOf(payload),
+            warnings: payload.warnings,
+            ...(stats ? { stats } : {}),
+          },
+          null,
+          2,
+        ),
+      );
+      return code;
+    }
+
+    const file = displayPath(payload.source.path ?? graphPath, cwd, homeDir);
+    const arg = shellArg(file);
+    const lists = issueLists(payload, flags.has('full'));
+    const help: string[] = [];
+    if (lists.cut.length > 0) {
+      help.push(`Run \`forkmap validate ${arg} --full\` to list all ${lists.cut.join(' and ')}`);
+    }
+    if (isUnreadable(payload)) {
+      help.push('Run `forkmap` to list the graph files in the enclosing git repository');
+    } else if (payload.status === 'invalid') {
+      help.push(`Fix the errors above, then rerun \`forkmap validate ${arg}\``);
+    } else {
+      help.push(`Run \`forkmap open ${arg}\` to explore it in the browser viewer`);
+    }
+    io.out(
+      blocks(
+        toon({
+          validation: {
+            file,
+            status: payload.status === 'ok' ? 'valid' : 'invalid',
+            errors: errorsOf(payload).length,
+            warnings: payload.warnings.length,
+            ...(stats ? statsFields(stats) : {}),
+          },
+        }),
+        lists.text,
+        helpBlock(help),
+      ),
+    );
+    return code;
+  },
 };

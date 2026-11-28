@@ -6,6 +6,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forkmap, tempDir } from './helpers.js';
@@ -121,6 +122,18 @@ describe('forkmap setup hooks', () => {
       });
       expect(existsSync(join(homeDir, '.claude'))).toBe(false);
       expect(existsSync(join(homeDir, '.codex'))).toBe(false);
+    },
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'installs a non-ASCII entry point path as is, and a shell runs it',
+    async () => {
+      const { bin, homeDir, project } = sandbox({ checkout: 'Développement' });
+      const result = await forkmap(['setup', 'hooks'], { bin, homeDir, cwd: project });
+      expect(result.code).toBe(0);
+      const [command] = claudeHooks(join(homeDir, '.claude', 'settings.json'));
+      expect(command).toBe(bin);
+      expect(() => execFileSync('/bin/sh', ['-c', command ?? ''], { stdio: 'pipe' })).not.toThrow();
     },
   );
 

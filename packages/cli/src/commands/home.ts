@@ -1,4 +1,4 @@
-import { dirname, sep } from 'node:path';
+import { dirname, relative, sep } from 'node:path';
 import { DESCRIPTION, type CommandContext } from '../command.js';
 import {
   discoverGraphs,
@@ -9,7 +9,7 @@ import {
 } from '../discover.js';
 import { loadGraphFile } from '../load-graph.js';
 import { issueSummary } from '../summary.js';
-import { blocks, collapseHome, displayPath, helpBlock, toon } from '../toon.js';
+import { blocks, collapseHome, helpBlock, toon } from '../toon.js';
 
 /** Graphs listed in the home view; the scan still counts every file it finds. */
 export const HOME_LIMIT = 100;
@@ -60,7 +60,7 @@ export async function home({ io, cwd, bin, homeDir }: CommandContext): Promise<n
     listed.map(async (path) => {
       const payload = await loadGraphFile(path);
       return {
-        file: displayPath(path, cwd, homeDir),
+        file: relative(cwd, path),
         title: payload.status === 'ok' ? payload.graph.title : await rawTitle(path),
         status: payload.status === 'ok' ? 'valid' : 'invalid',
         issues: issueSummary(payload),

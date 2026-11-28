@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join, parse } from 'node:path';
+import { dirname, join, parse } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { discoverGraphs } from '../src/discover.js';
 import { caiman, forkmap, keyless, tempDir } from './helpers.js';
@@ -61,17 +61,20 @@ describe('forkmap (home view)', () => {
 
   it("lists the whole repository's graphs from a subdirectory, as paths usable there", async () => {
     const dir = project();
-    const result = await forkmap([], { cwd: join(dir, 'graphs', 'nested'), homeDir: '/nowhere' });
+    const cwd = join(dir, 'graphs', 'nested');
+    const homeDir = dirname(dir);
+    const result = await forkmap([], { cwd, homeDir });
     expect(result.code).toBe(0);
-    expect(result.toon().graphs).toEqual([
+    const graphs = result.toon().graphs as { file: string }[];
+    expect(graphs).toEqual([
       {
-        file: join(dir, 'broken.forkmap.json'),
+        file: '../../broken.forkmap.json',
         title: 'Half written',
         status: 'invalid',
         issues: '4 errors',
       },
       {
-        file: join(dir, 'graphs', 'keyless.forkmap.json'),
+        file: '../keyless.forkmap.json',
         title: 'S32K344 · Wireless keyless entry',
         status: 'valid',
         issues: '4 warnings',
@@ -83,6 +86,11 @@ describe('forkmap (home view)', () => {
         issues: 'none',
       },
     ]);
+    // Each file works verbatim, as a quoted shell argument passes it.
+    for (const { file } of graphs) {
+      const check = await forkmap(['validate', file], { cwd, homeDir });
+      expect(check.text).not.toContain('Cannot read file');
+    }
   });
 
   /** A directory that holds a graph the home view must not list. */

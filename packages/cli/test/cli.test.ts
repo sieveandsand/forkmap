@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { forkmap, keyless, tempDir, wideGraph } from './helpers.js';
 
@@ -163,25 +163,46 @@ describe('forkmap validate', () => {
     expect(parsed.errors[0]?.message).toBe('Cannot read file: no such file');
   });
 
-  it.skipIf(process.platform === 'win32')(
-    'suggests a home-relative path that a shell expands back to the graph',
-    async () => {
+  describe.skipIf(process.platform === 'win32')('suggested graph paths', () => {
+    /** Validate `dir/name` and return the path the `open` suggestion passes to the shell. */
+    async function suggestion(dir: string, name: string, { underHome = false } = {}) {
       const homeDir = tempDir();
-      mkdirSync(join(homeDir, 'My Graphs'));
-      const file = join(homeDir, 'My Graphs', "Bob's.forkmap.json");
+      const cwd = tempDir();
+      const file = join(underHome ? homeDir : cwd, dir, name);
+      mkdirSync(join(underHome ? homeDir : cwd, dir));
       writeFileSync(file, JSON.stringify(wideGraph(2)));
-      const result = await forkmap(['validate', file], { cwd: tempDir(), homeDir });
+      const result = await forkmap(['validate', file], { cwd, homeDir });
       expect(result.code).toBe(0);
       const [help] = result.toon().help as string[];
       const arg = help?.match(/^Run `forkmap open (.+)` to explore it/)?.[1] ?? '';
-      expect(arg).toMatch(/^~\//);
       const expanded = execFileSync('/bin/sh', ['-c', `printf '%s' ${arg}`], {
+        cwd,
         env: { HOME: homeDir },
         encoding: 'utf8',
       });
+      return { arg, expanded: resolve(cwd, expanded), file };
+    }
+
+    it('keep `~/` expandable when the rest needs quoting', async () => {
+      const { arg, expanded, file } = await suggestion('My Graphs', "Bob's.forkmap.json", {
+        underHome: true,
+      });
+      expect(arg).toMatch(/^~\//);
       expect(expanded).toBe(file);
-    },
-  );
+    });
+
+    it('quote a path with a space', async () => {
+      const { arg, expanded, file } = await suggestion('My Graphs', 'g.forkmap.json');
+      expect(arg).not.toBe('My Graphs/g.forkmap.json');
+      expect(expanded).toBe(file);
+    });
+
+    it('leave a non-ASCII path unquoted', async () => {
+      const { arg, expanded, file } = await suggestion('Développement', '项目.forkmap.json');
+      expect(arg).toBe('Développement/项目.forkmap.json');
+      expect(expanded).toBe(file);
+    });
+  });
 
   it('resolves relative paths from the working directory and shows them relative', async () => {
     const dir = tempDir();

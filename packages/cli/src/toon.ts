@@ -39,10 +39,15 @@ export function displayPath(path: string, cwd: string, home: string): string {
   return collapseHome(path, home);
 }
 
-/** Quote a path for a suggested shell command only when it needs it, leaving `~/` expandable. */
+/** Characters a POSIX shell or zsh splits on, expands or otherwise treats specially. */
+const SHELL_SPECIAL = /[\s'"\\$`;&|<>()*?[\]{}#!]/;
+
+/** Quote a path for a suggested shell command only when a shell would alter it, leaving `~/` expandable. */
 export function shellArg(value: string): string {
-  if (/^[\w./~@%+=:,-]+$/.test(value)) return value;
+  if (value === '~') return value;
   const [prefix, rest] = value.startsWith('~/') ? ['~/', value.slice(2)] : ['', value];
+  const leading = prefix === '' && /^[-~=]/.test(rest);
+  if (value !== '' && !leading && !SHELL_SPECIAL.test(rest)) return value;
   return `${prefix}'${rest.replaceAll("'", "'\\''")}'`;
 }
 

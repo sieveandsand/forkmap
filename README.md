@@ -292,11 +292,11 @@ or guessing at flags.
 
 - **Content first.** `forkmap` with no arguments identifies itself (`bin`, `description`) and
   lists the `*.forkmap.json` files in the git repository that encloses the current directory, from
-  any subdirectory, as `file,title,status,issues`, or says plainly that there are none. Outside a
-  repository, or in one that spans your home directory or the filesystem root, it says so instead
-  of scanning. Discovery skips hidden directories and `node_modules` and stops after 2,000
-  directories, saying so when it does. Graphs with other names still work when passed to a
-  command.
+  any subdirectory, as `file,title,status,issues` with each file relative to the current
+  directory, or says plainly that there are none. Outside a repository, or in one that spans your
+  home directory or the filesystem root, it says so instead of scanning. Discovery skips hidden
+  directories and `node_modules` and stops after 2,000 directories, saying so when it does. Graphs
+  with other names still work when passed to a command.
 - **`validate <graph>`** reports status, error and warning counts, and the graph's decision,
   option, universe and contender counts, then the issues themselves (the first 50 of each kind
   unless `--full`). `--json` prints the complete machine-readable result.

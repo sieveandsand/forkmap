@@ -342,8 +342,8 @@ let arranged: { base: BaseLayout; index: GraphIndex; key: string; result: Layout
 
 /**
  * The cards the canvas draws: each deck shows the conditional decisions that apply on the current
- * path, or on universe B while comparing, and keeps the rest tucked behind. Memoised, so selectors
- * get the same object until the revealed set changes.
+ * path, or on universe B while comparing, and keeps the rest tucked behind; edges out of those
+ * cards follow the same picks. Memoised, so selectors get the same object until the paths change.
  */
 export function arrangedLayout(state: ViewerState): LayoutResult | null {
   const { layout: base, index } = state;
@@ -353,9 +353,15 @@ export function arrangedLayout(state: ViewerState): LayoutResult | null {
     state.current?.universe.choices,
     state.compareB?.choices,
   );
-  const key = [...revealed].sort().join('|');
+  const paths = [state.current?.universe.choices, state.compareB?.choices].filter(
+    (choices): choices is Record<string, string> => choices !== undefined,
+  );
+  const key = paths
+    .map((choices) => universeKey(index, { choices } as Universe))
+    .concat([...revealed].sort())
+    .join('|');
   if (arranged?.base !== base || arranged.index !== index || arranged.key !== key) {
-    arranged = { base, index, key, result: arrangeLayout(index, base, revealed) };
+    arranged = { base, index, key, result: arrangeLayout(index, base, revealed, paths) };
   }
   return arranged.result;
 }

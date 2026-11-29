@@ -1,4 +1,5 @@
 import {
+  activeDecisions,
   ancestorsOf,
   END_NODE_ID,
   FEATURE_NODE_ID,
@@ -402,6 +403,7 @@ export function arrangeLayout(
   index: GraphIndex,
   base: BaseLayout,
   revealed: ReadonlySet<string>,
+  paths?: readonly Choices[],
 ): LayoutResult {
   const column = columnOf(index);
   const nodes: LayoutNode[] = [];
@@ -506,6 +508,8 @@ export function arrangeLayout(
     if (!source) continue;
     const from = column.get(edge.source);
     const deck = from === undefined ? undefined : deckOf.get(from);
+    // Out of a fanned card, draw only where the current picks let that option lead.
+    if (paths && source.depth !== undefined && !allowedByPicks(index, edge, paths)) continue;
     const start = exitOf(source);
     if (deck && column.get(edge.target) === from) {
       const routed = deckRoute(deck, edge, start, byId);
@@ -596,6 +600,27 @@ function deckRoute(
   const lane = fromFan ? rightEdge(fromFan) + LANE.step : (deck.lanes.get(edge.target) as number);
   const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
   return { ...edge, points, d: smoothPath(points, LANE.radius, LANE.sweep) };
+}
+
+/** The choices of a path the canvas shows: the current universe, and universe B while comparing. */
+export type Choices = Readonly<Record<string, string>>;
+
+/**
+ * Whether any shown path allows an edge out of an Only-if card: on a path where the card applies,
+ * taking the edge's source option, with every other pick unchanged, leads next to its target.
+ */
+export function allowedByPicks(
+  index: GraphIndex,
+  edge: FlowEdge,
+  paths: readonly Choices[],
+): boolean {
+  const decisionId = index.decisionOf.get(edge.source);
+  if (decisionId === undefined) return true;
+  return paths.some((choices) => {
+    if (!isDecisionActive(index, decisionId, choices)) return false;
+    const active = activeDecisions(index, { ...choices, [decisionId]: edge.source });
+    return (active[active.indexOf(decisionId) + 1] ?? END_NODE_ID) === edge.target;
+  });
 }
 
 /** A smooth curve on to `end`, leaving and arriving horizontally. */

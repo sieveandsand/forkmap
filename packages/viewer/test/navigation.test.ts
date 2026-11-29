@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { decision, graph } from '../../core/test/helpers';
-import { DecisionNode, type CardData } from '../src/components/nodes/nodes';
+import { DecisionNode, OptionNode, type CardData } from '../src/components/nodes/nodes';
 import {
   isNavigationKey,
   navigationStart,
@@ -161,5 +161,20 @@ describe('focus indication', () => {
     expect(fanned).toContain('aria-label="Only if Option a1: Decision b.');
     expect(render(DecisionNode, 'a')).not.toContain('fm-deck');
     expect(render(DecisionNode, 'a')).not.toContain('fm-fan');
+  });
+
+  it('tags an option with the Only-if decisions it unlocks', () => {
+    useViewer.setState({ index, graph: index.graph, focused: null });
+    const render = (id: string) =>
+      renderToStaticMarkup(
+        createElement(
+          ReactFlowProvider,
+          null,
+          createElement(OptionNode, { id, data: {} } as Parameters<typeof OptionNode>[0]),
+        ),
+      );
+    expect(render('a1')).toContain('Unlocks Decision b');
+    expect(render('a1')).toContain('Unlocks Decision b.');
+    expect(render('a2')).not.toContain('Unlocks');
   });
 });

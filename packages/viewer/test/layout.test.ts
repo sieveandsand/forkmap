@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { indexGraph, parseGraphJson, type Decision, type ForkGraph } from '@forkmap/core';
+import {
+  indexGraph,
+  parseGraphJson,
+  solveUniverse,
+  type Decision,
+  type ForkGraph,
+} from '@forkmap/core';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { describe, expect, it } from 'vitest';
 import { analyzeGraph } from '../src/model/analysis';
@@ -225,6 +231,31 @@ describe('Only-if decks', () => {
     // Edges from the nearer card to the next column pass below the card further back.
     const below = edge('lf-confirm->relay-defense').points[2]!.y;
     expect(below).toBeGreaterThan(anchor.y + anchor.height);
+  });
+
+  it('draws edges out of a fanned card only where the current picks let them lead', async () => {
+    const graph = s32k();
+    const index = indexGraph(graph);
+    const { layout: base } = await analyzeGraph(graph, elk);
+    const path = (access: string) => solveUniverse(index, { picks: { access } }).universe.choices;
+    const drawn = (...paths: Record<string, string>[]) =>
+      new Set(
+        arrangeLayout(index, base, revealedDecisions(index, ...paths), paths).edges.map(
+          (edge) => edge.id,
+        ),
+      );
+    // Hybrid unlocks both cards, so the fob policy always leads on to the radio placement.
+    const hybrid = drawn(path('access-hybrid'));
+    expect(hybrid.has('lf-confirm->anchor-topology')).toBe(true);
+    expect(hybrid.has('lf-passive->anchor-topology')).toBe(true);
+    expect(hybrid.has('lf-confirm->relay-defense')).toBe(false);
+    expect(hybrid.has('lf-passive->relay-defense')).toBe(false);
+    // With LF alone the fob policy is the last card, so it leads to the next column.
+    expect(drawn(path('access-lf')).has('lf-confirm->relay-defense')).toBe(true);
+    // While comparing, an edge either path allows is drawn.
+    const both = drawn(path('access-hybrid'), path('access-lf'));
+    expect(both.has('lf-confirm->relay-defense')).toBe(true);
+    expect(both.has('lf-confirm->anchor-topology')).toBe(true);
   });
 
   it('draws deck routes as smooth curves: a long first sweep, tight later turns', () => {

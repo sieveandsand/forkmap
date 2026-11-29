@@ -122,8 +122,16 @@ export const OptionNode = memo(function OptionNode({ id, data }: CardProps) {
   const index = useViewer((s) => s.index);
   const state = useNodeState(id);
   const mark = useViewer((s) => constraintMark(s, id));
+  // The Only-if decisions this option unlocks: named on a tag, so no line is needed to show them.
+  const unlocks = useViewer((s) =>
+    (s.graph?.decisions ?? [])
+      .filter((decision) => decision.appliesWhen?.includes(id))
+      .map((decision) => decision.title)
+      .join('\u0000'),
+  );
   if (!option || !index) return null;
   const Icon = STATUS_ICON[option.status];
+  const unlocked = unlocks ? unlocks.split('\u0000') : [];
   const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
   const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
   const score = optionScore(index, option);
@@ -137,13 +145,20 @@ export const OptionNode = memo(function OptionNode({ id, data }: CardProps) {
       tabIndex={0}
       role="button"
       aria-pressed={state.onPath}
-      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}`}
+      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}${unlocked.length ? ` Unlocks ${unlocked.join(' and ')}.` : ''}`}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
       <div className="fm-option-head">
         <Icon className="fm-option-status-icon" size={14} strokeWidth={2.25} aria-hidden />
         <span className="fm-option-title">{option.title}</span>
+        {unlocked.length > 0 ? (
+          <span className="fm-option-unlocks" title={`Unlocks ${unlocked.join(' and ')}`}>
+            <CornerDownRight size={10} strokeWidth={2.4} aria-hidden />
+            <span className="fm-option-unlocks-text">Unlocks {unlocked[0]}</span>
+            {unlocked.length > 1 ? <span>+{unlocked.length - 1}</span> : null}
+          </span>
+        ) : null}
       </div>
       <p className="fm-option-summary">{option.summary}</p>
       {option.status !== 'pruned' ? <span className="fm-port fm-port-out" aria-hidden /> : null}

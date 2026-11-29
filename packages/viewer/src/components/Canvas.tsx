@@ -280,6 +280,11 @@ export function Canvas() {
     return out;
   }, [layout, index, constraintSources]);
 
+  // An Only-if card's dashed unlock line is drawn only from the option that is picked (on either
+  // compared path), hovered, or selected; the "Unlocks" tag on the other options says the rest.
+  const hovered = useViewer((s) => s.hovered);
+  const selected = useViewer((s) => (s.selection?.kind === 'option' ? s.selection.id : null));
+
   // Paint order is array order: highlighted routes go last so shared trunks show their colour, and
   // Only-if routes go above the plain ones so their dashes stay readable where they cross.
   const edges = useMemo<Edge[]>(() => {
@@ -290,11 +295,12 @@ export function Canvas() {
     for (const edge of baseEdges) {
       if (pathEdges.has(edge.id)) a.push(edge);
       else if (comparing && bEdges.has(edge.id)) b.push(edge);
-      else if (edge.data?.unlocks) unlock.push(edge);
-      else rest.push(edge);
+      else if (edge.data?.unlocks) {
+        if (edge.source === hovered || edge.source === selected) unlock.push(edge);
+      } else rest.push(edge);
     }
     return [...rest, ...unlock, ...b, ...a, ...constraintEdges];
-  }, [baseEdges, pathEdges, bEdges, comparing, constraintEdges]);
+  }, [baseEdges, pathEdges, bEdges, comparing, constraintEdges, hovered, selected]);
 
   useEffect(() => {
     if (!layout || !wrapper.current) return;

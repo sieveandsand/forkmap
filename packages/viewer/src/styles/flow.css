@@ -107,6 +107,34 @@
   color: var(--text-3);
 }
 
+/* An option that unlocks Only-if decisions: a tag names them, in place of a line from every option. */
+.fm-option-unlocks {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 52%;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px dashed var(--unlock);
+  border-radius: 5px;
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fm-option-unlocks svg {
+  flex: none;
+}
+
+.fm-option-unlocks-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .fm-option-summary {
   display: -webkit-box;
   overflow: hidden;

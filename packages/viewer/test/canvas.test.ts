@@ -95,7 +95,7 @@ describe('Only-if unlock lines', () => {
       decision('gap', [{ id: 'unavailable', status: 'pruned' }]),
       decision('front', ['open']),
       decision('child', ['skip', 'reveal'], ['open']),
-      decision('nested', ['n1'], ['reveal']),
+      decision('nested', [{ id: 'n1', status: 'pruned' }], ['reveal']),
     ]);
     const index = indexGraph(nested);
     const { layout } = await analyzeGraph(nested, new ELK());
@@ -108,9 +108,14 @@ describe('Only-if unlock lines', () => {
     expect(path.nodes.has('skip')).toBe(true);
     expect(path.nodes.has('reveal')).toBe(false);
     expect(path.edges.has('skip->__end')).toBe(false);
-    useViewer.getState().openCompare({ choices: { front: 'open', child: 'reveal', nested: 'n1' } });
-    expect(useViewer.getState().bPath.nodes.has('reveal')).toBe(true);
-    expect(useViewer.getState().bPath.nodes.has('skip')).toBe(false);
+    expect(path.nodes.has('nested')).toBe(false);
+    useViewer.getState().openCompare({ choices: { front: 'open', child: 'reveal' } });
+    const { bPath } = useViewer.getState();
+    expect(bPath.nodes.has('reveal')).toBe(true);
+    expect(bPath.nodes.has('skip')).toBe(false);
+    expect(bPath.nodes.has('nested')).toBe(true);
+    expect(bPath.edges.has('reveal->nested')).toBe(true);
+    expect(bPath.edges.has('front->open')).toBe(false);
     useViewer.getState().closePanel();
     expect(paint()).toEqual(['open->child']);
     expect(paint('reveal')).toEqual(['open->child', 'reveal->nested']);
@@ -118,6 +123,12 @@ describe('Only-if unlock lines', () => {
     expect(edge?.tucked).toBe('front');
     const front = arrangedLayout(useViewer.getState())!.nodes.find((node) => node.id === 'front')!;
     expect(edge?.points.at(-1)!.x).toBeGreaterThan(front.x + front.width);
+    useViewer.getState().pick('reveal');
+    const picked = useViewer.getState().path;
+    expect(picked.nodes.has('nested')).toBe(true);
+    expect(picked.nodes.has('n1')).toBe(false);
+    expect(picked.edges.has('reveal->nested')).toBe(true);
+    expect(picked.edges.has('front->open')).toBe(false);
   });
 });
 
@@ -218,6 +229,28 @@ describe('arranged layout', () => {
       current: solveUniverse(index, { picks }),
       compareB: null,
     }) as unknown as ViewerState;
+
+  it('reuses a deck-free layout while picks and comparisons change the highlighted routes', async () => {
+    const flat = fixture([decision('first', ['left', 'right']), decision('second', ['last'])]);
+    const { layout } = await analyzeGraph(flat, new ELK());
+    useViewer.setState({ index: indexGraph(flat), layout });
+    const viewer = useViewer.getState();
+    viewer.closePanel();
+    viewer.setUniverse({ choices: { first: 'left', second: 'last' } });
+    const original = arrangedLayout(useViewer.getState())!;
+    expect(original.edges.some((edge) => edge.id === 'right->second')).toBe(true);
+    expect(useViewer.getState().path.edges.has('left->second')).toBe(true);
+
+    viewer.pick('right');
+    expect(arrangedLayout(useViewer.getState())).toBe(original);
+    expect(useViewer.getState().path.edges.has('right->second')).toBe(true);
+    expect(useViewer.getState().path.edges.has('left->second')).toBe(false);
+    viewer.openCompare({ choices: { first: 'left', second: 'last' } });
+    expect(arrangedLayout(useViewer.getState())).toBe(original);
+    expect(useViewer.getState().bPath.edges.has('left->second')).toBe(true);
+    viewer.closePanel();
+    expect(arrangedLayout(useViewer.getState())).toBe(original);
+  });
 
   it('keeps the same cards across picks that leave the revealed cards unchanged', () => {
     const local = arrangedLayout(state({ access: 'access-lf', 'key-logic': 'logic-local' }))!;

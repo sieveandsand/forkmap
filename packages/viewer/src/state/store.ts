@@ -110,7 +110,10 @@ function pathOf(index: GraphIndex, universe: Universe): PathSets {
     if (option === undefined) continue;
     nodes.add(decision);
     nodes.add(option);
-    for (const child of unlockedDecisions(index, option)) edges.add(flowEdgeId(option, child.id));
+    for (const child of unlockedDecisions(index, option)) {
+      nodes.add(child.id);
+      edges.add(flowEdgeId(option, child.id));
+    }
   }
   return { nodes, edges };
 }
@@ -371,7 +374,7 @@ export function arrangedLayout(state: ViewerState): LayoutResult | null {
   const a = state.current?.universe.choices;
   const b = state.compareB?.choices;
   const prev = arranged?.base === base && arranged.index === index ? arranged : null;
-  if (prev && prev.a === a && prev.b === b) return prev.result;
+  if (prev && (index.parentOf.size === 0 || (prev.a === a && prev.b === b))) return prev.result;
   const paths = [a, b].filter((choices) => choices !== undefined);
   const revealed = revealedDecisions(index, ...paths);
   const revealedKey = [...revealed].join('|');

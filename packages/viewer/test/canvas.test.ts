@@ -122,19 +122,44 @@ describe('Only-if unlock lines', () => {
 });
 
 describe('constraint links', () => {
-  it('attaches constraints to the drawn sides of fanned options', () => {
-    const layout = layoutFor(universe('access-digital'));
-    const links = constraintLinks(layout.nodes, index, 'all');
-    const exit = (id: string) => layout.edges.find((edge) => edge.source === id)!.points[0]!;
-    const from = links.find((edge) => edge.source === 'anchors-distributed')!.data!;
-    const distributed = exit('anchors-distributed');
-    expect(from.sx).toBeCloseTo(distributed.x + 7);
-    expect(from.sy).toBeCloseTo(distributed.y);
-    const to = links.find((edge) => edge.target === 'anchors-central')!.data!;
-    const central = exit('anchors-central');
-    expect(to.tx).toBeCloseTo(central.x + 7);
-    expect(to.ty).toBeCloseTo(central.y);
-  });
+  it.each([
+    { targetOriginX: 400, sx: 209.409, sy: 48.767, tx: 412.801, ty: 200.241 },
+    { targetOriginX: -400, sx: 12.801, sy: 49.879, tx: -190.591, ty: 202.466 },
+    { targetOriginX: 0, sx: 209.409, sy: 48.767, tx: 209.409, ty: 202.466 },
+  ])(
+    'attaches both constraint ports after a −9° turn at 1300px perspective with target x=$targetOriginX',
+    ({ targetOriginX, sx, sy, tx, ty }) => {
+      const links = constraintLinks(
+        [
+          {
+            id: 'anchors-distributed',
+            kind: 'option',
+            x: 20,
+            y: 30,
+            width: 180,
+            height: 40,
+            tilt: { origin: { x: 0, y: 100 } },
+          },
+          {
+            id: 'interface-can',
+            kind: 'option',
+            x: targetOriginX + 20,
+            y: 180,
+            width: 180,
+            height: 40,
+            tilt: { origin: { x: targetOriginX, y: 100 } },
+          },
+        ],
+        index,
+        new Set(['anchors-distributed']),
+      );
+      const port = links.find((edge) => edge.target === 'interface-can')!.data!;
+      expect(port.sx).toBeCloseTo(sx, 2);
+      expect(port.sy).toBeCloseTo(sy, 2);
+      expect(port.tx).toBeCloseTo(tx, 2);
+      expect(port.ty).toBeCloseTo(ty, 2);
+    },
+  );
 
   it('end at the rim of a tucked card instead of being dropped', () => {
     // With Digital picked the fob policy is tucked behind Access; Ranging defense excludes its

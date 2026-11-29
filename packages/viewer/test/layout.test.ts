@@ -154,6 +154,7 @@ describe.each<[string, Record<string, string>]>([
           y: source.y + source.height / 2,
         });
         expect(segments[0]![0]!.x).toBeCloseTo(exit.x, 0);
+        if (source.kind === 'option') expect(segments[0]![0]!.y).toBeCloseTo(exit.y, 0);
         const end = edge.points[edge.points.length - 1]!;
         if (edge.tucked) {
           const holder = byId.get(edge.tucked)!;
@@ -339,9 +340,9 @@ describe('Only-if decks', () => {
     expect(project(undefined, { x: 7, y: 9 })).toEqual({ x: 7, y: 9 });
     expect(project(tilt, { x: 100, y: 10 })).toEqual({ x: 100, y: 10 });
     // 200px along a card turned 9 degrees, seen from 1300px: cos 9° · 1300 / (1300 − 200 sin 9°).
-    const far = project(tilt, { x: 300, y: 50 });
+    const far = project(tilt, { x: 300, y: 150 });
     expect(far.x).toBeCloseTo(302.41, 1);
-    expect(far.y).toBe(50);
+    expect(far.y).toBeCloseTo(152.47, 1);
   });
 
   it('reveals the Only-if decisions that apply on any given path', () => {

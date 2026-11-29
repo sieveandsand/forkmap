@@ -69,8 +69,6 @@ export function revealNode(id: string, options: { center?: boolean; focus?: bool
   const rect = canvasElement.getBoundingClientRect();
   const cx = node.x + node.width / 2;
   const cy = node.y + node.height / 2;
-  const sx = cx * zoom + x;
-  const sy = cy * zoom + y;
   const margin = 80;
   const outside =
     node.x * zoom + x < margin ||
@@ -79,9 +77,14 @@ export function revealNode(id: string, options: { center?: boolean; focus?: bool
     (node.y + node.height) * zoom + y > rect.height - margin;
   if (options.center || outside) {
     const targetZoom = options.center ? Math.max(zoom, 0.85) : zoom;
-    void flowApi.setCenter(cx, cy, { zoom: targetZoom, duration: 320 });
-  } else if (sx < 0 || sy < 0) {
-    void flowApi.setCenter(cx, cy, { zoom, duration: 320 });
+    void flowApi.setViewport(
+      {
+        x: rect.width / 2 - cx * targetZoom,
+        y: rect.height / 2 - cy * targetZoom,
+        zoom: targetZoom,
+      },
+      { duration: 320 },
+    );
   }
   if (options.focus) {
     const element = canvasElement.querySelector<HTMLElement>(
@@ -298,14 +301,15 @@ export function Canvas() {
   const layoutNodes = layout?.nodes;
   useLayoutEffect(() => {
     const active = document.activeElement;
-    if (
-      active instanceof HTMLElement &&
-      wrapper.current?.contains(active) &&
-      active.dataset.fmNode
-    ) {
-      revealNode(active.dataset.fmNode, { focus: true });
+    if (!(active instanceof HTMLElement) || !wrapper.current?.contains(active)) return;
+    const id = active.dataset.fmNode;
+    if (!id) return;
+    const previous = api.getNode(id)?.position;
+    const next = layoutNodes?.find((node) => node.id === id);
+    if (previous && (previous.x !== next?.x || previous.y !== next?.y)) {
+      revealNode(id, { focus: true });
     }
-  }, [layoutNodes]);
+  }, [api, layoutNodes]);
 
   const nodes = useMemo<Node[]>(
     () =>

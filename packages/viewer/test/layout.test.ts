@@ -13,6 +13,7 @@ import {
   GROUP_WIDTH,
   project,
   revealedDecisions,
+  smoothPath,
   type LayoutNode,
 } from '../src/model/layout';
 
@@ -224,6 +225,29 @@ describe('Only-if decks', () => {
     // Edges from the nearer card to the next column pass below the card further back.
     const below = edge('lf-confirm->relay-defense').points[2]!.y;
     expect(below).toBeGreaterThan(anchor.y + anchor.height);
+  });
+
+  it('draws deck routes as smooth curves: a long first sweep, tight later turns', () => {
+    // Out of a card 20px into its lane, up the lane, then across to a port 280px to the right.
+    const d = smoothPath(
+      [
+        { x: 0, y: 0 },
+        { x: 20, y: 0 },
+        { x: 20, y: -200 },
+        { x: 300, y: -200 },
+      ],
+      26,
+      140,
+    );
+    const segments = d.split(/ (?=[MLC] )/);
+    expect(segments[0]).toBe('M 0 0');
+    // The first turn leaves the card heading right and sweeps 140px up the lane.
+    expect(segments[2]).toMatch(/^C .* 20 -140$/);
+    // The second turn starts 26px before its corner and ends 26px after it, heading right.
+    expect(segments[3]).toBe('L 20 -174');
+    expect(segments[4]).toMatch(/^C .* 46 -200$/);
+    expect(segments.at(-1)).toBe('L 300 -200');
+    expect(d).not.toMatch(/ Q /);
   });
 
   it('projects a fanned card in perspective about its left edge', () => {

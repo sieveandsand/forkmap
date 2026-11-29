@@ -46,7 +46,7 @@ export const DECK = {
   /** How much each fanned card is turned toward the front card, in degrees about its left edge. */
   tilt: -9,
   /** How much higher each fanned card sits than the one before, so edges pass above them. */
-  rise: 52,
+  rise: 60,
   /** Room between one fanned card and the next, besides the lanes. */
   fanGap: 14,
   /** How far each tucked card's rim shows beyond the front card's top and right edges. */
@@ -58,7 +58,14 @@ export const DECK = {
 };
 
 /** Edges inside a deck run along lanes beside the cards: the first lane's offset and the spacing. */
-const LANE = { first: 14, step: 9, radius: 10 };
+const LANE = {
+  first: 14,
+  step: 9,
+  /** How close to its corner a later turn stays, so routes clear the cards they pass. */
+  radius: 26,
+  /** How far along its lane the first turn out of the source card may sweep. */
+  sweep: 140,
+};
 
 export interface Point {
   x: number;
@@ -524,7 +531,7 @@ export function arrangeLayout(
       edges.push({
         ...edge,
         points: [...points, end],
-        d: `${roundedPath(points, LANE.radius)} ${curveTo(points.at(-1)!, end)}`,
+        d: `${smoothPath(points, LANE.radius, LANE.sweep)} ${curveTo(points.at(-1)!, end)}`,
       });
       continue;
     }
@@ -578,12 +585,17 @@ function deckRoute(
       y: deck.front.y + DECK.rimY + LANE.step * Math.min(rim, DECK.maxPeek - 1),
     };
     const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
-    return { ...edge, points, d: roundedPath(points, LANE.radius), tucked: deck.front.id };
+    return {
+      ...edge,
+      points,
+      d: smoothPath(points, LANE.radius, LANE.sweep),
+      tucked: deck.front.id,
+    };
   }
   const end = portOf(target);
   const lane = fromFan ? rightEdge(fromFan) + LANE.step : (deck.lanes.get(edge.target) as number);
   const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
-  return { ...edge, points, d: roundedPath(points, LANE.radius) };
+  return { ...edge, points, d: smoothPath(points, LANE.radius, LANE.sweep) };
 }
 
 /** A smooth curve on to `end`, leaving and arriving horizontally. */
@@ -592,31 +604,47 @@ function curveTo(from: Point, end: Point): string {
   return `C ${mid} ${from.y} ${mid} ${end.y} ${end.x} ${end.y}`;
 }
 
-/** SVG path data for an orthogonal route, with each corner rounded by a short curve. */
-export function roundedPath(points: readonly Point[], radius: number): string {
+/**
+ * SVG path data for a route through orthogonal waypoints, drawn as one smooth curve like the edges
+ * ELK routes. The first turn, out of the source card into its lane, sweeps gently along the lane;
+ * later turns stay within `radius` of their corner, so the route still clears the cards it passes.
+ * Each turn is a cubic Bézier tangent to both legs, so the curve never kinks.
+ */
+export function smoothPath(points: readonly Point[], radius: number, sweep: number): string {
   const first = points[0];
   if (!first) return '';
-  let d = `M ${first.x} ${first.y}`;
-  for (let i = 1; i < points.length - 1; i++) {
-    const [prev, corner, next] = [points[i - 1], points[i], points[i + 1]] as [Point, Point, Point];
-    const r = Math.min(
-      radius,
-      Math.hypot(corner.x - prev.x, corner.y - prev.y) / 2,
-      Math.hypot(next.x - corner.x, next.y - corner.y) / 2,
-    );
-    const toward = (from: Point, to: Point) => {
-      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-      return {
-        x: from.x + ((to.x - from.x) / length) * r,
-        y: from.y + ((to.y - from.y) / length) * r,
-      };
+  const length = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y);
+  const along = (from: Point, to: Point, distance: number): Point => {
+    const total = length(from, to) || 1;
+    return {
+      x: from.x + ((to.x - from.x) / total) * distance,
+      y: from.y + ((to.y - from.y) / total) * distance,
     };
-    const a = toward(corner, prev);
-    const b = toward(corner, next);
-    d += ` L ${a.x} ${a.y} C ${corner.x} ${corner.y} ${corner.x} ${corner.y} ${b.x} ${b.y}`;
+  };
+  const last = points.length - 1;
+  // How far before and after each corner its curve starts and ends.
+  const before: number[] = [];
+  const after: number[] = [];
+  for (let i = 1; i < last; i++) {
+    const inLeg = length(points[i - 1] as Point, points[i] as Point);
+    const outLeg = length(points[i] as Point, points[i + 1] as Point);
+    before[i] = i === 1 ? inLeg : Math.min(radius, inLeg / 2);
+    const nextBefore = i + 1 < last ? Math.min(radius, outLeg / 2) : 0;
+    after[i] =
+      i === 1 ? Math.min(sweep, outLeg - nextBefore) : Math.min(radius, outLeg - nextBefore);
   }
-  const last = points[points.length - 1] as Point;
-  return `${d} L ${last.x} ${last.y}`;
+  let d = `M ${first.x} ${first.y}`;
+  for (let i = 1; i < last; i++) {
+    const corner = points[i] as Point;
+    const a = along(corner, points[i - 1] as Point, before[i] as number);
+    const b = along(corner, points[i + 1] as Point, after[i] as number);
+    // Control points two thirds of the way to the corner: the cubic form of a quadratic bend.
+    const c1 = { x: a.x + ((corner.x - a.x) * 2) / 3, y: a.y + ((corner.y - a.y) * 2) / 3 };
+    const c2 = { x: b.x + ((corner.x - b.x) * 2) / 3, y: b.y + ((corner.y - b.y) * 2) / 3 };
+    d += ` L ${a.x} ${a.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y}`;
+  }
+  const end = points[last] as Point;
+  return `${d} L ${end.x} ${end.y}`;
 }
 
 /**

@@ -1,7 +1,7 @@
-import { axisScore, optionScore, type Decision, type Option } from '@forkmap/core';
+import { axisScore, optionScore, type Decision, type GraphIndex, type Option } from '@forkmap/core';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
-import { memo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import {
   formatScore,
   plural,
@@ -17,6 +17,7 @@ import {
   groupHeight,
   OPTION_SIZE,
   optionOffset,
+  unlockedDecisions,
   type LayoutNode,
   type Point,
 } from '../../model/layout';
@@ -118,20 +119,16 @@ export function Fingerprint({ option }: { option: Option }) {
 }
 
 export const OptionNode = memo(function OptionNode({ id, data }: CardProps) {
-  const option = useViewer((s) => s.index?.options.get(id));
   const index = useViewer((s) => s.index);
+  const option = index?.options.get(id);
   const state = useNodeState(id);
   const mark = useViewer((s) => constraintMark(s, id));
-  // The Only-if decisions this option unlocks: named on a tag, so no line is needed to show them.
-  const unlocks = useViewer((s) =>
-    (s.graph?.decisions ?? [])
-      .filter((decision) => decision.appliesWhen?.includes(id))
-      .map((decision) => decision.title)
-      .join('\u0000'),
+  const unlocked = useMemo(
+    () => (index ? unlockedDecisions(index, id).map((decision) => decision.title) : []),
+    [index, id],
   );
   if (!option || !index) return null;
   const Icon = STATUS_ICON[option.status];
-  const unlocked = unlocks ? unlocks.split('\u0000') : [];
   const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
   const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
   const score = optionScore(index, option);
@@ -220,22 +217,29 @@ function guidePath(decision: Decision, position: number): string {
   return `M 0 ${GROUP.portY} L ${GROUP.guideX - r} ${GROUP.portY} Q ${GROUP.guideX} ${GROUP.portY} ${GROUP.guideX} ${GROUP.portY + r} L ${GROUP.guideX} ${y - r} Q ${GROUP.guideX} ${y} ${GROUP.guideX + r} ${y} L ${GROUP.insetLeft} ${y}`;
 }
 
+function conditionLabel(index: GraphIndex, decision: Decision) {
+  return decision.appliesWhen
+    ?.map((id) => {
+      const option = index.options.get(id)!;
+      return option.status === 'pruned' ? `${option.title} (pruned)` : option.title;
+    })
+    .join(' or ');
+}
+
 /**
  * The rims of the Only-if cards tucked behind a front card, peeking out at its top right like a
  * deck, so it is clear something sits behind until an option that unlocks it is picked.
  */
 function TuckedCards({ ids }: { ids: string[] }) {
-  const titles = useViewer((s) =>
-    ids
-      .map((tucked) => {
-        const decision = s.index?.decisions.get(tucked);
-        const unlocking = decision?.appliesWhen
-          ?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId)
-          .join(' or ');
-        return `${decision?.title ?? tucked} (only if ${unlocking ?? 'unlocked'})`;
-      })
-      .join('; '),
-  );
+  const index = useViewer((s) => s.index);
+  if (!index) return null;
+  const titles = ids
+    .map((id) => {
+      const decision = index.decisions.get(id);
+      if (!decision) return id;
+      return `${decision.title} (only if ${conditionLabel(index, decision)})`;
+    })
+    .join('; ');
   return (
     <div className="fm-deck-stack" title={`Behind this card: ${titles}`}>
       {ids.slice(0, DECK.maxPeek).map((tucked, i) => (
@@ -252,12 +256,8 @@ function TuckedCards({ ids }: { ids: string[] }) {
 
 /** The decision column: its header plus guide lines from the incoming edge to each option. */
 export const DecisionNode = memo(function DecisionNode({ id, data }: CardProps) {
-  const decision = useViewer((s) => s.index?.decisions.get(id));
-  const unlockedBy = useViewer((s) =>
-    decision?.appliesWhen
-      ?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId)
-      .join(' or '),
-  );
+  const index = useViewer((s) => s.index);
+  const decision = index?.decisions.get(id);
   const chosen = useViewer((s) =>
     s.path.nodes.has(id) ? s.current?.universe.choices[id] : undefined,
   );
@@ -269,7 +269,8 @@ export const DecisionNode = memo(function DecisionNode({ id, data }: CardProps) 
     (s) => s.focused !== null && s.focused !== id && s.index?.decisionOf.get(s.focused) === id,
   );
   const state = useNodeState(id);
-  if (!decision) return null;
+  if (!decision || !index) return null;
+  const unlockedBy = conditionLabel(index, decision);
   const conditional = decision.appliesWhen !== undefined;
   const height = groupHeight(decision);
   const chosenAt = decision.options.findIndex((o) => o.id === chosen);

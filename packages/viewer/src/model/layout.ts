@@ -3,6 +3,7 @@ import {
   ancestorsOf,
   END_NODE_ID,
   FEATURE_NODE_ID,
+  flowEdgeId,
   flowEdges,
   isDecisionActive,
   type Decision,
@@ -175,9 +176,29 @@ const inPort = (id: string) => `${id}::in`;
 const outPort = (id: string) => `${id}::out`;
 const deckPort = (id: string) => `${id}::deck`;
 
+export function unlockedDecisions(index: GraphIndex, optionId: string): Decision[] {
+  const owner = index.decisionOf.get(optionId);
+  if (owner === undefined || index.options.get(optionId)?.status === 'pruned') return [];
+  return (index.childrenOf.get(owner) ?? [])
+    .map((id) => index.decisions.get(id)!)
+    .filter((child) => child.appliesWhen?.includes(optionId));
+}
+
 /** Edges drawn on the canvas: everything except decision → option, which the group draws itself. */
-export function drawnEdges(index: GraphIndex): FlowEdge[] {
-  return flowEdges(index).filter((edge) => edge.kind !== 'branch');
+function drawnEdges(index: GraphIndex): FlowEdge[] {
+  const edges = flowEdges(index).filter((edge) => edge.kind !== 'branch' && !edge.unlocks);
+  for (const source of index.options.keys()) {
+    for (const { id: target } of unlockedDecisions(index, source)) {
+      edges.push({
+        id: flowEdgeId(source, target),
+        source,
+        target,
+        kind: 'continue',
+        unlocks: true,
+      });
+    }
+  }
+  return edges;
 }
 
 /** Columns in flow order: each top-level decision followed by the conditional ones behind it. */
@@ -403,7 +424,7 @@ export function arrangeLayout(
   index: GraphIndex,
   base: BaseLayout,
   revealed: ReadonlySet<string>,
-  paths?: readonly Choices[],
+  paths: readonly Choices[],
 ): LayoutResult {
   const column = columnOf(index);
   const nodes: LayoutNode[] = [];
@@ -509,7 +530,8 @@ export function arrangeLayout(
     const from = column.get(edge.source);
     const deck = from === undefined ? undefined : deckOf.get(from);
     // Out of a fanned card, draw only where the current picks let that option lead.
-    if (paths && source.depth !== undefined && !allowedByPicks(index, edge, paths)) continue;
+    if (!edge.unlocks && source.depth !== undefined && !allowedByPicks(index, edge, paths))
+      continue;
     const start = exitOf(source);
     if (deck && column.get(edge.target) === from) {
       const routed = deckRoute(deck, edge, start, byId);
@@ -581,10 +603,19 @@ function deckRoute(
   const fromFan = deck.fan.find((card) => card.id === source?.decisionId);
   if (!target) {
     const rim = deck.tucked.indexOf(edge.target);
-    if (!edge.unlocks || rim === -1 || fromFan) return undefined;
+    if (!edge.unlocks || rim === -1) return undefined;
     const lane = deck.lanes.get(edge.target) as number;
     const end = rimPoint(deck.front, rim);
-    const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
+    const points = [start];
+    if (fromFan) {
+      const right = rightEdge(fromFan) + LANE.step;
+      const top =
+        project(fromFan.tilt, { x: fromFan.x + fromFan.width, y: fromFan.y }).y - LANE.first;
+      points.push({ x: right, y: start.y }, { x: right, y: top }, { x: lane, y: top });
+    } else {
+      points.push({ x: lane, y: start.y });
+    }
+    points.push({ x: lane, y: end.y }, end);
     return {
       ...edge,
       points,
@@ -616,11 +647,7 @@ export type Choices = Readonly<Record<string, string>>;
  * Whether any shown path allows an edge out of an Only-if card: on a path where the card applies,
  * taking the edge's source option, with every other pick unchanged, leads next to its target.
  */
-export function allowedByPicks(
-  index: GraphIndex,
-  edge: FlowEdge,
-  paths: readonly Choices[],
-): boolean {
+function allowedByPicks(index: GraphIndex, edge: FlowEdge, paths: readonly Choices[]): boolean {
   const decisionId = index.decisionOf.get(edge.source);
   if (decisionId === undefined) return true;
   return paths.some((choices) => {

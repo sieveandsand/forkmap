@@ -4,12 +4,12 @@ import {
   indexGraph,
   parseGraphJson,
   solveUniverse,
-  universePath,
   type ForkGraph,
   type Universe,
 } from '@forkmap/core';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { decision, graph as fixture } from '../../core/test/helpers';
 import { constraintLinks, paintedRoutes } from '../src/components/Canvas';
 import { analyzeGraph } from '../src/model/analysis';
 import {
@@ -19,7 +19,7 @@ import {
   type BaseLayout,
   type LayoutResult,
 } from '../src/model/layout';
-import { arrangedLayout, type ViewerState } from '../src/state/store';
+import { arrangedLayout, useViewer, type ViewerState } from '../src/state/store';
 
 function load(): ForkGraph {
   const file = join(
@@ -47,7 +47,6 @@ const layoutFor = (...universes: Universe[]) => {
   const choices = universes.map((u) => u.choices);
   return arrangeLayout(index, base, revealedDecisions(index, ...choices), choices);
 };
-const pathOf = (u: Universe) => new Set(universePath(index, u).edges);
 const routes = (layout: LayoutResult) =>
   layout.edges.map((edge) => ({
     id: edge.id,
@@ -64,25 +63,51 @@ const rimOf = (layout: LayoutResult, decisionId: string) =>
   layout.edges.find((edge) => edge.tucked && edge.target === decisionId)!.points.at(-1)!;
 
 describe('Only-if unlock lines', () => {
-  it('are drawn only from the picked option, or the hovered one', () => {
-    const digital = universe('access-digital');
-    const layout = layoutFor(digital);
-    // Every Access option unlocks a card, but with Digital picked only its own line is drawn.
-    expect(layout.edges.filter((edge) => edge.unlocks).length).toBeGreaterThan(1);
-    expect(unlockLines(paintedRoutes(routes(layout), pathOf(digital), null, null))).toEqual([
+  const paint = (hovered: string | null = null) => {
+    const state = useViewer.getState();
+    const layout = arrangedLayout(state)!;
+    return unlockLines(paintedRoutes(routes(layout), state.path.edges, state.bPath.edges, hovered));
+  };
+
+  it('draws every child of each picked or hovered option on either shown path', () => {
+    useViewer.setState({ index, layout: base });
+    useViewer.getState().setUniverse(universe('access-digital'));
+    useViewer.getState().closePanel();
+    expect(paint()).toEqual(['access-digital->anchor-topology']);
+    expect(paint('access-hybrid')).toEqual([
       'access-digital->anchor-topology',
+      'access-hybrid->anchor-topology',
+      'access-hybrid->lf-policy',
     ]);
-    // Hovering LF shows its line into the tucked fob policy, and still not Hybrid's.
-    expect(unlockLines(paintedRoutes(routes(layout), pathOf(digital), null, 'access-lf'))).toEqual([
+    useViewer.getState().openCompare(universe('access-hybrid'));
+    expect(paint()).toEqual([
       'access-digital->anchor-topology',
-      'access-lf->lf-policy',
+      'access-hybrid->anchor-topology',
+      'access-hybrid->lf-policy',
     ]);
-    // While comparing against LF, LF is picked on universe B, so its line is drawn too.
-    const lf = universe('access-lf');
-    const compared = layoutFor(digital, lf);
-    expect(unlockLines(paintedRoutes(routes(compared), pathOf(digital), pathOf(lf), null))).toEqual(
-      ['access-digital->anchor-topology', 'access-lf->lf-policy'],
-    );
+    useViewer.getState().swapCompare();
+    useViewer.getState().closePanel();
+    expect(paint()).toEqual(['access-hybrid->anchor-topology', 'access-hybrid->lf-policy']);
+  });
+
+  it('shows unlocks past an incomplete decision and from a fanned option into a tucked rim', async () => {
+    const nested = fixture([
+      decision('gap', [{ id: 'unavailable', status: 'pruned' }]),
+      decision('front', ['open']),
+      decision('child', ['skip', 'reveal'], ['open']),
+      decision('nested', ['n1'], ['reveal']),
+    ]);
+    const index = indexGraph(nested);
+    const { layout } = await analyzeGraph(nested, new ELK());
+    useViewer.setState({ index, layout });
+    useViewer.getState().setUniverse({ choices: { front: 'open', child: 'skip' } });
+    useViewer.getState().closePanel();
+    expect(paint()).toEqual(['open->child']);
+    expect(paint('reveal')).toEqual(['open->child', 'reveal->nested']);
+    const edge = arrangedLayout(useViewer.getState())!.edges.find((e) => e.id === 'reveal->nested');
+    expect(edge?.tucked).toBe('front');
+    const front = arrangedLayout(useViewer.getState())!.nodes.find((node) => node.id === 'front')!;
+    expect(edge?.points.at(-1)!.x).toBeGreaterThan(front.x + front.width);
   });
 });
 
@@ -92,7 +117,9 @@ describe('constraint links', () => {
     // passive fallback.
     const layout = layoutFor(universe('access-digital'));
     const links = constraintLinks(layout.nodes, index, new Set(['defense-ranging']));
-    const excludes = links.find((link) => link.target === 'lf-passive')!.data!;
+    const excludes = links.find(
+      (link) => link.source === 'defense-ranging' && link.target === 'access',
+    )!.data!;
     const rim = rimOf(layout, 'lf-policy');
     const access = layout.nodes.find((node) => node.id === 'access')!;
     const ranging = layout.nodes.find((node) => node.id === 'defense-ranging')!;
@@ -108,8 +135,8 @@ describe('constraint links', () => {
     // With LF picked the radio placement card is tucked; SPI accepts a central radio or LF.
     const layout = layoutFor(universe('access-lf'));
     const links = constraintLinks(layout.nodes, index, new Set(['interface-spi']));
-    expect(links.map((link) => link.target).sort()).toEqual(['access-lf', 'anchors-central']);
-    const central = links.find((link) => link.target === 'anchors-central')!.data!;
+    expect(links.map((link) => link.target).sort()).toEqual(['access', 'access-lf']);
+    const central = links.find((link) => link.target === 'access')!.data!;
     expect(central.ty).toBe(rimOf(layout, 'anchor-topology').y);
   });
 
@@ -118,7 +145,18 @@ describe('constraint links', () => {
     expect(total).toBe(8);
     for (const access of [null, 'access-lf', 'access-digital', 'access-hybrid']) {
       const layout = access === null ? layoutFor() : layoutFor(universe(access));
-      expect(constraintLinks(layout.nodes, index, 'all'), String(access)).toHaveLength(total);
+      const links = constraintLinks(layout.nodes, index, 'all');
+      const visible = new Set(layout.nodes.map((node) => node.id));
+      expect(links, String(access)).toHaveLength(total);
+      for (const link of links) {
+        expect(visible.has(link.source), link.id).toBe(true);
+        expect(visible.has(link.target), link.id).toBe(true);
+      }
+      if (access === 'access-lf') {
+        const distributed = links.find((link) => link.target === 'interface-can')!;
+        expect(distributed.source).toBe('access');
+        expect(distributed.data!.sy).toBe(rimOf(layout, 'anchor-topology').y);
+      }
     }
   });
 });

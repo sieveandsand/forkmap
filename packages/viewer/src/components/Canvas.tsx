@@ -14,6 +14,7 @@ import { Focus, Link2, Maximize, Minus, Plus } from 'lucide-react';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   type FocusEvent,
@@ -45,6 +46,11 @@ export function shownCards(): IsShown {
   return (decisionId) => shown.has(decisionId);
 }
 
+function tuckedHolder(nodes: readonly LayoutNode[], index: GraphIndex, id: string) {
+  const decision = index.decisionOf.get(id) ?? id;
+  return nodes.find((node) => node.tucked?.includes(decision));
+}
+
 /**
  * Pan so a node is visible (centring it when `center`), keeping the current zoom. A decision or
  * option tucked behind another card reveals the card it is tucked behind instead.
@@ -52,10 +58,8 @@ export function shownCards(): IsShown {
 export function revealNode(id: string, options: { center?: boolean; focus?: boolean } = {}): void {
   const state = useViewer.getState();
   const layout = arrangedLayout(state);
-  const decisionId = state.index?.decisionOf.get(id) ?? id;
-  const node =
-    layout?.nodes.find((n) => n.id === id) ??
-    layout?.nodes.find((n) => n.tucked?.includes(decisionId));
+  if (!layout || !state.index) return;
+  const node = layout.nodes.find((n) => n.id === id) ?? tuckedHolder(layout.nodes, state.index, id);
   if (!flowApi || !node || !canvasElement) return;
   const { x, y, zoom } = flowApi.getViewport();
   const rect = canvasElement.getBoundingClientRect();
@@ -169,6 +173,7 @@ const PORT_GAP = 7;
 
 /** Where a constraint link can end: an option's card, or the rim of the card it is tucked behind. */
 interface LinkEnd extends Box {
+  id: string;
   /** A rim shows only beyond its front card's right edge, so links meet it from the right. */
   rim?: boolean;
 }
@@ -204,7 +209,13 @@ export function constraintLinks(
   const ends = new Map<string, LinkEnd>(nodes.map((n) => [n.id, n]));
   for (const front of nodes) {
     front.tucked?.forEach((decisionId, rim) => {
-      const end: LinkEnd = { ...rimPoint(front, rim), width: 0, height: 0, rim: true };
+      const end: LinkEnd = {
+        id: front.id,
+        ...rimPoint(front, rim),
+        width: 0,
+        height: 0,
+        rim: true,
+      };
       for (const option of index.decisions.get(decisionId)?.options ?? []) ends.set(option.id, end);
     });
   }
@@ -217,8 +228,8 @@ export function constraintLinks(
       if (!a || !b) continue;
       out.push({
         id: `constraint:${constraint.id ?? ci}:${target}`,
-        source: constraint.from,
-        target,
+        source: a.id,
+        target: b.id,
         type: 'constraint',
         zIndex: 1000,
         selectable: false,
@@ -280,6 +291,20 @@ export function Canvas() {
 
   // Picks that leave the same cards on screen keep the same nodes, so cards do not all re-render.
   const layoutNodes = layout?.nodes;
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (
+      !index ||
+      !layoutNodes ||
+      !(active instanceof HTMLElement) ||
+      !wrapper.current?.contains(active)
+    )
+      return;
+    const id = active.dataset.fmNode;
+    const holder = id && tuckedHolder(layoutNodes, index, id);
+    if (holder) revealNode(holder.id, { focus: true });
+  }, [index, layoutNodes]);
+
   const nodes = useMemo<Node[]>(
     () =>
       (layoutNodes ?? []).map((node) => ({

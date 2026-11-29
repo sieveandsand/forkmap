@@ -1,4 +1,6 @@
 import {
+  activeDecisions,
+  flowEdgeId,
   indexGraph,
   solveUniverse,
   universeKey,
@@ -16,7 +18,9 @@ import type { RankingSummary } from '../model/analysis';
 import {
   arrangeLayout,
   revealedDecisions,
+  unlockedDecisions,
   type BaseLayout,
+  type Choices,
   type LayoutResult,
 } from '../model/layout';
 
@@ -99,7 +103,13 @@ export interface ViewerState {
 
 function pathOf(index: GraphIndex, universe: Universe): PathSets {
   const path = universePath(index, universe);
-  return { nodes: new Set(path.nodes), edges: new Set(path.edges) };
+  const edges = new Set(path.edges);
+  for (const decision of activeDecisions(index, universe.choices)) {
+    const option = universe.choices[decision];
+    if (option === undefined) continue;
+    for (const child of unlockedDecisions(index, option)) edges.add(flowEdgeId(option, child.id));
+  }
+  return { nodes: new Set(path.nodes), edges };
 }
 
 function solveFor(index: GraphIndex, picks: Record<string, string>) {
@@ -341,7 +351,8 @@ let arranged: {
   base: BaseLayout;
   index: GraphIndex;
   revealed: string;
-  key: string;
+  a: Choices | undefined;
+  b: Choices | undefined;
   result: LayoutResult;
 } | null = null;
 
@@ -354,22 +365,17 @@ let arranged: {
 export function arrangedLayout(state: ViewerState): LayoutResult | null {
   const { layout: base, index } = state;
   if (!base || !index) return null;
-  const revealed = revealedDecisions(
-    index,
-    state.current?.universe.choices,
-    state.compareB?.choices,
-  );
-  const paths = [state.current?.universe.choices, state.compareB?.choices].filter(
-    (choices): choices is Record<string, string> => choices !== undefined,
-  );
-  const revealedKey = [...revealed].sort().join('|');
-  const key = paths.map((choices) => universeKey(index, { choices } as Universe)).join('/');
+  const a = state.current?.universe.choices;
+  const b = state.compareB?.choices;
   const prev = arranged?.base === base && arranged.index === index ? arranged : null;
-  if (prev?.key === key && prev.revealed === revealedKey) return prev.result;
+  if (prev && prev.a === a && prev.b === b) return prev.result;
+  const paths = [a, b].filter((choices) => choices !== undefined);
+  const revealed = revealedDecisions(index, ...paths);
+  const revealedKey = [...revealed].join('|');
   const result = arrangeLayout(index, base, revealed, paths);
   // Cards are placed from the revealed set alone; only the edges follow every pick.
   if (prev?.revealed === revealedKey) result.nodes = prev.result.nodes;
-  arranged = { base, index, revealed: revealedKey, key, result };
+  arranged = { base, index, revealed: revealedKey, a, b, result };
   return result;
 }
 

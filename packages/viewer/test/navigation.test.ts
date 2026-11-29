@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { END_NODE_ID, FEATURE_NODE_ID, indexGraph, parseGraphJson } from '@forkmap/core';
+import {
+  END_NODE_ID,
+  FEATURE_NODE_ID,
+  indexGraph,
+  isDecisionActive,
+  parseGraphJson,
+  solveUniverse,
+  type GraphIndex,
+} from '@forkmap/core';
 import { ReactFlowProvider } from '@xyflow/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { decision, graph } from '../../core/test/helpers';
+import { TooltipProvider } from '../src/components/ui/primitives';
 import { DecisionNode, OptionNode, type CardData } from '../src/components/nodes/nodes';
 import {
   isNavigationKey,
@@ -43,17 +52,25 @@ const index = indexGraph(
     decision('b', ['b1'], ['a1']),
   ]),
 );
-const tucked = () => false;
+function shownFor(index: GraphIndex, picks: Record<string, string>) {
+  const { choices } = solveUniverse(index, { picks }).universe;
+  return (id: string) => isDecisionActive(index, id, choices);
+}
+const fanned = shownFor(index, { a: 'a1' });
+const tucked = shownFor(index, { a: 'a2' });
 const move = (id: string, ...keys: NavigationKey[]) =>
-  keys.reduce<string | undefined>((at, key) => (at ? navigationTarget(index, at, key) : at), id);
+  keys.reduce<string | undefined>(
+    (at, key) => (at ? navigationTarget(index, at, key, fanned) : at),
+    id,
+  );
 
 describe('horizontal movement', () => {
   it('steps across the cards in flow order, from the feature to the path summary', () => {
     expect(index.sequence).toEqual(['a', 'b', 'c']);
     const visited = [FEATURE_NODE_ID];
-    for (let at = navigationTarget(index, FEATURE_NODE_ID, 'ArrowRight'); at;) {
+    for (let at = navigationTarget(index, FEATURE_NODE_ID, 'ArrowRight', fanned); at;) {
       visited.push(at);
-      at = navigationTarget(index, at, 'ArrowRight');
+      at = navigationTarget(index, at, 'ArrowRight', fanned);
     }
     expect(visited).toEqual([FEATURE_NODE_ID, 'a', 'b', 'c', END_NODE_ID]);
     expect(move(END_NODE_ID, 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft')).toBe(
@@ -62,13 +79,13 @@ describe('horizontal movement', () => {
   });
 
   it('visits an Only-if card fanned out behind its decision, from the card or its options', () => {
-    expect(navigationTarget(index, 'a', 'ArrowRight')).toBe('b');
-    expect(navigationTarget(index, 'a3', 'ArrowRight')).toBe('b');
-    expect(navigationTarget(index, 'b1', 'ArrowRight')).toBe('c');
-    expect(navigationTarget(index, 'b', 'ArrowLeft')).toBe('a');
-    expect(navigationTarget(index, 'c2', 'ArrowLeft')).toBe('b');
-    expect(navigationTarget(index, 'c2', 'ArrowRight')).toBe(END_NODE_ID);
-    expect(navigationTarget(index, 'a1', 'ArrowLeft')).toBe(FEATURE_NODE_ID);
+    expect(navigationTarget(index, 'a', 'ArrowRight', fanned)).toBe('b');
+    expect(navigationTarget(index, 'a3', 'ArrowRight', fanned)).toBe('b');
+    expect(navigationTarget(index, 'b1', 'ArrowRight', fanned)).toBe('c');
+    expect(navigationTarget(index, 'b', 'ArrowLeft', fanned)).toBe('a');
+    expect(navigationTarget(index, 'c2', 'ArrowLeft', fanned)).toBe('b');
+    expect(navigationTarget(index, 'c2', 'ArrowRight', fanned)).toBe(END_NODE_ID);
+    expect(navigationTarget(index, 'a1', 'ArrowLeft', fanned)).toBe(FEATURE_NODE_ID);
   });
 
   it('passes over Only-if cards still tucked behind, which are not drawn', () => {
@@ -78,8 +95,8 @@ describe('horizontal movement', () => {
   });
 
   it('stops at both ends instead of wrapping', () => {
-    expect(navigationTarget(index, FEATURE_NODE_ID, 'ArrowLeft')).toBeUndefined();
-    expect(navigationTarget(index, END_NODE_ID, 'ArrowRight')).toBeUndefined();
+    expect(navigationTarget(index, FEATURE_NODE_ID, 'ArrowLeft', fanned)).toBeUndefined();
+    expect(navigationTarget(index, END_NODE_ID, 'ArrowRight', fanned)).toBeUndefined();
   });
 });
 
@@ -92,31 +109,27 @@ describe('vertical movement', () => {
   });
 
   it('returns to the card header from the first option', () => {
-    expect(navigationTarget(index, 'a1', 'ArrowUp')).toBe('a');
-    expect(navigationTarget(index, 'b1', 'ArrowUp')).toBe('b');
+    expect(navigationTarget(index, 'a1', 'ArrowUp', fanned)).toBe('a');
+    expect(navigationTarget(index, 'b1', 'ArrowUp', fanned)).toBe('b');
   });
 
   it('stays inside the card at its edges', () => {
-    expect(navigationTarget(index, 'a', 'ArrowUp')).toBeUndefined();
-    expect(navigationTarget(index, 'a3', 'ArrowDown')).toBeUndefined();
-    expect(navigationTarget(index, 'b', 'ArrowUp')).toBeUndefined();
-    expect(navigationTarget(index, 'b1', 'ArrowDown')).toBeUndefined();
+    expect(navigationTarget(index, 'a', 'ArrowUp', fanned)).toBeUndefined();
+    expect(navigationTarget(index, 'a3', 'ArrowDown', fanned)).toBeUndefined();
+    expect(navigationTarget(index, 'b', 'ArrowUp', fanned)).toBeUndefined();
+    expect(navigationTarget(index, 'b1', 'ArrowDown', fanned)).toBeUndefined();
   });
 
   it('does nothing on the feature and path summary, which have no options', () => {
     for (const id of [FEATURE_NODE_ID, END_NODE_ID]) {
-      expect(navigationTarget(index, id, 'ArrowUp')).toBeUndefined();
-      expect(navigationTarget(index, id, 'ArrowDown')).toBeUndefined();
+      expect(navigationTarget(index, id, 'ArrowUp', fanned)).toBeUndefined();
+      expect(navigationTarget(index, id, 'ArrowDown', fanned)).toBeUndefined();
     }
   });
 });
 
 describe('the s32k344 Access deck', () => {
   const s32k = indexGraph(parseExample('s32k344-keyless-entry.forkmap.json'));
-  const shownFor =
-    (...cards: string[]) =>
-    (id: string) =>
-      cards.includes(id);
   const walk = (shown: (id: string) => boolean, from: string, ...keys: NavigationKey[]) =>
     keys.reduce<string | undefined>(
       (at, key) => (at ? navigationTarget(s32k, at, key, shown) : at),
@@ -124,7 +137,7 @@ describe('the s32k344 Access deck', () => {
     );
 
   it('reaches both fanned cards and their options when Hybrid fans them out', () => {
-    const hybrid = shownFor('lf-policy', 'anchor-topology');
+    const hybrid = shownFor(s32k, { access: 'access-hybrid' });
     expect(walk(hybrid, 'access-hybrid', 'ArrowRight')).toBe('lf-policy');
     expect(walk(hybrid, 'access-hybrid', 'ArrowRight', 'ArrowDown')).toBe('lf-confirm');
     expect(walk(hybrid, 'lf-confirm', 'ArrowRight')).toBe('anchor-topology');
@@ -134,7 +147,7 @@ describe('the s32k344 Access deck', () => {
   });
 
   it('reaches only the fanned card when Digital leaves the fob policy tucked', () => {
-    const digital = shownFor('anchor-topology');
+    const digital = shownFor(s32k, { access: 'access-digital' });
     expect(walk(digital, 'access', 'ArrowRight')).toBe('anchor-topology');
     expect(walk(digital, 'anchor-topology', 'ArrowRight')).toBe('relay-defense');
     expect(walk(digital, 'relay-defense', 'ArrowLeft', 'ArrowLeft')).toBe('access');
@@ -142,17 +155,17 @@ describe('the s32k344 Access deck', () => {
 });
 
 it('ignores unknown nodes and non-arrow keys', () => {
-  expect(navigationTarget(index, 'missing', 'ArrowRight')).toBeUndefined();
+  expect(navigationTarget(index, 'missing', 'ArrowRight', fanned)).toBeUndefined();
   expect(isNavigationKey('ArrowLeft')).toBe(true);
   expect(isNavigationKey('Enter')).toBe(false);
 });
 
 it('starts on the selected node, else the first decision', () => {
-  expect(navigationStart(index, 'c1')).toBe('c1');
-  expect(navigationStart(index, END_NODE_ID)).toBe(END_NODE_ID);
-  expect(navigationStart(index, null)).toBe('a');
-  expect(navigationStart(index, 'gone')).toBe('a');
-  expect(navigationStart(index, 'b1')).toBe('b1');
+  expect(navigationStart(index, 'c1', fanned)).toBe('c1');
+  expect(navigationStart(index, END_NODE_ID, fanned)).toBe(END_NODE_ID);
+  expect(navigationStart(index, null, fanned)).toBe('a');
+  expect(navigationStart(index, 'gone', fanned)).toBe('a');
+  expect(navigationStart(index, 'b1', fanned)).toBe('b1');
   // A selection tucked behind its deck cannot take focus.
   expect(navigationStart(index, 'b1', tucked)).toBe('a');
 });
@@ -202,18 +215,38 @@ describe('focus indication', () => {
     expect(render(DecisionNode, 'a')).not.toContain('fm-fan');
   });
 
-  it('tags an option with the Only-if decisions it unlocks', () => {
-    useViewer.setState({ index, graph: index.graph, focused: null });
-    const render = (id: string) =>
-      renderToStaticMarkup(
+  const renderOption = (id: string) =>
+    renderToStaticMarkup(
+      createElement(
+        ReactFlowProvider,
+        null,
         createElement(
-          ReactFlowProvider,
+          TooltipProvider,
           null,
           createElement(OptionNode, { id, data: {} } as Parameters<typeof OptionNode>[0]),
         ),
-      );
-    expect(render('a1')).toContain('Unlocks Decision b');
-    expect(render('a1')).toContain('Unlocks Decision b.');
-    expect(render('a2')).not.toContain('Unlocks');
+      ),
+    );
+
+  it('tags an option with the Only-if decisions it unlocks', () => {
+    useViewer.setState({ index, graph: index.graph, focused: null });
+    expect(renderOption('a1')).toContain('Unlocks Decision b');
+    expect(renderOption('a1')).toContain('Unlocks Decision b.');
+    expect(renderOption('a2')).not.toContain('Unlocks');
+  });
+
+  it('explains pruned unlockers on the rim and only offers eligible options as unlocks', () => {
+    const index = indexGraph(
+      graph([
+        decision('a', [{ id: 'a1', status: 'pruned' }, 'a2']),
+        decision('b', ['b1'], ['a1', 'a2']),
+      ]),
+    );
+    useViewer.setState({ index });
+    expect(renderOption('a1')).not.toContain('Unlocks');
+    expect(renderOption('a2')).toContain('Unlocks Decision b.');
+    expect(render(DecisionNode, 'a', { tucked: ['b'] })).toContain(
+      'only if Option a1 (pruned) or Option a2',
+    );
   });
 });

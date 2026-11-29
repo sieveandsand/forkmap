@@ -177,9 +177,11 @@ describe('constraint links', () => {
     // passive fallback.
     const layout = layoutFor(universe('access-digital'));
     const links = constraintLinks(layout.nodes, index, new Set(['defense-ranging']));
-    const excludes = links.find(
+    const link = links.find(
       (link) => link.source === 'defense-ranging' && link.target === 'access',
-    )!.data!;
+    )!;
+    expect(link.ariaLabel).toBe('defense-ranging excludes lf-passive');
+    const excludes = link.data!;
     const rim = rimOf(layout, 'lf-policy');
     const access = layout.nodes.find((node) => node.id === 'access')!;
     const ranging = layout.nodes.find((node) => node.id === 'defense-ranging')!;
@@ -215,6 +217,7 @@ describe('constraint links', () => {
       if (access === 'access-lf') {
         const distributed = links.find((link) => link.target === 'interface-can')!;
         expect(distributed.source).toBe('access');
+        expect(distributed.ariaLabel).toBe('anchors-distributed requires interface-can');
         expect(distributed.data!.sy).toBe(rimOf(layout, 'anchor-topology').y);
       }
     }

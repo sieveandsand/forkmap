@@ -107,6 +107,26 @@ function routeSegments(d: string): Point[][] {
   return segments;
 }
 
+function expectSmoothTurns(segments: Point[][]) {
+  const first = segments[0]!;
+  const last = segments.at(-1)!;
+  expect(first[1]!.y).toBeCloseTo(first[0]!.y);
+  expect(last.at(-2)!.y).toBeCloseTo(last.at(-1)!.y);
+  for (let i = 1; i < segments.length; i++) {
+    const incoming = segments[i - 1]!;
+    const outgoing = segments[i]!;
+    const join = outgoing[0]!;
+    const before = incoming.at(-2)!;
+    const after = outgoing[1]!;
+    const dx = join.x - before.x;
+    const dy = join.y - before.y;
+    const nextX = after.x - join.x;
+    const nextY = after.y - join.y;
+    expect(dx * nextY - dy * nextX).toBeCloseTo(0);
+    expect(dx * nextX + dy * nextY).toBeGreaterThan(0);
+  }
+}
+
 async function arranged(graph: ForkGraph, ...picks: Record<string, string>[]) {
   const index = indexGraph(graph);
   const { layout: base } = await analyzeGraph(graph, elk);
@@ -193,6 +213,7 @@ describe('Only-if decks', () => {
       'access-digital->anchor-topology',
       'access-hybrid->anchor-topology',
     ]);
+    for (const edge of tucked) expectSmoothTurns(routeSegments(edge.d));
     expect(tucked[0]!.points.at(-1)).toEqual(tucked[1]!.points.at(-1));
   });
 
@@ -238,14 +259,16 @@ describe('Only-if decks', () => {
     expect(anchor.x).toBeGreaterThan(lf.x + lf.width);
     expect(anchor.y).toBeLessThan(lf.y);
     const edge = (id: string) => layout.edges.find((e) => e.id === id)!;
+    expectSmoothTurns(routeSegments(edge('access-hybrid->lf-policy').d));
     // Edges into the card further back share one lane and arrive above the card in front of it.
     expect(edge('lf-confirm->anchor-topology').points[1]!.x).toBe(
       edge('lf-passive->anchor-topology').points[1]!.x,
     );
     expect(edge('lf-confirm->anchor-topology').points.at(-1)!.y).toBeLessThan(lf.y);
     const compared = await arranged(s32k(), { access: 'access-hybrid' }, { access: 'access-lf' });
-    const below = compared.layout.edges.find((edge) => edge.id === 'lf-confirm->relay-defense')!
-      .points[2]!.y;
+    const exit = compared.layout.edges.find((edge) => edge.id === 'lf-confirm->relay-defense')!;
+    expectSmoothTurns(routeSegments(exit.d));
+    const below = exit.points[2]!.y;
     const fartherCard = compared.byId.get('anchor-topology')!;
     expect(below).toBeGreaterThan(fartherCard.y + fartherCard.height);
   });
@@ -311,24 +334,10 @@ describe('Only-if decks', () => {
     const last = segments.at(-1)!;
     expect(first[0]).toEqual({ x: 0, y: 0 });
     expect(last.at(-1)).toEqual({ x: 300, y: -200 });
-    expect(first[1]!.y).toBe(0);
     expect(first[1]!.x).toBeGreaterThan(0);
-    expect(last.at(-2)!.y).toBe(-200);
     expect(last.at(-2)!.x).toBeLessThan(300);
 
-    for (let i = 1; i < segments.length; i++) {
-      const incoming = segments[i - 1]!;
-      const outgoing = segments[i]!;
-      const join = outgoing[0]!;
-      const before = incoming.at(-2)!;
-      const after = outgoing[1]!;
-      const dx = join.x - before.x;
-      const dy = join.y - before.y;
-      const nextX = after.x - join.x;
-      const nextY = after.y - join.y;
-      expect(dx * nextY - dy * nextX).toBeCloseTo(0);
-      expect(dx * nextX + dy * nextY).toBeGreaterThan(0);
-    }
+    expectSmoothTurns(segments);
     const joins = segments.map((segment) => segment.at(-1));
     expect(joins).toContainEqual({ x: 20, y: -140 });
     expect(joins).toContainEqual({ x: 20, y: -174 });

@@ -236,6 +236,7 @@ export function constraintLinks(
       if (!a || !b) continue;
       out.push({
         id: `constraint:${constraint.id ?? ci}:${target}`,
+        ariaLabel: `${constraint.from} ${constraint.kind} ${target}`,
         source: a.id,
         target: b.id,
         type: 'constraint',
@@ -344,6 +345,7 @@ export function Canvas() {
     () =>
       (layout?.edges ?? []).map((edge) => ({
         id: edge.id,
+        ariaLabel: `${edge.source} ${edge.unlocks ? 'unlocks' : 'leads to'} ${edge.target}`,
         source: edge.source,
         // An edge into a tucked card ends at the card it is tucked behind.
         target: edge.tucked ?? edge.target,

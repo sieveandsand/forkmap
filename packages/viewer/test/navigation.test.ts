@@ -267,7 +267,9 @@ describe('focus indication', () => {
     expect(detail('reveal').includes('Decision target')).toBe(reachable);
     expect(option.text.includes('Unlocks Decision target')).toBe(reachable);
     expect(option.name).toBe(
-      reachable ? 'Option reveal. Candidate. Unlocks Decision target.' : 'Option reveal. Candidate.',
+      reachable
+        ? 'Option reveal. Candidate. Unlocks Decision target.'
+        : 'Option reveal. Candidate.',
     );
   });
 

@@ -102,6 +102,16 @@ describe('Only-if unlock lines', () => {
     useViewer.setState({ index, layout });
     useViewer.getState().setUniverse({ choices: { front: 'open', child: 'skip' } });
     useViewer.getState().closePanel();
+    const path = useViewer.getState().path;
+    expect(path.nodes.has('front')).toBe(true);
+    expect(path.nodes.has('open')).toBe(true);
+    expect(path.nodes.has('skip')).toBe(true);
+    expect(path.nodes.has('reveal')).toBe(false);
+    expect(path.edges.has('skip->__end')).toBe(false);
+    useViewer.getState().openCompare({ choices: { front: 'open', child: 'reveal', nested: 'n1' } });
+    expect(useViewer.getState().bPath.nodes.has('reveal')).toBe(true);
+    expect(useViewer.getState().bPath.nodes.has('skip')).toBe(false);
+    useViewer.getState().closePanel();
     expect(paint()).toEqual(['open->child']);
     expect(paint('reveal')).toEqual(['open->child', 'reveal->nested']);
     const edge = arrangedLayout(useViewer.getState())!.edges.find((e) => e.id === 'reveal->nested');

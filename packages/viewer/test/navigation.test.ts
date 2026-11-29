@@ -14,6 +14,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { decision, graph } from '../../core/test/helpers';
+import { DetailPanel } from '../src/components/panels/DetailPanel';
 import { TooltipProvider } from '../src/components/ui/primitives';
 import { DecisionNode, OptionNode, type CardData } from '../src/components/nodes/nodes';
 import {
@@ -242,7 +243,13 @@ describe('focus indication', () => {
         decision('b', ['b1'], ['a1', 'a2']),
       ]),
     );
-    useViewer.setState({ index });
+    const detail = (id: string) => {
+      useViewer.getState().select({ kind: 'option', id });
+      return renderToStaticMarkup(createElement(TooltipProvider, null, createElement(DetailPanel)));
+    };
+    useViewer.setState({ index, graph: index.graph });
+    expect(detail('a1')).not.toContain('Decision b');
+    expect(detail('a2')).toContain('Decision b');
     expect(renderOption('a1')).not.toContain('Unlocks');
     expect(renderOption('a2')).toContain('Unlocks Decision b.');
     expect(render(DecisionNode, 'a', { tucked: ['b'] })).toContain(

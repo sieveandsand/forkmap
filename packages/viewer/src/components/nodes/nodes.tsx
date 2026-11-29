@@ -1,7 +1,14 @@
 import { axisScore, optionScore, type Decision, type GraphIndex, type Option } from '@forkmap/core';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
-import { memo, useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  memo,
+  useLayoutEffect,
+  useMemo,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   formatScore,
   plural,
@@ -126,6 +133,13 @@ export const OptionNode = memo(function OptionNode({ id, data }: CardProps) {
   const unlocked = useMemo(
     () => (index ? unlockedDecisions(index, id).map((decision) => decision.title) : []),
     [index, id],
+  );
+  useLayoutEffect(
+    () => () => {
+      const state = useViewer.getState();
+      if (state.hovered === id) state.setHovered(null);
+    },
+    [id],
   );
   if (!option || !index) return null;
   const Icon = STATUS_ICON[option.status];

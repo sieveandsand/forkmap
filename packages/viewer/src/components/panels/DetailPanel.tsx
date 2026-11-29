@@ -54,6 +54,7 @@ import {
   STATUS_LABEL,
 } from '../../model/format';
 import { categoryTitle, ownLabel, prioritiesByCategory } from '../../model/categories';
+import { unlockedDecisions } from '../../model/layout';
 import { canOpenEvidence } from '../../model/evidence';
 import {
   categoryOutlineReducer,
@@ -355,9 +356,7 @@ function OptionDetail({ option, decision }: { option: Option; decision: Decision
   const current = useViewer((s) => s.current);
   const pick = useViewer((s) => s.pick);
   const lines = constraintLines(index, option.id);
-  const unlocks = (index.childrenOf.get(decision.id) ?? [])
-    .map((id) => index.decisions.get(id))
-    .filter((d): d is Decision => d?.appliesWhen?.includes(option.id) === true);
+  const unlocks = unlockedDecisions(index, option.id);
   const violated = new Set(
     current ? constraintViolations(index, current.universe.choices).map((v) => v.constraint) : [],
   );

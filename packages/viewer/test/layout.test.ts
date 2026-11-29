@@ -21,6 +21,7 @@ import {
   revealedDecisions,
   smoothPath,
   type LayoutNode,
+  type Point,
 } from '../src/model/layout';
 
 const examples = join(import.meta.dirname, '..', '..', '..', 'examples');
@@ -86,6 +87,26 @@ function overlaps(a: LayoutNode, b: LayoutNode): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+function routeSegments(d: string): Point[][] {
+  const segments: Point[][] = [];
+  let start = { x: 0, y: 0 };
+  for (const [, command, coordinates] of d.matchAll(/([MLQC])([^MLQC]*)/g)) {
+    const values = coordinates!
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    const points = [start];
+    for (let i = 0; i < values.length; i += 2) {
+      points.push({ x: values[i]!, y: values[i + 1]! });
+    }
+    if (command !== 'M' && points.some((p) => p.x !== start.x || p.y !== start.y)) {
+      segments.push(points);
+    }
+    start = points.at(-1)!;
+  }
+  return segments;
+}
+
 async function arranged(graph: ForkGraph, ...picks: Record<string, string>[]) {
   const index = indexGraph(graph);
   const { layout: base } = await analyzeGraph(graph, elk);
@@ -127,12 +148,12 @@ describe.each<[string, Record<string, string>]>([
       for (const edge of layout.edges) {
         expect(edge.points.length).toBeGreaterThanOrEqual(2);
         const source = byId.get(edge.source)!;
-        const [startX] = edge.d.slice(2).split(' ').map(Number);
+        const segments = routeSegments(edge.d);
         const exit = project(source.tilt, {
           x: source.x + source.width,
           y: source.y + source.height / 2,
         });
-        expect(startX).toBeCloseTo(exit.x, 0);
+        expect(segments[0]![0]!.x).toBeCloseTo(exit.x, 0);
         const end = edge.points[edge.points.length - 1]!;
         if (edge.tucked) {
           const holder = byId.get(edge.tucked)!;
@@ -145,7 +166,7 @@ describe.each<[string, Record<string, string>]>([
           const target = byId.get(edge.target)!;
           expect(end.x).toBeCloseTo(target.x, 0);
         }
-        expect(edge.d).toMatch(/ C /);
+        expect(segments.at(-1)!.at(-1)).toEqual(end);
       }
     }
   });
@@ -228,6 +249,25 @@ describe('Only-if decks', () => {
     expect(below).toBeGreaterThan(fartherCard.y + fartherCard.height);
   });
 
+  it('keeps titles legible and cards separated through a sixteen-decision fan', async () => {
+    const graph = syntheticGraph(16);
+    graph.decisions.slice(1).forEach((decision, i) => {
+      decision.appliesWhen = [`d${i}-o0`];
+    });
+    const picks = Object.fromEntries(graph.decisions.map((d) => [d.id, d.options[0]!.id]));
+    const { byId } = await arranged(graph, picks);
+    let previous = byId.get('d0')!;
+    for (const decision of graph.decisions.slice(1)) {
+      const card = byId.get(decision.id)!;
+      const option = byId.get(decision.options[0]!.id)!;
+      expect(13 * card.scale!).toBeGreaterThanOrEqual(10);
+      expect(option.scale).toBe(card.scale);
+      expect(card.x).toBeGreaterThan(previous.x + previous.width);
+      expect(card.y).toBeLessThan(previous.y);
+      previous = card;
+    }
+  });
+
   it('draws edges out of a fanned card only where the current picks let them lead', async () => {
     const graph = s32k();
     const index = indexGraph(graph);
@@ -265,15 +305,33 @@ describe('Only-if decks', () => {
       26,
       140,
     );
-    const segments = d.split(/ (?=[MLC] )/);
-    expect(segments[0]).toBe('M 0 0');
-    // The first turn leaves the card heading right and sweeps 140px up the lane.
-    expect(segments[2]).toMatch(/^C .* 20 -140$/);
-    // The second turn starts 26px before its corner and ends 26px after it, heading right.
-    expect(segments[3]).toBe('L 20 -174');
-    expect(segments[4]).toMatch(/^C .* 46 -200$/);
-    expect(segments.at(-1)).toBe('L 300 -200');
-    expect(d).not.toMatch(/ Q /);
+    const segments = routeSegments(d);
+    const first = segments[0]!;
+    const last = segments.at(-1)!;
+    expect(first[0]).toEqual({ x: 0, y: 0 });
+    expect(last.at(-1)).toEqual({ x: 300, y: -200 });
+    expect(first[1]!.y).toBe(0);
+    expect(first[1]!.x).toBeGreaterThan(0);
+    expect(last.at(-2)!.y).toBe(-200);
+    expect(last.at(-2)!.x).toBeLessThan(300);
+
+    for (let i = 1; i < segments.length; i++) {
+      const incoming = segments[i - 1]!;
+      const outgoing = segments[i]!;
+      const join = outgoing[0]!;
+      const before = incoming.at(-2)!;
+      const after = outgoing[1]!;
+      const dx = join.x - before.x;
+      const dy = join.y - before.y;
+      const nextX = after.x - join.x;
+      const nextY = after.y - join.y;
+      expect(dx * nextY - dy * nextX).toBeCloseTo(0);
+      expect(dx * nextX + dy * nextY).toBeGreaterThan(0);
+    }
+    const joins = segments.map((segment) => segment.at(-1));
+    expect(joins).toContainEqual({ x: 20, y: -140 });
+    expect(joins).toContainEqual({ x: 20, y: -174 });
+    expect(joins).toContainEqual({ x: 46, y: -200 });
   });
 
   it('projects a fanned card in perspective about its left edge', () => {
@@ -292,7 +350,7 @@ describe('Only-if decks', () => {
     expect(
       [...revealedDecisions(index, { access: 'access-lf' }, { access: 'access-digital' })].sort(),
     ).toEqual(['anchor-topology', 'lf-policy']);
-    expect(revealedDecisions(index, null, undefined).size).toBe(0);
+    expect(revealedDecisions(index).size).toBe(0);
   });
 });
 

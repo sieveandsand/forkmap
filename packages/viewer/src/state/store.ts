@@ -103,13 +103,16 @@ export interface ViewerState {
 
 function pathOf(index: GraphIndex, universe: Universe): PathSets {
   const path = universePath(index, universe);
+  const nodes = new Set(path.nodes);
   const edges = new Set(path.edges);
   for (const decision of activeDecisions(index, universe.choices)) {
     const option = universe.choices[decision];
     if (option === undefined) continue;
+    nodes.add(decision);
+    nodes.add(option);
     for (const child of unlockedDecisions(index, option)) edges.add(flowEdgeId(option, child.id));
   }
-  return { nodes: new Set(path.nodes), edges };
+  return { nodes, edges };
 }
 
 function solveFor(index: GraphIndex, picks: Record<string, string>) {

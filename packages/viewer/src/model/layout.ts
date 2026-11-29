@@ -45,6 +45,7 @@ export const DECK = {
   perspective: 1300,
   /** How far back each fanned card sits, per step; sets how much smaller it is drawn. */
   fanDepth: 150,
+  minScale: 0.8,
   /** How much each fanned card is turned toward the front card, in degrees about its left edge. */
   tilt: -9,
   /** How much higher each fanned card sits than the one before, so edges pass above them. */
@@ -235,14 +236,11 @@ function columnOf(index: GraphIndex): Map<string, string> {
  * Conditional decisions that apply under any of the given choices: the cards fanned out of their
  * deck. Everything else behind a front card stays tucked away.
  */
-export function revealedDecisions(
-  index: GraphIndex,
-  ...choices: (Readonly<Record<string, string>> | null | undefined)[]
-): Set<string> {
+export function revealedDecisions(index: GraphIndex, ...choices: Choices[]): Set<string> {
   const revealed = new Set<string>();
   for (const decisionId of index.sequence) {
     if (!index.parentOf.has(decisionId)) continue;
-    if (choices.some((c) => c && isDecisionActive(index, decisionId, c))) revealed.add(decisionId);
+    if (choices.some((c) => isDecisionActive(index, decisionId, c))) revealed.add(decisionId);
   }
   return revealed;
 }
@@ -360,7 +358,7 @@ function portOf(node: LayoutNode): Point {
 
 /** How much a card fanned `step` places back is drawn at: further back is smaller. */
 export function fanScale(step: number): number {
-  return DECK.perspective / (DECK.perspective + DECK.fanDepth * step);
+  return Math.max(DECK.minScale, DECK.perspective / (DECK.perspective + DECK.fanDepth * step));
 }
 
 /**
@@ -723,6 +721,5 @@ export function splinePath(points: readonly Point[], lead?: Point): string {
     }
     return d;
   }
-  const mid = (first.x + last.x) / 2;
-  return `${d} C ${mid} ${first.y} ${mid} ${last.y} ${last.x} ${last.y}`;
+  return `${d} ${curveTo(first, last)}`;
 }

@@ -245,6 +245,32 @@ describe('focus indication', () => {
     expect(other.name).toBe('Option a2. Candidate.');
   });
 
+  const detail = (id: string) => {
+    useViewer.getState().select({ kind: 'option', id });
+    return renderToStaticMarkup(createElement(TooltipProvider, null, createElement(DetailPanel)));
+  };
+
+  it.each([
+    { rootUnlockers: ['blocked'], reachable: false },
+    { rootUnlockers: ['blocked', 'open'], reachable: true },
+  ])('shows nested unlocks for $rootUnlockers', ({ rootUnlockers, reachable }) => {
+    const index = indexGraph(
+      graph([
+        decision('root', [{ id: 'blocked', status: 'pruned' }, 'open']),
+        decision('branch', ['enter'], rootUnlockers),
+        decision('source', ['reveal'], ['enter']),
+        decision('target', [{ id: 'unavailable', status: 'pruned' }], ['reveal']),
+      ]),
+    );
+    useViewer.setState({ index, graph: index.graph });
+    const option = renderOption('reveal');
+    expect(detail('reveal').includes('Decision target')).toBe(reachable);
+    expect(option.text.includes('Unlocks Decision target')).toBe(reachable);
+    expect(option.name).toBe(
+      reachable ? 'Option reveal. Candidate. Unlocks Decision target.' : 'Option reveal. Candidate.',
+    );
+  });
+
   it('explains pruned unlockers on the rim and only offers eligible options as unlocks', () => {
     const index = indexGraph(
       graph([
@@ -252,10 +278,6 @@ describe('focus indication', () => {
         decision('b', ['b1'], ['a1', 'a2']),
       ]),
     );
-    const detail = (id: string) => {
-      useViewer.getState().select({ kind: 'option', id });
-      return renderToStaticMarkup(createElement(TooltipProvider, null, createElement(DetailPanel)));
-    };
     useViewer.setState({ index, graph: index.graph });
     expect(detail('a1')).not.toContain('Decision b');
     expect(detail('a2')).toContain('Decision b');

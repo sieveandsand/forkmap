@@ -179,9 +179,16 @@ const deckPort = (id: string) => `${id}::deck`;
 export function unlockedDecisions(index: GraphIndex, optionId: string): Decision[] {
   const owner = index.decisionOf.get(optionId);
   if (owner === undefined || index.options.get(optionId)?.status === 'pruned') return [];
-  return (index.childrenOf.get(owner) ?? [])
+  const children = (index.childrenOf.get(owner) ?? [])
     .map((id) => index.decisions.get(id)!)
     .filter((child) => child.appliesWhen?.includes(optionId));
+  if (children.length === 0) return children;
+  let decision = index.decisions.get(owner)!;
+  while (decision.appliesWhen) {
+    if (!decision.appliesWhen.some((id) => index.options.get(id)!.status !== 'pruned')) return [];
+    decision = index.decisions.get(index.parentOf.get(decision.id)!)!;
+  }
+  return children;
 }
 
 /** Edges drawn on the canvas: everything except decision → option, which the group draws itself. */

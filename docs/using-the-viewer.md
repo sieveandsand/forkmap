@@ -3,8 +3,10 @@
 ## Find your way around
 
 The feature starts on the left, followed by a column for each decision and its options. Conditional
-decisions sit immediately after the choice that unlocks them. The minimap helps you cross a large
-graph; <kbd>F</kbd> returns to a readable view and <kbd>Shift</kbd>+<kbd>F</kbd> fits the whole graph.
+decisions sit immediately after the choice that unlocks them. In the left rail, your priorities sit
+above **Ranked universes**, which starts collapsed; expand it to browse and compare the
+alternatives. The minimap helps you cross a large graph; <kbd>F</kbd> returns to a readable view and
+<kbd>Shift</kbd>+<kbd>F</kbd> fits the whole graph.
 
 The arrow keys follow the same layout. Left and right step across the columns in flow order, and up
 and down step through the options of the current decision; while an option has keyboard focus, a

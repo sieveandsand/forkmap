@@ -180,7 +180,7 @@ describe('constraint links', () => {
     const link = links.find(
       (link) => link.source === 'defense-ranging' && link.target === 'access',
     )!;
-    expect(link.ariaLabel).toBe('defense-ranging excludes lf-passive');
+    expect(link.ariaLabel).toBe('Edge from defense-ranging to lf-passive');
     const excludes = link.data!;
     const rim = rimOf(layout, 'lf-policy');
     const access = layout.nodes.find((node) => node.id === 'access')!;
@@ -198,8 +198,12 @@ describe('constraint links', () => {
     const layout = layoutFor(universe('access-lf'));
     const links = constraintLinks(layout.nodes, index, new Set(['interface-spi']));
     expect(links.map((link) => link.target).sort()).toEqual(['access', 'access-lf']);
-    const central = links.find((link) => link.target === 'access')!.data!;
-    expect(central.ty).toBe(rimOf(layout, 'anchor-topology').y);
+    const central = links.find((link) => link.target === 'access')!;
+    expect(central.ariaLabel).toBe('Edge from interface-spi to anchors-central');
+    expect(central.data!.ty).toBe(rimOf(layout, 'anchor-topology').y);
+    const lf = links.find((link) => link.target === 'access-lf')!;
+    expect(lf.source).toBe('interface-spi');
+    expect(lf.ariaLabel).toBeUndefined();
   });
 
   it('are all drawn under Show all constraints, whatever is tucked', () => {
@@ -217,7 +221,7 @@ describe('constraint links', () => {
       if (access === 'access-lf') {
         const distributed = links.find((link) => link.target === 'interface-can')!;
         expect(distributed.source).toBe('access');
-        expect(distributed.ariaLabel).toBe('anchors-distributed requires interface-can');
+        expect(distributed.ariaLabel).toBe('Edge from anchors-distributed to interface-can');
         expect(distributed.data!.sy).toBe(rimOf(layout, 'anchor-topology').y);
       }
     }

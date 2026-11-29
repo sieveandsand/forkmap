@@ -341,11 +341,10 @@ export const DecisionNode = memo(function DecisionNode({ id, data }: CardProps) 
       </div>
     </div>
   );
-  if (tucked.length === 0) return <Fanned data={data}>{card}</Fanned>;
   return (
     <>
-      <TuckedCards ids={tucked} />
-      {card}
+      {tucked.length > 0 ? <TuckedCards ids={tucked} /> : null}
+      <Fanned data={data}>{card}</Fanned>
     </>
   );
 });

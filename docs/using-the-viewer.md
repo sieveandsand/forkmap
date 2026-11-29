@@ -9,8 +9,9 @@ tucked behind: only its rim shows at the front card's top right, and options tha
 carry an **Unlocks** tag naming it. Pick one of those options and the card is pushed back and fanned
 out to the back right, drawn in perspective, smaller and higher the further back it sits; the
 columns after it move over to make room. To keep the deck readable, the dashed unlock line is drawn
-only from the picked option (or one you hover or select), and lines out of a fanned card show only
-where the current picks let it lead.
+only from the picked option (or one you hover), and lines out of a fanned card show only where the
+current picks let it lead. A `requires` or `excludes` link to an option on a tucked card ends at
+that card's rim.
 In the left rail, your priorities sit above **Ranked universes**,
 which starts collapsed; expand it to browse and compare the alternatives.
 The minimap helps you cross a large graph; <kbd>F</kbd> returns to a readable view and

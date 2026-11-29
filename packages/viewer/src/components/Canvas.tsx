@@ -1,4 +1,4 @@
-import { FEATURE_NODE_ID } from '@forkmap/core';
+import { FEATURE_NODE_ID, type GraphIndex } from '@forkmap/core';
 import {
   Background,
   BackgroundVariant,
@@ -19,7 +19,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
 } from 'react';
-import type { LayoutResult } from '../model/layout';
+import { rimPoint, type Box, type LayoutNode, type LayoutResult } from '../model/layout';
 import { isNavigationKey, navigationTarget, type IsShown } from '../model/navigation';
 import { activeConstraintSources, arrangedLayout, useViewer } from '../state/store';
 import {
@@ -167,14 +167,20 @@ function ZoomControls() {
 
 const PORT_GAP = 7;
 
-/** Where a constraint link leaves its source card and enters its target card. */
-function constraintEnds(a: LayoutResult['nodes'][number], b: LayoutResult['nodes'][number]) {
+/** Where a constraint link can end: an option's card, or the rim of the card it is tucked behind. */
+interface LinkEnd extends Box {
+  /** A rim shows only beyond its front card's right edge, so links meet it from the right. */
+  rim?: boolean;
+}
+
+/** Where a constraint link leaves its source and enters its target. */
+function constraintEnds(a: LinkEnd, b: LinkEnd) {
   const sy = a.y + a.height / 2;
   const ty = b.y + b.height / 2;
-  if (b.x >= a.x + a.width) {
+  if (b.x >= a.x + a.width && !b.rim) {
     return { sx: a.x + a.width + PORT_GAP, sy, tx: b.x - PORT_GAP, ty, side: 'facing' as const };
   }
-  if (b.x + b.width <= a.x) {
+  if (b.x + b.width <= a.x && !a.rim) {
     return { sx: a.x - PORT_GAP, sy, tx: b.x + b.width + PORT_GAP, ty, side: 'facing' as const };
   }
   return {
@@ -184,6 +190,72 @@ function constraintEnds(a: LayoutResult['nodes'][number], b: LayoutResult['nodes
     ty,
     side: 'right' as const,
   };
+}
+
+/**
+ * The requires/excludes links to draw: every one, or those touching the given options. A link to
+ * an option on a tucked card ends at that card's rim, where its unlock lines end too.
+ */
+export function constraintLinks(
+  nodes: readonly LayoutNode[],
+  index: GraphIndex,
+  sources: ReadonlySet<string> | 'all',
+): ConstraintEdgeType[] {
+  const ends = new Map<string, LinkEnd>(nodes.map((n) => [n.id, n]));
+  for (const front of nodes) {
+    front.tucked?.forEach((decisionId, rim) => {
+      const end: LinkEnd = { ...rimPoint(front, rim), width: 0, height: 0, rim: true };
+      for (const option of index.decisions.get(decisionId)?.options ?? []) ends.set(option.id, end);
+    });
+  }
+  const out: ConstraintEdgeType[] = [];
+  index.constraints.forEach((constraint, ci) => {
+    for (const target of constraint.to) {
+      if (sources !== 'all' && !sources.has(constraint.from) && !sources.has(target)) continue;
+      const a = ends.get(constraint.from);
+      const b = ends.get(target);
+      if (!a || !b) continue;
+      out.push({
+        id: `constraint:${constraint.id ?? ci}:${target}`,
+        source: constraint.from,
+        target,
+        type: 'constraint',
+        zIndex: 1000,
+        selectable: false,
+        focusable: false,
+        data: { kind: constraint.kind, reason: constraint.reason, ...constraintEnds(a, b) },
+      });
+    }
+  });
+  return out;
+}
+
+/**
+ * Routes in paint order. Highlighted routes go last so shared trunks show their colour, and Only-if
+ * routes go above the plain ones so their dashes stay readable where they cross. An Only-if card's
+ * dashed unlock line is drawn only from the option picked on a shown path, or hovered; the
+ * "Unlocks" tag on the other options says the rest.
+ */
+export function paintedRoutes<
+  E extends { id: string; source: string; data?: { unlocks: boolean } },
+>(
+  routes: readonly E[],
+  path: ReadonlySet<string>,
+  b: ReadonlySet<string> | null,
+  hovered: string | null,
+): E[] {
+  const rest: E[] = [];
+  const unlock: E[] = [];
+  const onB: E[] = [];
+  const onPath: E[] = [];
+  for (const route of routes) {
+    if (path.has(route.id)) onPath.push(route);
+    else if (b?.has(route.id)) onB.push(route);
+    else if (route.data?.unlocks) {
+      if (route.source === hovered) unlock.push(route);
+    } else rest.push(route);
+  }
+  return [...rest, ...unlock, ...onB, ...onPath];
 }
 
 export function Canvas() {
@@ -206,9 +278,11 @@ export function Canvas() {
     };
   }, [api]);
 
+  // Picks that leave the same cards on screen keep the same nodes, so cards do not all re-render.
+  const layoutNodes = layout?.nodes;
   const nodes = useMemo<Node[]>(
     () =>
-      (layout?.nodes ?? []).map((node) => ({
+      (layoutNodes ?? []).map((node) => ({
         id: node.id,
         type: node.kind,
         position: { x: node.x, y: node.y },
@@ -232,7 +306,7 @@ export function Canvas() {
         connectable: false,
         focusable: false,
       })),
-    [layout],
+    [layoutNodes],
   );
 
   const baseEdges = useMemo<RouteEdgeType[]>(
@@ -255,52 +329,20 @@ export function Canvas() {
     return sources === 'all' ? 'all' : [...sources].sort().join('|');
   });
   const constraintEdges = useMemo<ConstraintEdgeType[]>(() => {
-    if (!layout || !index || constraintSources === '') return [];
-    const active = constraintSources === 'all' ? null : new Set(constraintSources.split('|'));
-    const boxes = new Map(layout.nodes.map((n) => [n.id, n]));
-    const out: ConstraintEdgeType[] = [];
-    index.constraints.forEach((constraint, ci) => {
-      for (const target of constraint.to) {
-        if (active && !active.has(constraint.from) && !active.has(target)) continue;
-        const a = boxes.get(constraint.from);
-        const b = boxes.get(target);
-        if (!a || !b) continue;
-        out.push({
-          id: `constraint:${constraint.id ?? ci}:${target}`,
-          source: constraint.from,
-          target,
-          type: 'constraint',
-          zIndex: 1000,
-          selectable: false,
-          focusable: false,
-          data: { kind: constraint.kind, reason: constraint.reason, ...constraintEnds(a, b) },
-        });
-      }
-    });
-    return out;
-  }, [layout, index, constraintSources]);
+    if (!layoutNodes || !index || constraintSources === '') return [];
+    const sources = constraintSources === 'all' ? 'all' : new Set(constraintSources.split('|'));
+    return constraintLinks(layoutNodes, index, sources);
+  }, [layoutNodes, index, constraintSources]);
 
-  // An Only-if card's dashed unlock line is drawn only from the option that is picked (on either
-  // compared path), hovered, or selected; the "Unlocks" tag on the other options says the rest.
   const hovered = useViewer((s) => s.hovered);
-  const selected = useViewer((s) => (s.selection?.kind === 'option' ? s.selection.id : null));
-
-  // Paint order is array order: highlighted routes go last so shared trunks show their colour, and
-  // Only-if routes go above the plain ones so their dashes stay readable where they cross.
-  const edges = useMemo<Edge[]>(() => {
-    const rest: Edge[] = [];
-    const unlock: Edge[] = [];
-    const b: Edge[] = [];
-    const a: Edge[] = [];
-    for (const edge of baseEdges) {
-      if (pathEdges.has(edge.id)) a.push(edge);
-      else if (comparing && bEdges.has(edge.id)) b.push(edge);
-      else if (edge.data?.unlocks) {
-        if (edge.source === hovered || edge.source === selected) unlock.push(edge);
-      } else rest.push(edge);
-    }
-    return [...rest, ...unlock, ...b, ...a, ...constraintEdges];
-  }, [baseEdges, pathEdges, bEdges, comparing, constraintEdges, hovered, selected]);
+  // Paint order is array order: constraint links go above every route.
+  const edges = useMemo<Edge[]>(
+    () => [
+      ...paintedRoutes(baseEdges, pathEdges, comparing ? bEdges : null, hovered),
+      ...constraintEdges,
+    ],
+    [baseEdges, pathEdges, bEdges, comparing, constraintEdges, hovered],
+  );
 
   useEffect(() => {
     if (!layout || !wrapper.current) return;

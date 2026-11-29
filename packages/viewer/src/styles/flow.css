@@ -471,6 +471,13 @@
   box-shadow: var(--deck-front-shadow);
 }
 
+.fm-decision.has-deck.is-selected {
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 0 4px var(--accent-ring),
+    var(--deck-front-shadow);
+}
+
 .fm-deck-stack {
   position: absolute;
   inset: 0;

@@ -337,13 +337,19 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   setShowConstraints: (showConstraints) => set({ showConstraints }),
 }));
 
-let arranged: { base: BaseLayout; index: GraphIndex; key: string; result: LayoutResult } | null =
-  null;
+let arranged: {
+  base: BaseLayout;
+  index: GraphIndex;
+  revealed: string;
+  key: string;
+  result: LayoutResult;
+} | null = null;
 
 /**
  * The cards the canvas draws: each deck shows the conditional decisions that apply on the current
  * path, or on universe B while comparing, and keeps the rest tucked behind; edges out of those
- * cards follow the same picks. Memoised, so selectors get the same object until the paths change.
+ * cards follow the same picks. Memoised, so selectors get the same object until the paths change,
+ * and the same nodes until the revealed cards change.
  */
 export function arrangedLayout(state: ViewerState): LayoutResult | null {
   const { layout: base, index } = state;
@@ -356,14 +362,15 @@ export function arrangedLayout(state: ViewerState): LayoutResult | null {
   const paths = [state.current?.universe.choices, state.compareB?.choices].filter(
     (choices): choices is Record<string, string> => choices !== undefined,
   );
-  const key = paths
-    .map((choices) => universeKey(index, { choices } as Universe))
-    .concat([...revealed].sort())
-    .join('|');
-  if (arranged?.base !== base || arranged.index !== index || arranged.key !== key) {
-    arranged = { base, index, key, result: arrangeLayout(index, base, revealed, paths) };
-  }
-  return arranged.result;
+  const revealedKey = [...revealed].sort().join('|');
+  const key = paths.map((choices) => universeKey(index, { choices } as Universe)).join('/');
+  const prev = arranged?.base === base && arranged.index === index ? arranged : null;
+  if (prev?.key === key && prev.revealed === revealedKey) return prev.result;
+  const result = arrangeLayout(index, base, revealed, paths);
+  // Cards are placed from the revealed set alone; only the edges follow every pick.
+  if (prev?.revealed === revealedKey) result.nodes = prev.result.nodes;
+  arranged = { base, index, revealed: revealedKey, key, result };
+  return result;
 }
 
 export type ConstraintMark = 'requires' | 'excludes' | 'source';

@@ -582,12 +582,8 @@ function deckRoute(
   if (!target) {
     const rim = deck.tucked.indexOf(edge.target);
     if (!edge.unlocks || rim === -1 || fromFan) return undefined;
-    const depth = Math.min(rim + 1, DECK.maxPeek);
     const lane = deck.lanes.get(edge.target) as number;
-    const end = {
-      x: deck.front.x + deck.front.width + DECK.peek * depth,
-      y: deck.front.y + DECK.rimY + LANE.step * Math.min(rim, DECK.maxPeek - 1),
-    };
+    const end = rimPoint(deck.front, rim);
     const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
     return {
       ...edge,
@@ -600,6 +596,17 @@ function deckRoute(
   const lane = fromFan ? rightEdge(fromFan) + LANE.step : (deck.lanes.get(edge.target) as number);
   const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
   return { ...edge, points, d: smoothPath(points, LANE.radius, LANE.sweep) };
+}
+
+/**
+ * Where lines meet the rim of the card `rim` places down a front card's tucked list: beyond the
+ * front card's right edge, a little lower for each card further back.
+ */
+export function rimPoint(front: LayoutNode, rim: number): Point {
+  return {
+    x: front.x + front.width + DECK.peek * Math.min(rim + 1, DECK.maxPeek),
+    y: front.y + DECK.rimY + LANE.step * Math.min(rim, DECK.maxPeek - 1),
+  };
 }
 
 /** The choices of a path the canvas shows: the current universe, and universe B while comparing. */

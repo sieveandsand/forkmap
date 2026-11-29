@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { revealNode } from '../components/Canvas';
+import { revealNode, shownCards } from '../components/Canvas';
 import { isNavigationKey, navigationStart } from '../model/navigation';
 import { useViewer } from '../state/store';
 
@@ -71,7 +71,9 @@ export function useShortcuts(actions: {
         )
           return;
         event.preventDefault();
-        revealNode(navigationStart(state.index, state.selection?.id), { focus: true });
+        revealNode(navigationStart(state.index, state.selection?.id, shownCards()), {
+          focus: true,
+        });
         return;
       }
       switch (event.key) {

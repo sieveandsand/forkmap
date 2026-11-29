@@ -13,7 +13,12 @@ import {
 import { create } from 'zustand';
 import { analyze } from '../model/analyze-client';
 import type { RankingSummary } from '../model/analysis';
-import type { LayoutResult } from '../model/layout';
+import {
+  arrangeLayout,
+  revealedDecisions,
+  type BaseLayout,
+  type LayoutResult,
+} from '../model/layout';
 
 export type Phase = 'boot' | 'empty' | 'loading' | 'invalid' | 'ready' | 'error';
 export type GraphOrigin = 'server' | 'example' | 'file';
@@ -38,7 +43,8 @@ export interface ViewerState {
   loadError: string | null;
   graph: ForkGraph | null;
   index: GraphIndex | null;
-  layout: LayoutResult | null;
+  /** Where ELK put each column; {@link arrangedLayout} places the cards for the current paths. */
+  layout: BaseLayout | null;
   ranking: RankingSummary | null;
   /** Bumps whenever a new graph (not a live reload) is shown, so the canvas re-fits. */
   graphGeneration: number;
@@ -330,6 +336,29 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   },
   setShowConstraints: (showConstraints) => set({ showConstraints }),
 }));
+
+let arranged: { base: BaseLayout; index: GraphIndex; key: string; result: LayoutResult } | null =
+  null;
+
+/**
+ * The cards the canvas draws: each deck shows the conditional decisions that apply on the current
+ * path, or on universe B while comparing, and keeps the rest tucked behind. Memoised, so selectors
+ * get the same object until the revealed set changes.
+ */
+export function arrangedLayout(state: ViewerState): LayoutResult | null {
+  const { layout: base, index } = state;
+  if (!base || !index) return null;
+  const revealed = revealedDecisions(
+    index,
+    state.current?.universe.choices,
+    state.compareB?.choices,
+  );
+  const key = [...revealed].sort().join('|');
+  if (arranged?.base !== base || arranged.index !== index || arranged.key !== key) {
+    arranged = { base, index, key, result: arrangeLayout(index, base, revealed) };
+  }
+  return arranged.result;
+}
 
 export type ConstraintMark = 'requires' | 'excludes' | 'source';
 

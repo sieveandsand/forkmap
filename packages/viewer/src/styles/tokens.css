@@ -44,6 +44,12 @@
   --edge-strong: rgba(255, 255, 255, 0.34);
   --edge-muted: rgba(255, 255, 255, 0.08);
   --unlock: rgba(169, 172, 255, 0.62);
+  /* Only-if decks: the lifted front card, the cards behind it, and the rims of tucked cards. */
+  --deck-front-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -12px rgba(0, 0, 0, 0.75),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+  --deck-back-shadow: 0 22px 50px -14px rgba(0, 0, 0, 0.85);
+  --deck-edge: #1d1d23;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -92,6 +98,9 @@
   --edge-strong: rgba(16, 16, 24, 0.4);
   --edge-muted: rgba(16, 16, 24, 0.1);
   --unlock: rgba(85, 88, 232, 0.6);
+  --deck-front-shadow: 0 1px 2px rgba(16, 16, 24, 0.06), 0 16px 34px -14px rgba(16, 16, 24, 0.28);
+  --deck-back-shadow: 0 20px 44px -16px rgba(16, 16, 24, 0.35);
+  --deck-edge: #ececf2;
 
   --shadow-sm: 0 1px 2px rgba(16, 16, 24, 0.06);
   --shadow-md: 0 4px 14px rgba(16, 16, 24, 0.08), 0 1px 3px rgba(16, 16, 24, 0.06);
@@ -115,6 +124,7 @@
   --dur-fast: 120ms;
   --dur: 200ms;
   --dur-slow: 320ms;
+  --dur-deck: 650ms;
 
   --topbar-h: 52px;
   --rail-w: 296px;
@@ -128,5 +138,6 @@
     --dur-fast: 0ms;
     --dur: 0ms;
     --dur-slow: 0ms;
+    --dur-deck: 0ms;
   }
 }

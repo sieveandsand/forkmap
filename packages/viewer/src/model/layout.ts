@@ -1,18 +1,23 @@
 import {
+  ancestorsOf,
   END_NODE_ID,
   FEATURE_NODE_ID,
   flowEdges,
+  isDecisionActive,
   type Decision,
   type FlowEdge,
   type GraphIndex,
 } from '@forkmap/core';
-import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
+import type { ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs/lib/elk-api.js';
 
 /*
- * Layout model. Each decision is a column card ("group") with its options stacked inside, so a
- * universe reads left to right as one highlighted option per column. ELK lays out the groups and
- * routes edges from each option's port to the next decision; options are then placed inside their
- * group at fixed offsets. All sizes are fixed so layout never has to measure the DOM.
+ * Layout model. Each decision is a card ("group") with its options stacked inside. Every top-level
+ * decision owns one column, and the conditional ("Only if") decisions it unlocks form a deck behind
+ * it, so a column always relates to a single decision. ELK lays out the columns once per graph,
+ * using each column's front card. Which deck cards are drawn depends on the universe, so the deck is
+ * arranged afterwards: cards whose decision applies are pushed back and fanned out to the back right
+ * of the front card, drawn in perspective, and the rest stay tucked behind it with only their rims
+ * showing. All sizes are fixed so layout never has to measure the DOM.
  */
 
 export type NodeKind = 'feature' | 'decision' | 'option' | 'end';
@@ -33,28 +38,85 @@ export const GROUP = {
 };
 export const GROUP_WIDTH = GROUP.insetLeft + OPTION_SIZE.width + GROUP.insetRight;
 
+export const DECK = {
+  /** Perspective distance the fanned cards are seen from, in px (the canvas uses the same). */
+  perspective: 1300,
+  /** How far back each fanned card sits, per step; sets how much smaller it is drawn. */
+  fanDepth: 150,
+  /** How much each fanned card is turned toward the front card, in degrees about its left edge. */
+  tilt: -9,
+  /** How much higher each fanned card sits than the one before, so edges pass above them. */
+  rise: 52,
+  /** Room between one fanned card and the next, besides the lanes. */
+  fanGap: 14,
+  /** How far each tucked card's rim shows beyond the front card's top and right edges. */
+  peek: 9,
+  /** Tucked cards drawn behind a card; more still count but share the last rim. */
+  maxPeek: 3,
+  /** Where Only-if edges meet the rims of tucked cards, below the front card's top. */
+  rimY: 22,
+};
+
+/** Edges inside a deck run along lanes beside the cards: the first lane's offset and the spacing. */
+const LANE = { first: 14, step: 9, radius: 10 };
+
 export interface Point {
   x: number;
   y: number;
 }
 
-export interface LayoutNode {
-  id: string;
-  kind: NodeKind;
+export interface Box {
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+/** How a fanned card is turned: about the vertical line through `origin`, in canvas coordinates. */
+export interface Tilt {
+  origin: Point;
+}
+
+export interface LayoutNode extends Box {
+  id: string;
+  kind: NodeKind;
   decisionId?: string;
+  /** Below 1 for a fanned card (and its options): drawn smaller to sit further back. */
+  scale?: number;
+  /** For a fanned card and its options: how many steps back it sits, from 1. */
+  depth?: number;
+  /** For a fanned card and its options: the turn the canvas draws it with. */
+  tilt?: Tilt;
+  /** For a fanned card: its offset from where it is tucked, so it can slide out from there. */
+  from?: Point;
+  /** A front card with Only-if decisions behind it. */
+  deck?: boolean;
+  /** Decisions tucked behind this front card, still hidden because they do not apply. */
+  tucked?: string[];
 }
 
 export interface LayoutEdge extends FlowEdge {
-  /** Start, control and end points as ELK routed them (for tests and hit checks). */
+  /** Start, control and end points of the route (for tests and hit checks). */
   points: Point[];
-  /** SVG path data: a smooth spline from the source card to the target column's port. */
+  /** SVG path data from the source card to the target card's port. */
   d: string;
+  /** The target is tucked behind this card, so the edge ends at the rim it shows. */
+  tucked?: string;
 }
 
+/** What ELK decided, once per graph: where each column and the feature and end cards sit. */
+export interface BaseLayout {
+  /** Top-left of each column's front card, keyed by its top-level decision. */
+  columns: Record<string, Point>;
+  feature: Box | null;
+  end: Box | null;
+  /** Routes ELK found for edges leaving the feature or a front card. */
+  routes: Record<string, Point[]>;
+  /** Every edge the canvas may draw. */
+  edges: FlowEdge[];
+}
+
+/** The laid-out graph for one set of applicable decisions: what the canvas draws. */
 export interface LayoutResult {
   nodes: LayoutNode[];
   edges: LayoutEdge[];
@@ -99,17 +161,71 @@ const LAYOUT_OPTIONS: Record<string, string> = {
   'elk.spacing.edgeEdge': '14',
   'elk.padding': '[top=48,left=48,bottom=48,right=48]',
 };
+const PADDING = 48;
 
 const inPort = (id: string) => `${id}::in`;
 const outPort = (id: string) => `${id}::out`;
+const deckPort = (id: string) => `${id}::deck`;
 
 /** Edges drawn on the canvas: everything except decision → option, which the group draws itself. */
 export function drawnEdges(index: GraphIndex): FlowEdge[] {
   return flowEdges(index).filter((edge) => edge.kind !== 'branch');
 }
 
+/** Columns in flow order: each top-level decision followed by the conditional ones behind it. */
+export function decisionColumns(index: GraphIndex): string[][] {
+  const columns: string[][] = [];
+  const byRoot = new Map<string, string[]>();
+  for (const decisionId of index.sequence) {
+    const root = ancestorsOf(index, decisionId).at(-1) ?? decisionId;
+    let column = byRoot.get(root);
+    if (!column) {
+      column = [];
+      byRoot.set(root, column);
+      columns.push(column);
+    }
+    column.push(decisionId);
+  }
+  return columns;
+}
+
+/** The column (top-level decision) each decision and option sits in. */
+function columnOf(index: GraphIndex): Map<string, string> {
+  const of = new Map<string, string>();
+  for (const column of decisionColumns(index)) {
+    const root = column[0] as string;
+    for (const decisionId of column) {
+      of.set(decisionId, root);
+      for (const option of index.decisions.get(decisionId)?.options ?? []) of.set(option.id, root);
+    }
+  }
+  return of;
+}
+
+/**
+ * Conditional decisions that apply under any of the given choices: the cards fanned out of their
+ * deck. Everything else behind a front card stays tucked away.
+ */
+export function revealedDecisions(
+  index: GraphIndex,
+  ...choices: (Readonly<Record<string, string>> | null | undefined)[]
+): Set<string> {
+  const revealed = new Set<string>();
+  for (const decisionId of index.sequence) {
+    if (!index.parentOf.has(decisionId)) continue;
+    if (choices.some((c) => c && isDecisionActive(index, decisionId, c))) revealed.add(decisionId);
+  }
+  return revealed;
+}
+
+/**
+ * ELK sees one node per column, sized to its front card. Edges leaving a deck card are given to
+ * ELK from a single port at the bottom of the front card, so columns still layer in flow order;
+ * those routes are discarded because the deck is arranged later.
+ */
 export function buildElkGraph(index: GraphIndex): { graph: ElkNode; edges: FlowEdge[] } {
   const edges = drawnEdges(index);
+  const column = columnOf(index);
   const children: ElkNode[] = [
     {
       id: FEATURE_NODE_ID,
@@ -126,23 +242,28 @@ export function buildElkGraph(index: GraphIndex): { graph: ElkNode; edges: FlowE
       ],
     },
   ];
-  for (const decisionId of index.sequence) {
-    const decision = index.decisions.get(decisionId) as Decision;
+  for (const stack of decisionColumns(index)) {
+    const front = index.decisions.get(stack[0] as string) as Decision;
+    const height = groupHeight(front);
+    const ports: ElkPort[] = [
+      { id: inPort(front.id), x: 0, y: GROUP.portY, width: 0, height: 0 },
+      ...front.options.map((option, i) => ({
+        id: outPort(option.id),
+        x: GROUP_WIDTH,
+        y: optionOffset(front, i) + OPTION_SIZE.height / 2,
+        width: 0,
+        height: 0,
+      })),
+    ];
+    if (stack.length > 1) {
+      ports.push({ id: deckPort(front.id), x: GROUP_WIDTH, y: height, width: 0, height: 0 });
+    }
     children.push({
-      id: decisionId,
+      id: front.id,
       width: GROUP_WIDTH,
-      height: groupHeight(decision),
+      height,
       layoutOptions: { 'elk.portConstraints': 'FIXED_POS' },
-      ports: [
-        { id: inPort(decisionId), x: 0, y: GROUP.portY, width: 0, height: 0 },
-        ...decision.options.map((option, i) => ({
-          id: outPort(option.id),
-          x: GROUP_WIDTH,
-          y: optionOffset(decision, i) + OPTION_SIZE.height / 2,
-          width: 0,
-          height: 0,
-        })),
-      ],
+      ports,
     });
   }
   children.push({
@@ -152,16 +273,27 @@ export function buildElkGraph(index: GraphIndex): { graph: ElkNode; edges: FlowE
     ports: [{ id: inPort(END_NODE_ID), x: 0, y: END_SIZE.height / 2, width: 0, height: 0 }],
   });
 
-  const elkEdges: ElkExtendedEdge[] = edges.map((edge) => ({
-    id: edge.id,
-    sources: [outPort(edge.source)],
-    targets: [inPort(edge.target)],
-  }));
-  return { graph: { id: 'root', layoutOptions: LAYOUT_OPTIONS, children, edges: elkEdges }, edges };
+  const elkEdges = new Map<string, ElkExtendedEdge>();
+  for (const edge of edges) {
+    const from = edge.source === FEATURE_NODE_ID ? FEATURE_NODE_ID : column.get(edge.source);
+    const to = edge.target === END_NODE_ID ? END_NODE_ID : column.get(edge.target);
+    if (from === undefined || to === undefined || from === to) continue;
+    const fromFront = from === FEATURE_NODE_ID || index.decisionOf.get(edge.source) === from;
+    const id = fromFront ? edge.id : `deck:${from}->${edge.target}`;
+    elkEdges.set(id, {
+      id,
+      sources: [fromFront ? outPort(edge.source) : deckPort(from)],
+      targets: [inPort(edge.target)],
+    });
+  }
+  return {
+    graph: { id: 'root', layoutOptions: LAYOUT_OPTIONS, children, edges: [...elkEdges.values()] },
+    edges,
+  };
 }
 
-export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[]): LayoutResult {
-  const boxes = new Map<string, { x: number; y: number; width: number; height: number }>();
+export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[]): BaseLayout {
+  const boxes = new Map<string, Box>();
   for (const child of laidOut.children ?? []) {
     boxes.set(child.id, {
       x: child.x ?? 0,
@@ -170,47 +302,321 @@ export function readLayout(index: GraphIndex, laidOut: ElkNode, edges: FlowEdge[
       height: child.height ?? 0,
     });
   }
+  const columns: Record<string, Point> = {};
+  for (const [root] of decisionColumns(index)) {
+    const box = boxes.get(root as string);
+    if (box) columns[root as string] = { x: box.x, y: box.y };
+  }
+  const routes: Record<string, Point[]> = {};
+  for (const edge of laidOut.edges ?? []) {
+    const section = edge.sections?.[0];
+    if (section && !edge.id.startsWith('deck:')) {
+      routes[edge.id] = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
+    }
+  }
+  return {
+    columns,
+    feature: boxes.get(FEATURE_NODE_ID) ?? null,
+    end: boxes.get(END_NODE_ID) ?? null,
+    routes,
+    edges,
+  };
+}
+
+/** Where incoming edges meet a node: the port at the top left of a card. */
+function portOf(node: LayoutNode): Point {
+  if (node.kind === 'end') return { x: node.x, y: node.y + node.height / 2 };
+  return { x: node.x, y: node.y + GROUP.portY * (node.scale ?? 1) };
+}
+
+/** How much a card fanned `step` places back is drawn at: further back is smaller. */
+export function fanScale(step: number): number {
+  return DECK.perspective / (DECK.perspective + DECK.fanDepth * step);
+}
+
+/**
+ * Where a point of a fanned card lands on screen. The card is turned about the vertical line through
+ * `tilt.origin` and seen in perspective from in front of that line, so its far side grows or shrinks
+ * a little; the canvas draws it with the same transform, so edges meet the card where it is drawn.
+ */
+export function project(tilt: Tilt | undefined, point: Point): Point {
+  if (!tilt) return point;
+  const angle = (DECK.tilt * Math.PI) / 180;
+  const dx = point.x - tilt.origin.x;
+  const z = -dx * Math.sin(angle);
+  const k = DECK.perspective / (DECK.perspective - z);
+  return {
+    x: tilt.origin.x + dx * Math.cos(angle) * k,
+    y: tilt.origin.y + (point.y - tilt.origin.y) * k,
+  };
+}
+
+/** The on-screen right edge of a card, at its widest. */
+function rightEdge(card: LayoutNode): number {
+  return Math.max(
+    project(card.tilt, { x: card.x + card.width, y: card.y }).x,
+    project(card.tilt, { x: card.x + card.width, y: card.y + card.height }).x,
+  );
+}
+
+/** The on-screen bottom of a card, at its lowest. */
+function bottomEdge(card: LayoutNode): number {
+  return Math.max(
+    project(card.tilt, { x: card.x, y: card.y + card.height }).y,
+    project(card.tilt, { x: card.x + card.width, y: card.y + card.height }).y,
+  );
+}
+
+/** Where an edge leaves an option card: the middle of its right side, as drawn. */
+function exitOf(node: LayoutNode): Point {
+  return project(node.tilt, { x: node.x + node.width, y: node.y + node.height / 2 });
+}
+
+interface Deck {
+  root: string;
+  front: LayoutNode;
+  /** Revealed cards, fanned out to the back right in flow order. */
+  fan: LayoutNode[];
+  /** Decisions tucked behind the front card. */
+  tucked: string[];
+  /** x of each lane in the gap between the front card and the fan, by target. */
+  lanes: Map<string, number>;
+  /** x of the lane that carries edges from the front card past the fan to the next column. */
+  exit: number;
+}
+
+/**
+ * Place every card for one set of revealed decisions. Each column's front card sits where ELK put
+ * it. Its revealed Only-if cards fan out to the back right, each a step further back: smaller,
+ * higher, and turned a little toward the front card. The rest stay tucked behind the front card
+ * with only their rims showing at its top right. Columns after a fan move right to make room.
+ */
+export function arrangeLayout(
+  index: GraphIndex,
+  base: BaseLayout,
+  revealed: ReadonlySet<string>,
+): LayoutResult {
+  const column = columnOf(index);
   const nodes: LayoutNode[] = [];
-  const feature = boxes.get(FEATURE_NODE_ID);
-  if (feature) nodes.push({ id: FEATURE_NODE_ID, kind: 'feature', ...feature });
-  for (const decisionId of index.sequence) {
-    const decision = index.decisions.get(decisionId) as Decision;
-    const group = boxes.get(decisionId);
-    if (!group) continue;
-    nodes.push({ id: decisionId, kind: 'decision', ...group });
+  const decks: Deck[] = [];
+  /** How far each column (and the end card) moved right for the fans before it. */
+  const shift = new Map<string, number>();
+  let offset = 0;
+  if (base.feature) nodes.push({ id: FEATURE_NODE_ID, kind: 'feature', ...base.feature });
+
+  const pushOptions = (decision: Decision, card: LayoutNode) => {
+    const scale = card.scale ?? 1;
     decision.options.forEach((option, i) => {
       nodes.push({
         id: option.id,
         kind: 'option',
-        decisionId,
-        x: group.x + GROUP.insetLeft,
-        y: group.y + optionOffset(decision, i),
-        ...OPTION_SIZE,
+        decisionId: decision.id,
+        x: card.x + GROUP.insetLeft * scale,
+        y: card.y + optionOffset(decision, i) * scale,
+        width: OPTION_SIZE.width * scale,
+        height: OPTION_SIZE.height * scale,
+        ...(card.scale === undefined
+          ? {}
+          : { scale, depth: card.depth, tilt: card.tilt, from: card.from }),
       });
     });
+  };
+
+  for (const stack of decisionColumns(index)) {
+    const root = stack[0] as string;
+    const origin = base.columns[root];
+    if (!origin) continue;
+    shift.set(root, offset);
+    const frontDecision = index.decisions.get(root) as Decision;
+    const front: LayoutNode = {
+      id: root,
+      kind: 'decision',
+      x: origin.x + offset,
+      y: origin.y,
+      width: GROUP_WIDTH,
+      height: groupHeight(frontDecision),
+    };
+    const shown = stack.slice(1).filter((id) => revealed.has(id));
+    const tucked = stack.slice(1).filter((id) => !revealed.has(id));
+    if (tucked.length > 0) front.tucked = tucked;
+    if (stack.length > 1) front.deck = true;
+    nodes.push(front);
+    pushOptions(frontDecision, front);
+
+    // Lanes between the front card and the fan: innermost for tucked cards, then one per revealed
+    // card with the highest port innermost, then the exit lane, so no two routes cross.
+    const peek = DECK.peek * Math.min(tucked.length, DECK.maxPeek);
+    let laneX = front.x + front.width + peek + LANE.first;
+    const lanes = new Map<string, number>();
+    for (const id of tucked) lanes.set(id, laneX);
+    if (tucked.length > 0) laneX += LANE.step;
+    for (const id of [...shown].reverse()) {
+      lanes.set(id, laneX);
+      laneX += LANE.step;
+    }
+    const exit = laneX;
+    let left = exit + LANE.step + DECK.fanGap;
+
+    const fan: LayoutNode[] = [];
+    shown.forEach((decisionId, i) => {
+      const step = i + 1;
+      const decision = index.decisions.get(decisionId) as Decision;
+      const scale = fanScale(step);
+      const height = groupHeight(decision) * scale;
+      const x = left;
+      const y = front.y - DECK.rise * step;
+      const card: LayoutNode = {
+        id: decisionId,
+        kind: 'decision',
+        x,
+        y,
+        width: GROUP_WIDTH * scale,
+        height,
+        scale,
+        depth: step,
+        tilt: { origin: { x, y: y + height / 2 } },
+        // Where it slides out from: tucked behind the front card's top right.
+        from: { x: front.x + front.width - GROUP_WIDTH * scale - x, y: front.y - y },
+      };
+      fan.push(card);
+      nodes.push(card);
+      pushOptions(decision, card);
+      // Room for this card's two lanes: one up into the cards behind, one down past them.
+      left = rightEdge(card) + LANE.step * 3 + DECK.fanGap;
+    });
+    decks.push({ root, front, fan, tucked, lanes, exit });
+    const last = fan.at(-1);
+    if (last) offset += rightEdge(last) + DECK.fanGap - (front.x + front.width);
   }
-  const end = boxes.get(END_NODE_ID);
-  if (end) nodes.push({ id: END_NODE_ID, kind: 'end', ...end });
+  if (base.end) nodes.push({ id: END_NODE_ID, kind: 'end', ...base.end, x: base.end.x + offset });
+  shift.set(END_NODE_ID, offset);
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const routes = new Map<string, Point[]>();
-  for (const edge of laidOut.edges ?? []) {
-    const section = edge.sections?.[0];
-    if (section) {
-      routes.set(edge.id, [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
+  const deckOf = new Map(decks.map((deck) => [deck.root, deck]));
+  const edges: LayoutEdge[] = [];
+  for (const edge of base.edges) {
+    const source = byId.get(edge.source);
+    if (!source) continue;
+    const from = column.get(edge.source);
+    const deck = from === undefined ? undefined : deckOf.get(from);
+    const start = exitOf(source);
+    if (deck && column.get(edge.target) === from) {
+      const routed = deckRoute(deck, edge, start, byId);
+      if (routed) edges.push(routed);
+      continue;
+    }
+    const target = byId.get(edge.target);
+    if (!target) continue;
+    const end = portOf(target);
+    const fanned = deck?.fan.find((card) => card.id === index.decisionOf.get(edge.source));
+    const past = deck ? deck.fan.filter((card) => !fanned || card.depth! > fanned.depth!) : [];
+    if (deck && past.length > 0) {
+      // Run below the fan cards further back, so the edge is never hidden behind one of them.
+      const lane = fanned ? rightEdge(fanned) + LANE.step * 2 : deck.exit;
+      const below = Math.max(start.y, ...past.map(bottomEdge)) + LANE.first;
+      const clear = rightEdge(past.at(-1)!) + LANE.first;
+      const points = [
+        start,
+        { x: lane, y: start.y },
+        { x: lane, y: below },
+        { x: clear, y: below },
+      ];
+      edges.push({
+        ...edge,
+        points: [...points, end],
+        d: `${roundedPath(points, LANE.radius)} ${curveTo(points.at(-1)!, end)}`,
+      });
+      continue;
+    }
+    const route = base.routes[edge.id];
+    const dx = shift.get(from ?? '') ?? 0;
+    const sameShift = dx === (shift.get(column.get(edge.target) ?? END_NODE_ID) ?? 0);
+    if (route && route.length > 0 && !fanned && sameShift) {
+      const points = route.map((p) => ({ x: p.x + dx, y: p.y }));
+      // Edges leave from the option card itself, not from the group border beside it.
+      const lead = source.kind === 'option' ? { x: start.x, y: points[0]!.y } : undefined;
+      edges.push({ ...edge, points, d: splinePath(points, lead) });
+    } else {
+      const points = [start, end];
+      edges.push({ ...edge, points, d: splinePath(points) });
     }
   }
-  const layoutEdges: LayoutEdge[] = edges.map((edge) => {
-    const points = routes.get(edge.id) ?? [];
-    const source = byId.get(edge.source);
-    // Edges leave from the option card itself, not from the group border beside it.
-    const lead =
-      source?.kind === 'option' && points[0]
-        ? { x: source.x + source.width, y: points[0].y }
-        : undefined;
-    return { ...edge, points, d: splinePath(points, lead) };
-  });
-  return { nodes, edges: layoutEdges, width: laidOut.width ?? 0, height: laidOut.height ?? 0 };
+
+  let minY = 0;
+  let right = 0;
+  let bottom = 0;
+  for (const node of nodes) {
+    right = Math.max(right, rightEdge(node));
+    bottom = Math.max(bottom, bottomEdge(node));
+    minY = Math.min(minY, node.y - DECK.peek * Math.min(node.tucked?.length ?? 0, DECK.maxPeek));
+  }
+  return { nodes, edges, width: right + PADDING, height: bottom + PADDING - Math.min(0, minY) };
+}
+
+/**
+ * An edge inside a deck. From the front card or a fan card it runs out to a lane on its right, then
+ * along to the target: into a revealed card's port from the left, passing above the fan cards in
+ * front of it, or back into the rim of a tucked card. Only Only-if edges into tucked cards are drawn:
+ * they show which options would reveal something.
+ */
+function deckRoute(
+  deck: Deck,
+  edge: FlowEdge,
+  start: Point,
+  byId: Map<string, LayoutNode>,
+): LayoutEdge | undefined {
+  const target = byId.get(edge.target);
+  const source = byId.get(edge.source);
+  const fromFan = deck.fan.find((card) => card.id === source?.decisionId);
+  if (!target) {
+    const rim = deck.tucked.indexOf(edge.target);
+    if (!edge.unlocks || rim === -1 || fromFan) return undefined;
+    const depth = Math.min(rim + 1, DECK.maxPeek);
+    const lane = deck.lanes.get(edge.target) as number;
+    const end = {
+      x: deck.front.x + deck.front.width + DECK.peek * depth,
+      y: deck.front.y + DECK.rimY + LANE.step * Math.min(rim, DECK.maxPeek - 1),
+    };
+    const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
+    return { ...edge, points, d: roundedPath(points, LANE.radius), tucked: deck.front.id };
+  }
+  const end = portOf(target);
+  const lane = fromFan ? rightEdge(fromFan) + LANE.step : (deck.lanes.get(edge.target) as number);
+  const points = [start, { x: lane, y: start.y }, { x: lane, y: end.y }, end];
+  return { ...edge, points, d: roundedPath(points, LANE.radius) };
+}
+
+/** A smooth curve on to `end`, leaving and arriving horizontally. */
+function curveTo(from: Point, end: Point): string {
+  const mid = (from.x + end.x) / 2;
+  return `C ${mid} ${from.y} ${mid} ${end.y} ${end.x} ${end.y}`;
+}
+
+/** SVG path data for an orthogonal route, with each corner rounded by a short curve. */
+export function roundedPath(points: readonly Point[], radius: number): string {
+  const first = points[0];
+  if (!first) return '';
+  let d = `M ${first.x} ${first.y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [prev, corner, next] = [points[i - 1], points[i], points[i + 1]] as [Point, Point, Point];
+    const r = Math.min(
+      radius,
+      Math.hypot(corner.x - prev.x, corner.y - prev.y) / 2,
+      Math.hypot(next.x - corner.x, next.y - corner.y) / 2,
+    );
+    const toward = (from: Point, to: Point) => {
+      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+      return {
+        x: from.x + ((to.x - from.x) / length) * r,
+        y: from.y + ((to.y - from.y) / length) * r,
+      };
+    };
+    const a = toward(corner, prev);
+    const b = toward(corner, next);
+    d += ` L ${a.x} ${a.y} C ${corner.x} ${corner.y} ${corner.x} ${corner.y} ${b.x} ${b.y}`;
+  }
+  const last = points[points.length - 1] as Point;
+  return `${d} L ${last.x} ${last.y}`;
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   type ForkGraph,
   type RankedUniverse,
 } from '@forkmap/core';
-import { buildElkGraph, readLayout, type LayoutResult } from './layout.js';
+import { buildElkGraph, readLayout, type BaseLayout } from './layout.js';
 
 /** How many contenders the viewer keeps; the rail only ever shows the top of the list. */
 const KEEP_CONTENDERS = 60;
@@ -26,7 +26,7 @@ export interface RankingSummary {
 }
 
 export interface Analysis {
-  layout: LayoutResult;
+  layout: BaseLayout;
   ranking: RankingSummary;
 }
 

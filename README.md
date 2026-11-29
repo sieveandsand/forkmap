@@ -28,18 +28,18 @@ tradeoffs, evidence, and constraints into view.
 
 ## At a glance
 
-| You see                  | It means                                                                                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Decision**             | A question that shapes the implementation, such as which radio or storage model to use.                                                                                      |
-| **Option**               | One answer, with its tradeoffs, evidence, constraints, and production concerns.                                                                                              |
-| **Universe**             | A complete path: one option for every decision that applies. Consistent universes satisfy the graph's constraints.                                                           |
-| **Contender**            | A universe no other ranked universe matches or beats on every priority while improving at least one.                                                                         |
-| **Dominance**            | Another option in the same decision matches or beats this one's scores on every priority and improves at least one. This compares scores, not compatibility with every path. |
-| **L0 → L3**              | How well an option is known: sketch → grounded against the repo → spiked with measured evidence → built.                                                                     |
-| **Budget**               | A hard limit on one decision's option measurement. Known violations are pruned; estimates or missing measurements stay unverified.                                           |
-| **Conditional decision** | A question that only applies after selecting an option that unlocks it, connected with a dashed line.                                                                        |
-| **Path summary**         | The live digest at the end of the graph: what this path chooses, gains, costs, and leaves unresolved.                                                                        |
-| **`+` / approximate**    | `+` marks a lower-bound universe count. Approximate means the ranking search ran out of work budget; neither label measures engineering confidence.                          |
+| You see                  | It means                                                                                                                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Decision**             | A question that shapes the implementation, such as which radio or storage model to use.                                                                                          |
+| **Option**               | One answer, with its tradeoffs, evidence, constraints, and production concerns.                                                                                                  |
+| **Universe**             | A complete path: one option for every decision that applies. Consistent universes satisfy the graph's constraints.                                                               |
+| **Contender**            | A universe no other ranked universe matches or beats on every priority while improving at least one.                                                                             |
+| **Dominance**            | Another option in the same decision matches or beats this one's scores on every priority and improves at least one. This compares scores, not compatibility with every path.     |
+| **L0 → L3**              | How well an option is known: sketch → grounded against the repo → spiked with measured evidence → built.                                                                         |
+| **Budget**               | A hard limit on one decision's option measurement. Known violations are pruned; estimates or missing measurements stay unverified.                                               |
+| **Conditional decision** | An **Only if** question that applies after selecting an option that unlocks it. It stacks behind that decision and fans out behind it, linked by a dashed line, once it applies. |
+| **Path summary**         | The live digest at the end of the graph: what this path chooses, gains, costs, and leaves unresolved.                                                                            |
+| **`+` / approximate**    | `+` marks a lower-bound universe count. Approximate means the ranking search ran out of work budget; neither label measures engineering confidence.                              |
 
 ## Requirements
 

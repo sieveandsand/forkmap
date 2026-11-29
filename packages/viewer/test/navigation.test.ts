@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { decision, graph } from '../../core/test/helpers';
-import { DecisionNode } from '../src/components/nodes/nodes';
+import { DecisionNode, type CardData } from '../src/components/nodes/nodes';
 import {
   isNavigationKey,
   navigationStart,
@@ -26,7 +26,7 @@ vi.mock('../src/state/store', async (importOriginal) => {
   };
 });
 
-// Flow order: a, then b (conditional on a1, so it sits right after a), then c.
+// Flow order: a, then b (conditional on a1, so it sits in a's deck), then c.
 const index = indexGraph(
   graph([
     decision('a', ['a1', 'a2', 'a3']),
@@ -34,26 +34,27 @@ const index = indexGraph(
     decision('b', ['b1'], ['a1']),
   ]),
 );
+const tucked = () => false;
 const move = (id: string, ...keys: NavigationKey[]) =>
   keys.reduce<string | undefined>((at, key) => (at ? navigationTarget(index, at, key) : at), id);
 
 describe('horizontal movement', () => {
-  it('steps across decisions in flow order, from the feature to the path summary', () => {
+  it('steps across columns in flow order, from the feature to the path summary', () => {
     expect(index.sequence).toEqual(['a', 'b', 'c']);
     const visited = [FEATURE_NODE_ID];
     for (let at = navigationTarget(index, FEATURE_NODE_ID, 'ArrowRight'); at;) {
       visited.push(at);
       at = navigationTarget(index, at, 'ArrowRight');
     }
-    expect(visited).toEqual([FEATURE_NODE_ID, 'a', 'b', 'c', END_NODE_ID]);
-    expect(move(END_NODE_ID, 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft')).toBe(
-      FEATURE_NODE_ID,
-    );
+    expect(visited).toEqual([FEATURE_NODE_ID, 'a', 'c', END_NODE_ID]);
+    expect(move(END_NODE_ID, 'ArrowLeft', 'ArrowLeft', 'ArrowLeft')).toBe(FEATURE_NODE_ID);
   });
 
-  it('moves from an option to the neighbouring decision, not to a sibling option', () => {
-    expect(navigationTarget(index, 'a3', 'ArrowRight')).toBe('b');
-    expect(navigationTarget(index, 'c2', 'ArrowLeft')).toBe('b');
+  it("moves from any card in a column to the neighbouring column's front card", () => {
+    expect(navigationTarget(index, 'a3', 'ArrowRight')).toBe('c');
+    expect(navigationTarget(index, 'b1', 'ArrowRight')).toBe('c');
+    expect(navigationTarget(index, 'b', 'ArrowLeft')).toBe(FEATURE_NODE_ID);
+    expect(navigationTarget(index, 'c2', 'ArrowLeft')).toBe('a');
     expect(navigationTarget(index, 'c2', 'ArrowRight')).toBe(END_NODE_ID);
     expect(navigationTarget(index, 'a1', 'ArrowLeft')).toBe(FEATURE_NODE_ID);
   });
@@ -73,12 +74,24 @@ describe('vertical movement', () => {
 
   it('returns to the decision header from the first option', () => {
     expect(navigationTarget(index, 'a1', 'ArrowUp')).toBe('a');
+    expect(navigationTarget(index, 'b1', 'ArrowUp')).toBe('b');
   });
 
-  it('stays inside the decision at its edges', () => {
+  it('continues into an Only-if card fanned out of the deck, and back', () => {
+    expect(move('a3', 'ArrowDown')).toBe('b');
+    expect(move('a3', 'ArrowDown', 'ArrowDown')).toBe('b1');
+    expect(move('b', 'ArrowUp')).toBe('a3');
+  });
+
+  it('skips Only-if cards still tucked behind', () => {
+    expect(navigationTarget(index, 'a3', 'ArrowDown', tucked)).toBeUndefined();
+    expect(navigationTarget(index, 'a1', 'ArrowDown', tucked)).toBe('a2');
+  });
+
+  it('stays inside the column at its edges', () => {
     expect(navigationTarget(index, 'a', 'ArrowUp')).toBeUndefined();
-    expect(navigationTarget(index, 'a3', 'ArrowDown')).toBeUndefined();
     expect(navigationTarget(index, 'b1', 'ArrowDown')).toBeUndefined();
+    expect(navigationTarget(index, 'c2', 'ArrowDown')).toBeUndefined();
   });
 
   it('does nothing on the feature and path summary, which have no options', () => {
@@ -100,15 +113,18 @@ it('starts on the selected node, else the first decision', () => {
   expect(navigationStart(index, END_NODE_ID)).toBe(END_NODE_ID);
   expect(navigationStart(index, null)).toBe('a');
   expect(navigationStart(index, 'gone')).toBe('a');
+  expect(navigationStart(index, 'b1')).toBe('b1');
+  // A selection tucked behind its deck cannot take focus.
+  expect(navigationStart(index, 'b1', tucked)).toBe('a');
 });
 
 describe('focus indication', () => {
-  const render = (component: typeof DecisionNode, id: string) =>
+  const render = (component: typeof DecisionNode, id: string, data: CardData = {}) =>
     renderToStaticMarkup(
       createElement(
         ReactFlowProvider,
         null,
-        createElement(component, { id } as Parameters<typeof DecisionNode>[0]),
+        createElement(component, { id, data } as Parameters<typeof DecisionNode>[0]),
       ),
     );
 
@@ -123,5 +139,27 @@ describe('focus indication', () => {
     expect(render(DecisionNode, 'a')).not.toContain('is-current');
     useViewer.setState({ focused: null });
     expect(render(DecisionNode, 'a')).not.toContain('is-current');
+  });
+
+  it('draws the rims of Only-if cards tucked behind, and fanned cards turned in perspective', () => {
+    useViewer.setState({ index, focused: null });
+    const front = render(DecisionNode, 'a', { deck: true, tucked: ['b'] });
+    expect(front.match(/fm-deck-edge/g)).toHaveLength(1);
+    expect(front).toContain('has-deck');
+    expect(front).toContain('Behind this card: Decision b (only if Option a1)');
+    expect(front).toContain('1 Only-if decision tucked behind.');
+    const fanned = render(DecisionNode, 'b', {
+      scale: 0.9,
+      depth: 1,
+      origin: { x: 0, y: 60 },
+      from: { x: -300, y: 52 },
+    });
+    expect(fanned).toContain('class="fm-fan"');
+    expect(fanned).toContain('perspective(1300px) rotateY(-9deg)');
+    expect(fanned).toContain('transform-origin:0px 60px');
+    expect(fanned).toContain('is-behind');
+    expect(fanned).toContain('aria-label="Only if Option a1: Decision b.');
+    expect(render(DecisionNode, 'a')).not.toContain('fm-deck');
+    expect(render(DecisionNode, 'a')).not.toContain('fm-fan');
   });
 });

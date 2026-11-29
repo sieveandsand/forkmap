@@ -1,10 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseGraphJson, type Decision, type ForkGraph } from '@forkmap/core';
+import { indexGraph, parseGraphJson, type Decision, type ForkGraph } from '@forkmap/core';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { describe, expect, it } from 'vitest';
 import { analyzeGraph } from '../src/model/analysis';
-import { GROUP_WIDTH, type LayoutNode } from '../src/model/layout';
+import {
+  arrangeLayout,
+  DECK,
+  decisionColumns,
+  fanScale,
+  GROUP,
+  GROUP_WIDTH,
+  project,
+  revealedDecisions,
+  type LayoutNode,
+} from '../src/model/layout';
 
 const examples = join(import.meta.dirname, '..', '..', '..', 'examples');
 const elk = new ELK();
@@ -69,46 +79,172 @@ function overlaps(a: LayoutNode, b: LayoutNode): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+async function arranged(graph: ForkGraph, reveal: 'all' | 'none' | Record<string, string>) {
+  const index = indexGraph(graph);
+  const { layout: base } = await analyzeGraph(graph, elk);
+  const conditional = index.sequence.filter((id) => index.parentOf.has(id));
+  const revealed =
+    reveal === 'all'
+      ? new Set(conditional)
+      : reveal === 'none'
+        ? new Set<string>()
+        : revealedDecisions(index, reveal);
+  const layout = arrangeLayout(index, base, revealed);
+  return { index, layout, byId: new Map(layout.nodes.map((n) => [n.id, n])) };
+}
+
 describe.each(['caiman-growing-boards.forkmap.json', 's32k344-keyless-entry.forkmap.json'])(
   'layout of %s',
   (file) => {
-    it('places every node, keeps options inside their decision, and never overlaps columns', async () => {
+    it('places every card when every deck is fanned out, without overlaps', async () => {
       const graph = load(file);
-      const { layout } = await analyzeGraph(graph, elk);
+      const { layout, byId } = await arranged(graph, 'all');
       const optionCount = graph.decisions.reduce((n, d) => n + d.options.length, 0);
       expect(layout.nodes).toHaveLength(graph.decisions.length + optionCount + 2);
-      const byId = new Map(layout.nodes.map((n) => [n.id, n]));
       for (const node of layout.nodes.filter((n) => n.kind === 'option')) {
-        const group = byId.get(node.decisionId ?? '');
-        expect(group?.width).toBe(GROUP_WIDTH);
-        expect(node.x).toBeGreaterThanOrEqual(group!.x);
-        expect(node.y + node.height).toBeLessThanOrEqual(group!.y + group!.height);
+        const group = byId.get(node.decisionId ?? '')!;
+        expect(group.width).toBeCloseTo(GROUP_WIDTH * (group.scale ?? 1));
+        expect(node.scale).toBe(group.scale);
+        expect(node.x).toBeGreaterThanOrEqual(group.x);
+        expect(node.x + node.width).toBeLessThanOrEqual(group.x + group.width);
+        expect(node.y + node.height).toBeLessThanOrEqual(group.y + group.height);
       }
-      const columns = layout.nodes.filter((n) => n.kind !== 'option');
-      for (let i = 0; i < columns.length; i++) {
-        for (let j = i + 1; j < columns.length; j++) {
-          expect(overlaps(columns[i]!, columns[j]!), `${columns[i]!.id} / ${columns[j]!.id}`).toBe(
-            false,
-          );
+      const cards = layout.nodes.filter((n) => n.kind !== 'option');
+      for (let i = 0; i < cards.length; i++) {
+        for (let j = i + 1; j < cards.length; j++) {
+          expect(overlaps(cards[i]!, cards[j]!), `${cards[i]!.id} / ${cards[j]!.id}`).toBe(false);
         }
       }
+      expect(layout.nodes.every((n) => n.x + n.width <= layout.width)).toBe(true);
+      expect(layout.nodes.every((n) => n.y + n.height <= layout.height)).toBe(true);
     });
 
-    it('routes every edge from the source card to the target column', async () => {
-      const { layout } = await analyzeGraph(load(file), elk);
-      const byId = new Map(layout.nodes.map((n) => [n.id, n]));
-      for (const edge of layout.edges) {
-        expect(edge.points.length).toBeGreaterThanOrEqual(2);
-        const source = byId.get(edge.source)!;
-        const target = byId.get(edge.target)!;
-        const [startX] = edge.d.slice(2).split(' ').map(Number);
-        expect(startX).toBeCloseTo(source.x + source.width, 0);
-        expect(edge.points[edge.points.length - 1]!.x).toBeCloseTo(target.x, 0);
-        expect(edge.d).toMatch(/ C /);
+    it('routes every edge from the source card to the target card', async () => {
+      for (const reveal of ['all', 'none'] as const) {
+        const { layout, byId } = await arranged(load(file), reveal);
+        for (const edge of layout.edges) {
+          expect(edge.points.length).toBeGreaterThanOrEqual(2);
+          const source = byId.get(edge.source)!;
+          const [startX] = edge.d.slice(2).split(' ').map(Number);
+          const exit = project(source.tilt, {
+            x: source.x + source.width,
+            y: source.y + source.height / 2,
+          });
+          expect(startX).toBeCloseTo(exit.x, 0);
+          const end = edge.points[edge.points.length - 1]!;
+          if (edge.tucked) {
+            const holder = byId.get(edge.tucked)!;
+            expect(edge.unlocks).toBe(true);
+            expect(holder.tucked).toContain(edge.target);
+            // Into a rim showing beyond the front card's right edge.
+            expect(end.x).toBeGreaterThan(holder.x + holder.width);
+            expect(end.x).toBeLessThanOrEqual(holder.x + holder.width + DECK.peek * DECK.maxPeek);
+          } else {
+            const target = byId.get(edge.target)!;
+            expect(end.x).toBeCloseTo(target.x, 0);
+          }
+          expect(edge.d).toMatch(/ C /);
+        }
       }
     });
   },
 );
+
+describe('Only-if decks', () => {
+  const s32k = () => load('s32k344-keyless-entry.forkmap.json');
+
+  it('keeps each column to one top-level decision, with its Only-if decisions behind it', () => {
+    const index = indexGraph(s32k());
+    expect(decisionColumns(index)[0]).toEqual(['access', 'lf-policy', 'anchor-topology']);
+    expect(decisionColumns(index).every((column) => !index.parentOf.has(column[0]!))).toBe(true);
+  });
+
+  it('tucks every Only-if card behind its front card until an unlocking option is picked', async () => {
+    const { layout, byId } = await arranged(s32k(), 'none');
+    expect(byId.has('lf-policy')).toBe(false);
+    expect(byId.has('lf-confirm')).toBe(false);
+    expect(byId.get('access')!.tucked).toEqual(['lf-policy', 'anchor-topology']);
+    expect(byId.get('access')!.deck).toBe(true);
+    // The dashed unlock edges still show which options would reveal something.
+    const tucked = layout.edges.filter((edge) => edge.tucked === 'access');
+    expect(tucked.map((edge) => edge.id).sort()).toEqual([
+      'access-digital->anchor-topology',
+      'access-hybrid->lf-policy',
+      'access-lf->lf-policy',
+    ]);
+  });
+
+  it('pushes a picked Only-if card back and fans it out to the back right', async () => {
+    const { layout, byId } = await arranged(s32k(), { access: 'access-digital' });
+    const access = byId.get('access')!;
+    const anchor = byId.get('anchor-topology')!;
+    expect(access.scale).toBeUndefined();
+    expect(anchor.scale).toBe(fanScale(1));
+    expect(anchor.scale).toBeLessThan(1);
+    expect(anchor.depth).toBe(1);
+    expect(anchor.x).toBeGreaterThan(access.x + access.width);
+    expect(anchor.y).toBeLessThan(access.y);
+    // Its options are on the same turned plane, at the same depth.
+    const central = byId.get('anchors-central')!;
+    expect(central.scale).toBe(anchor.scale);
+    expect(central.tilt).toEqual(anchor.tilt);
+    expect(access.tucked).toEqual(['lf-policy']);
+    // The picked option's dashed edge runs into the fanned card's port.
+    const unlock = layout.edges.find((edge) => edge.id === 'access-digital->anchor-topology')!;
+    expect(unlock.unlocks).toBe(true);
+    expect(unlock.tucked).toBeUndefined();
+    expect(unlock.points.at(-1)).toEqual({
+      x: anchor.x,
+      y: anchor.y + GROUP.portY * anchor.scale!,
+    });
+    // The next column moves right to make room, and edges from the fanned card reach it.
+    const relay = byId.get('relay-defense')!;
+    expect(relay.x).toBeGreaterThan(anchor.x + anchor.width);
+    const next = layout.edges.find((edge) => edge.id === 'anchors-central->relay-defense')!;
+    expect(next.points.at(-1)!.x).toBeCloseTo(relay.x);
+    // Edges out of a tucked card are not drawn.
+    expect(layout.edges.some((edge) => edge.source === 'lf-confirm')).toBe(false);
+  });
+
+  it('fans several picked cards further back, each smaller and higher, with edges clear of them', async () => {
+    const { layout, byId } = await arranged(s32k(), { access: 'access-hybrid' });
+    const lf = byId.get('lf-policy')!;
+    const anchor = byId.get('anchor-topology')!;
+    expect(byId.get('access')!.tucked).toBeUndefined();
+    expect(anchor.depth).toBe(2);
+    expect(anchor.scale).toBeLessThan(lf.scale!);
+    expect(anchor.x).toBeGreaterThan(lf.x + lf.width);
+    expect(anchor.y).toBeLessThan(lf.y);
+    const edge = (id: string) => layout.edges.find((e) => e.id === id)!;
+    // Edges into the card further back share one lane and arrive above the card in front of it.
+    expect(edge('lf-confirm->anchor-topology').points[1]!.x).toBe(
+      edge('lf-passive->anchor-topology').points[1]!.x,
+    );
+    expect(edge('lf-confirm->anchor-topology').points.at(-1)!.y).toBeLessThan(lf.y);
+    // Edges from the nearer card to the next column pass below the card further back.
+    const below = edge('lf-confirm->relay-defense').points[2]!.y;
+    expect(below).toBeGreaterThan(anchor.y + anchor.height);
+  });
+
+  it('projects a fanned card in perspective about its left edge', () => {
+    const tilt = { origin: { x: 100, y: 50 } };
+    expect(project(undefined, { x: 7, y: 9 })).toEqual({ x: 7, y: 9 });
+    expect(project(tilt, { x: 100, y: 10 })).toEqual({ x: 100, y: 10 });
+    // 200px along a card turned 9 degrees, seen from 1300px: cos 9° · 1300 / (1300 − 200 sin 9°).
+    const far = project(tilt, { x: 300, y: 50 });
+    expect(far.x).toBeCloseTo(302.41, 1);
+    expect(far.y).toBe(50);
+  });
+
+  it('reveals the Only-if decisions that apply on any given path', () => {
+    const index = indexGraph(s32k());
+    expect([...revealedDecisions(index, { access: 'access-lf' })]).toEqual(['lf-policy']);
+    expect(
+      [...revealedDecisions(index, { access: 'access-lf' }, { access: 'access-digital' })].sort(),
+    ).toEqual(['anchor-topology', 'lf-policy']);
+    expect(revealedDecisions(index, null, undefined).size).toBe(0);
+  });
+});
 
 describe('a 200-node graph without constraints', () => {
   it('lays out and ranks the exact top universes within seconds, truncating the count', async () => {
@@ -117,8 +253,10 @@ describe('a 200-node graph without constraints', () => {
     expect(nodes).toBe(200);
     const start = performance.now();
     const { layout, ranking } = await analyzeGraph(graph, elk);
+    const index = indexGraph(graph);
+    const all = arrangeLayout(index, layout, new Set(index.parentOf.keys()));
     const elapsed = performance.now() - start;
-    expect(layout.nodes).toHaveLength(nodes + 2);
+    expect(all.nodes).toHaveLength(nodes + 2);
     expect(ranking.truncated).toBe(true);
     expect(ranking.approximate).toBe(false);
     expect(ranking.top.length).toBeGreaterThan(0);

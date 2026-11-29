@@ -374,6 +374,112 @@
   color: var(--accent-text);
 }
 
+/*
+ * Only-if decisions stack behind the decision that unlocks them, like a deck. Until an option that
+ * unlocks one is picked, only its rim shows at the front card's top right. Once picked, it is pushed
+ * back and fanned out to the back right: smaller, turned in perspective (the layout places edges
+ * with the same turn), shaded, and slid out from behind the front card.
+ */
+.fm-fan {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: deck-fan-out var(--dur-deck) var(--ease-out) backwards;
+}
+
+/* Further back reads dimmer, like a card in shadow. */
+.fm-fan::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--canvas) calc(var(--fm-depth) * 9%), transparent);
+  pointer-events: none;
+}
+
+.fm-fan:has(.fm-option)::after {
+  border-radius: 10px;
+}
+
+@keyframes deck-fan-out {
+  from {
+    translate: var(--fm-from-x) var(--fm-from-y);
+    opacity: 0.2;
+  }
+}
+
+.fm-node.is-behind {
+  width: calc(100% / var(--fm-scale));
+  height: calc(100% / var(--fm-scale));
+  transform: scale(var(--fm-scale));
+  transform-origin: 0 0;
+}
+
+.fm-decision.is-behind {
+  border-color: color-mix(in srgb, var(--unlock) 60%, var(--border-2));
+  background: color-mix(in srgb, var(--surface-2) 50%, var(--canvas));
+  box-shadow: var(--deck-back-shadow);
+}
+
+.fm-decision.is-behind:hover {
+  border-color: var(--unlock);
+}
+
+.fm-decision.is-behind.on-path {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border-2));
+  box-shadow: var(--deck-back-shadow);
+}
+
+.fm-decision.is-behind.is-selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-ring),
+    var(--deck-back-shadow);
+}
+
+/* The card in front of a deck is lifted off the canvas, so the cards behind it read as behind. */
+.fm-decision.has-deck,
+.fm-decision.has-deck.on-path {
+  box-shadow: var(--deck-front-shadow);
+}
+
+.fm-deck-stack {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/*
+ * A tucked card: a card-sized sheet a step behind the front card, offset up and to the right so its
+ * top and right rims show; further back is smaller, softer and fainter.
+ */
+.fm-deck-edge {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed color-mix(in srgb, var(--unlock) calc(85% - var(--depth) * 15%), var(--border));
+  border-radius: 14px;
+  background: var(--deck-edge);
+  box-shadow: var(--deck-back-shadow);
+  transform: translate(calc(var(--depth) * 9px), calc(var(--depth) * -9px))
+    scale(calc(1 - var(--depth) * 0.025));
+  transform-origin: 100% 0;
+  filter: blur(calc(var(--depth) * 0.35px));
+  opacity: calc(1 - var(--depth) * 0.16);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fm-edge.to-tucked {
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-fan {
+    animation: none;
+  }
+}
+
 .fm-decision-title {
   display: -webkit-box;
   overflow: hidden;

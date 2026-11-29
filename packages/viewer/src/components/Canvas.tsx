@@ -20,8 +20,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { LayoutResult } from '../model/layout';
-import { isNavigationKey, navigationTarget } from '../model/navigation';
-import { activeConstraintSources, useViewer } from '../state/store';
+import { isNavigationKey, navigationTarget, type IsShown } from '../model/navigation';
+import { activeConstraintSources, arrangedLayout, useViewer } from '../state/store';
 import {
   EdgeMarkers,
   edgeTypes,
@@ -38,10 +38,24 @@ const READABLE_ZOOM = 0.8;
 let flowApi: ReactFlowInstance | null = null;
 let canvasElement: HTMLElement | null = null;
 
-/** Pan so a node is visible (centring it when `center`), keeping the current zoom. */
+/** Whether a decision's card is on screen, rather than tucked behind another in its deck. */
+export function shownCards(): IsShown {
+  const nodes = arrangedLayout(useViewer.getState())?.nodes ?? [];
+  const shown = new Set(nodes.map((node) => node.id));
+  return (decisionId) => shown.has(decisionId);
+}
+
+/**
+ * Pan so a node is visible (centring it when `center`), keeping the current zoom. A decision or
+ * option tucked behind another card reveals the card it is tucked behind instead.
+ */
 export function revealNode(id: string, options: { center?: boolean; focus?: boolean } = {}): void {
-  const layout = useViewer.getState().layout;
-  const node = layout?.nodes.find((n) => n.id === id);
+  const state = useViewer.getState();
+  const layout = arrangedLayout(state);
+  const decisionId = state.index?.decisionOf.get(id) ?? id;
+  const node =
+    layout?.nodes.find((n) => n.id === id) ??
+    layout?.nodes.find((n) => n.tucked?.includes(decisionId));
   if (!flowApi || !node || !canvasElement) return;
   const { x, y, zoom } = flowApi.getViewport();
   const rect = canvasElement.getBoundingClientRect();
@@ -62,7 +76,9 @@ export function revealNode(id: string, options: { center?: boolean; focus?: bool
     void flowApi.setCenter(cx, cy, { zoom, duration: 320 });
   }
   if (options.focus) {
-    const element = canvasElement.querySelector<HTMLElement>(`[data-fm-node="${CSS.escape(id)}"]`);
+    const element = canvasElement.querySelector<HTMLElement>(
+      `[data-fm-node="${CSS.escape(node.id)}"]`,
+    );
     element?.focus({ preventScroll: true });
   }
 }
@@ -91,7 +107,7 @@ function readableView(layout: LayoutResult, width: number, height: number) {
 
 /** Frame the graph readably: everything if it fits legibly, else the start of the flow. */
 export function frameGraph(duration = 360): void {
-  const layout = useViewer.getState().layout;
+  const layout = arrangedLayout(useViewer.getState());
   if (!flowApi || !canvasElement || !layout) return;
   const rect = canvasElement.getBoundingClientRect();
   const view = readableView(layout, rect.width, rect.height);
@@ -171,7 +187,7 @@ function constraintEnds(a: LayoutResult['nodes'][number], b: LayoutResult['nodes
 }
 
 export function Canvas() {
-  const layout = useViewer((s) => s.layout);
+  const layout = useViewer(arrangedLayout);
   const index = useViewer((s) => s.index);
   const generation = useViewer((s) => s.graphGeneration);
   const pathEdges = useViewer((s) => s.path.edges);
@@ -198,8 +214,19 @@ export function Canvas() {
         position: { x: node.x, y: node.y },
         width: node.width,
         height: node.height,
-        zIndex: node.kind === 'option' ? 1 : 0,
-        data: {},
+        // Fanned cards sit behind the front cards, so they slide out from under them.
+        zIndex: (node.depth === undefined ? 2 : 0) + (node.kind === 'option' ? 1 : 0),
+        data: {
+          scale: node.scale,
+          depth: node.depth,
+          from: node.from,
+          deck: node.deck,
+          tucked: node.tucked,
+          origin: node.tilt && {
+            x: node.tilt.origin.x - node.x,
+            y: node.tilt.origin.y - node.y,
+          },
+        },
         draggable: false,
         selectable: false,
         connectable: false,
@@ -213,9 +240,10 @@ export function Canvas() {
       (layout?.edges ?? []).map((edge) => ({
         id: edge.id,
         source: edge.source,
-        target: edge.target,
+        // An edge into a tucked card ends at the card it is tucked behind.
+        target: edge.tucked ?? edge.target,
         type: 'route',
-        data: { d: edge.d, unlocks: edge.unlocks },
+        data: { d: edge.d, unlocks: edge.unlocks, tucked: edge.tucked !== undefined },
         selectable: false,
         focusable: false,
       })),
@@ -252,17 +280,20 @@ export function Canvas() {
     return out;
   }, [layout, index, constraintSources]);
 
-  // Paint order is array order: highlighted routes go last so shared trunks show their colour.
+  // Paint order is array order: highlighted routes go last so shared trunks show their colour, and
+  // Only-if routes go above the plain ones so their dashes stay readable where they cross.
   const edges = useMemo<Edge[]>(() => {
     const rest: Edge[] = [];
+    const unlock: Edge[] = [];
     const b: Edge[] = [];
     const a: Edge[] = [];
     for (const edge of baseEdges) {
       if (pathEdges.has(edge.id)) a.push(edge);
       else if (comparing && bEdges.has(edge.id)) b.push(edge);
+      else if (edge.data?.unlocks) unlock.push(edge);
       else rest.push(edge);
     }
-    return [...rest, ...b, ...a, ...constraintEdges];
+    return [...rest, ...unlock, ...b, ...a, ...constraintEdges];
   }, [baseEdges, pathEdges, bEdges, comparing, constraintEdges]);
 
   useEffect(() => {
@@ -287,7 +318,7 @@ export function Canvas() {
     const index = useViewer.getState().index;
     if (!id || !index) return;
     event.preventDefault();
-    const next = navigationTarget(index, id, event.key);
+    const next = navigationTarget(index, id, event.key, shownCards());
     if (next) revealNode(next, { focus: true });
   }, []);
 

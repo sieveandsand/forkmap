@@ -225,8 +225,8 @@ export function SearchPalette() {
 
 const SHORTCUTS: [string[], string][] = [
   [[`${MOD_KEY}K`, '/'], 'Search decisions and options'],
-  [['←', '→'], 'Move to the previous or next decision'],
-  [['↑', '↓'], "Move between the current decision's options"],
+  [['←', '→'], 'Move to the previous or next column'],
+  [['↑', '↓'], 'Move through the current column, including fanned-out Only-if cards'],
   [['Enter'], 'Add the focused option to the universe'],
   [['Tab'], 'Focus the next node or control'],
   [['C'], 'Compare universes'],

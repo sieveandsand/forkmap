@@ -20,7 +20,14 @@ import {
   type FocusEvent,
   type KeyboardEvent,
 } from 'react';
-import { rimPoint, type Box, type LayoutNode, type LayoutResult } from '../model/layout';
+import {
+  rimPoint,
+  sidePort,
+  type Box,
+  type LayoutNode,
+  type LayoutResult,
+  type Tilt,
+} from '../model/layout';
 import { isNavigationKey, navigationTarget, type IsShown } from '../model/navigation';
 import { activeConstraintSources, arrangedLayout, useViewer } from '../state/store';
 import {
@@ -46,11 +53,6 @@ export function shownCards(): IsShown {
   return (decisionId) => shown.has(decisionId);
 }
 
-function tuckedHolder(nodes: readonly LayoutNode[], index: GraphIndex, id: string) {
-  const decision = index.decisionOf.get(id) ?? id;
-  return nodes.find((node) => node.tucked?.includes(decision));
-}
-
 /**
  * Pan so a node is visible (centring it when `center`), keeping the current zoom. A decision or
  * option tucked behind another card reveals the card it is tucked behind instead.
@@ -59,7 +61,9 @@ export function revealNode(id: string, options: { center?: boolean; focus?: bool
   const state = useViewer.getState();
   const layout = arrangedLayout(state);
   if (!layout || !state.index) return;
-  const node = layout.nodes.find((n) => n.id === id) ?? tuckedHolder(layout.nodes, state.index, id);
+  const decision = state.index.decisionOf.get(id) ?? id;
+  const node =
+    layout.nodes.find((n) => n.id === id) ?? layout.nodes.find((n) => n.tucked?.includes(decision));
   if (!flowApi || !node || !canvasElement) return;
   const { x, y, zoom } = flowApi.getViewport();
   const rect = canvasElement.getBoundingClientRect();
@@ -174,27 +178,28 @@ const PORT_GAP = 7;
 /** Where a constraint link can end: an option's card, or the rim of the card it is tucked behind. */
 interface LinkEnd extends Box {
   id: string;
+  tilt?: Tilt;
   /** A rim shows only beyond its front card's right edge, so links meet it from the right. */
   rim?: boolean;
 }
 
 /** Where a constraint link leaves its source and enters its target. */
 function constraintEnds(a: LinkEnd, b: LinkEnd) {
-  const sy = a.y + a.height / 2;
-  const ty = b.y + b.height / 2;
-  if (b.x >= a.x + a.width && !b.rim) {
-    return { sx: a.x + a.width + PORT_GAP, sy, tx: b.x - PORT_GAP, ty, side: 'facing' as const };
-  }
-  if (b.x + b.width <= a.x && !a.rim) {
-    return { sx: a.x - PORT_GAP, sy, tx: b.x + b.width + PORT_GAP, ty, side: 'facing' as const };
-  }
+  const aLeft = sidePort(a, 'left');
+  const aRight = sidePort(a, 'right');
+  const bLeft = sidePort(b, 'left');
+  const bRight = sidePort(b, 'right');
+  const enterLeft = !b.rim && aRight.x <= bLeft.x;
+  const leaveLeft = !a.rim && bRight.x <= aLeft.x;
+  const start = leaveLeft ? aLeft : aRight;
+  const end = enterLeft ? bLeft : bRight;
   return {
-    sx: a.x + a.width + PORT_GAP,
-    sy,
-    tx: b.x + b.width + PORT_GAP,
-    ty,
-    side: 'right' as const,
-  };
+    sx: start.x + (leaveLeft ? -PORT_GAP : PORT_GAP),
+    sy: start.y,
+    tx: end.x + (enterLeft ? -PORT_GAP : PORT_GAP),
+    ty: end.y,
+    side: enterLeft || leaveLeft ? 'facing' : 'right',
+  } as const;
 }
 
 /**
@@ -294,16 +299,13 @@ export function Canvas() {
   useLayoutEffect(() => {
     const active = document.activeElement;
     if (
-      !index ||
-      !layoutNodes ||
-      !(active instanceof HTMLElement) ||
-      !wrapper.current?.contains(active)
-    )
-      return;
-    const id = active.dataset.fmNode;
-    const holder = id && tuckedHolder(layoutNodes, index, id);
-    if (holder) revealNode(holder.id, { focus: true });
-  }, [index, layoutNodes]);
+      active instanceof HTMLElement &&
+      wrapper.current?.contains(active) &&
+      active.dataset.fmNode
+    ) {
+      revealNode(active.dataset.fmNode, { focus: true });
+    }
+  }, [layoutNodes]);
 
   const nodes = useMemo<Node[]>(
     () =>

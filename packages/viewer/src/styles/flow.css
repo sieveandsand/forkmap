@@ -499,7 +499,10 @@
   border-radius: 14px;
   background: var(--deck-edge);
   box-shadow: var(--deck-back-shadow);
-  transform: translate(calc(var(--depth) * 9px), calc(var(--depth) * -9px))
+  transform: translate(
+      calc(var(--depth) * var(--fm-peek)),
+      calc(-1 * var(--depth) * var(--fm-peek))
+    )
     scale(calc(1 - var(--depth) * 0.025));
   transform-origin: 100% 0;
   filter: blur(calc(var(--depth) * 0.35px));

@@ -216,8 +216,8 @@ describe('focus indication', () => {
     expect(render(DecisionNode, 'a')).not.toContain('fm-fan');
   });
 
-  const renderOption = (id: string) =>
-    renderToStaticMarkup(
+  const renderOption = (id: string) => {
+    const html = renderToStaticMarkup(
       createElement(
         ReactFlowProvider,
         null,
@@ -228,12 +228,21 @@ describe('focus indication', () => {
         ),
       ),
     );
+    const button = html.match(/<[^>]*data-fm-node="[^"]+"[^>]*>/)?.[0];
+    return {
+      text: html.replace(/<[^>]+>/g, ' '),
+      name: button?.match(/aria-label="([^"]*)"/)?.[1],
+    };
+  };
 
   it('tags an option with the Only-if decisions it unlocks', () => {
     useViewer.setState({ index, graph: index.graph, focused: null });
-    expect(renderOption('a1')).toContain('Unlocks Decision b');
-    expect(renderOption('a1')).toContain('Unlocks Decision b.');
-    expect(renderOption('a2')).not.toContain('Unlocks');
+    const eligible = renderOption('a1');
+    expect(eligible.text).toContain('Unlocks Decision b');
+    expect(eligible.name).toBe('Option a1. Candidate. Unlocks Decision b.');
+    const other = renderOption('a2');
+    expect(other.text).not.toContain('Unlocks');
+    expect(other.name).toBe('Option a2. Candidate.');
   });
 
   it('explains pruned unlockers on the rim and only offers eligible options as unlocks', () => {
@@ -250,8 +259,12 @@ describe('focus indication', () => {
     useViewer.setState({ index, graph: index.graph });
     expect(detail('a1')).not.toContain('Decision b');
     expect(detail('a2')).toContain('Decision b');
-    expect(renderOption('a1')).not.toContain('Unlocks');
-    expect(renderOption('a2')).toContain('Unlocks Decision b.');
+    const pruned = renderOption('a1');
+    expect(pruned.text).not.toContain('Unlocks');
+    expect(pruned.name).toBe('Option a1. Pruned.');
+    const eligible = renderOption('a2');
+    expect(eligible.text).toContain('Unlocks Decision b');
+    expect(eligible.name).toBe('Option a2. Candidate. Unlocks Decision b.');
     expect(render(DecisionNode, 'a', { tucked: ['b'] })).toContain(
       'only if Option a1 (pruned) or Option a2',
     );

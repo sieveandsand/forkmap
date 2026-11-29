@@ -255,7 +255,11 @@ function TuckedCards({ ids }: { ids: string[] }) {
     })
     .join('; ');
   return (
-    <div className="fm-deck-stack" title={`Behind this card: ${titles}`}>
+    <div
+      className="fm-deck-stack"
+      title={`Behind this card: ${titles}`}
+      style={{ '--fm-peek': `${DECK.peek}px` } as CSSProperties}
+    >
       {ids.slice(0, DECK.maxPeek).map((tucked, i) => (
         <span
           key={tucked}

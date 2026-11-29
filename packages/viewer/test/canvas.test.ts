@@ -122,6 +122,20 @@ describe('Only-if unlock lines', () => {
 });
 
 describe('constraint links', () => {
+  it('attaches constraints to the drawn sides of fanned options', () => {
+    const layout = layoutFor(universe('access-digital'));
+    const links = constraintLinks(layout.nodes, index, 'all');
+    const exit = (id: string) => layout.edges.find((edge) => edge.source === id)!.points[0]!;
+    const from = links.find((edge) => edge.source === 'anchors-distributed')!.data!;
+    const distributed = exit('anchors-distributed');
+    expect(from.sx).toBeCloseTo(distributed.x + 7);
+    expect(from.sy).toBeCloseTo(distributed.y);
+    const to = links.find((edge) => edge.target === 'anchors-central')!.data!;
+    const central = exit('anchors-central');
+    expect(to.tx).toBeCloseTo(central.x + 7);
+    expect(to.ty).toBeCloseTo(central.y);
+  });
+
   it('end at the rim of a tucked card instead of being dropped', () => {
     // With Digital picked the fob policy is tucked behind Access; Ranging defense excludes its
     // passive fallback.

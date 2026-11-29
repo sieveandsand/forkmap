@@ -1,6 +1,5 @@
 import {
   activeDecisions,
-  ancestorsOf,
   END_NODE_ID,
   FEATURE_NODE_ID,
   flowEdgeId,
@@ -205,16 +204,9 @@ function drawnEdges(index: GraphIndex): FlowEdge[] {
 /** Columns in flow order: each top-level decision followed by the conditional ones behind it. */
 export function decisionColumns(index: GraphIndex): string[][] {
   const columns: string[][] = [];
-  const byRoot = new Map<string, string[]>();
   for (const decisionId of index.sequence) {
-    const root = ancestorsOf(index, decisionId).at(-1) ?? decisionId;
-    let column = byRoot.get(root);
-    if (!column) {
-      column = [];
-      byRoot.set(root, column);
-      columns.push(column);
-    }
-    column.push(decisionId);
+    if (!index.parentOf.has(decisionId)) columns.push([]);
+    columns.at(-1)!.push(decisionId);
   }
   return columns;
 }
@@ -394,9 +386,11 @@ function bottomEdge(card: LayoutNode): number {
   );
 }
 
-/** Where an edge leaves an option card: the middle of its right side, as drawn. */
-function exitOf(node: LayoutNode): Point {
-  return project(node.tilt, { x: node.x + node.width, y: node.y + node.height / 2 });
+export function sidePort(node: Box & { tilt?: Tilt }, side: 'left' | 'right'): Point {
+  return project(node.tilt, {
+    x: side === 'right' ? node.x + node.width : node.x,
+    y: node.y + node.height / 2,
+  });
 }
 
 interface Deck {
@@ -530,7 +524,7 @@ export function arrangeLayout(
     // Out of a fanned card, draw only where the current picks let that option lead.
     if (!edge.unlocks && source.depth !== undefined && !allowedByPicks(index, edge, paths))
       continue;
-    const start = exitOf(source);
+    const start = sidePort(source, 'right');
     if (deck && column.get(edge.target) === from) {
       const routed = deckRoute(deck, edge, start, byId);
       if (routed) edges.push(routed);

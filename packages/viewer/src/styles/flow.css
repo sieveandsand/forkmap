@@ -107,6 +107,34 @@
   color: var(--text-3);
 }
 
+/* An option that unlocks Only-if decisions: a tag names them, in place of a line from every option. */
+.fm-option-unlocks {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  max-width: 52%;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px dashed var(--unlock);
+  border-radius: 5px;
+  color: var(--accent-text);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fm-option-unlocks svg {
+  flex: none;
+}
+
+.fm-option-unlocks-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .fm-option-summary {
   display: -webkit-box;
   overflow: hidden;
@@ -291,12 +319,20 @@
     var(--node-shadow);
 }
 
+.fm-decision.on-path.on-b.is-selected {
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 0 4px var(--accent-ring),
+    0 0 0 6px var(--b-soft),
+    var(--node-shadow);
+}
+
 /* Decision column */
 .fm-decision {
   border-color: var(--border);
   border-radius: 14px;
   background: color-mix(in srgb, var(--surface-2) 70%, var(--canvas));
-  box-shadow: none;
+  box-shadow: var(--decision-shadow, none);
 }
 
 .fm-decision:hover {
@@ -374,6 +410,117 @@
   color: var(--accent-text);
 }
 
+/*
+ * Only-if decisions stack behind the decision that unlocks them, like a deck. Until an option that
+ * unlocks one is picked, only its rim shows at the front card's top right. Once picked, it is pushed
+ * back and fanned out to the back right: smaller, turned in perspective (the layout places edges
+ * with the same turn), shaded, and slid out from behind the front card.
+ */
+.fm-fan {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: deck-fan-out var(--dur-deck) var(--ease-out) backwards;
+}
+
+/* Further back reads dimmer, like a card in shadow. */
+.fm-fan::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--canvas) min(18%, calc(var(--fm-depth) * 9%)), transparent);
+  pointer-events: none;
+}
+
+.fm-fan:has(.fm-option)::after {
+  border-radius: 10px;
+}
+
+@keyframes deck-fan-out {
+  from {
+    translate: var(--fm-from-x) var(--fm-from-y);
+    opacity: 0.2;
+  }
+}
+
+.fm-node.is-behind {
+  width: calc(100% / var(--fm-scale));
+  height: calc(100% / var(--fm-scale));
+  transform: scale(var(--fm-scale));
+  transform-origin: 0 0;
+}
+
+.fm-decision:is(.has-deck, .is-behind) {
+  --decision-shadow: var(--node-shadow);
+}
+
+.fm-decision.has-deck {
+  --node-shadow: var(--deck-front-shadow);
+}
+
+.fm-decision.is-behind {
+  --node-shadow: var(--deck-back-shadow);
+  border-color: color-mix(in srgb, var(--unlock) 60%, var(--border-2));
+  background: color-mix(in srgb, var(--surface-2) 50%, var(--canvas));
+}
+
+.fm-decision.is-behind.on-b.is-selected:not(.on-path) {
+  border-color: var(--b);
+  box-shadow:
+    0 0 0 1px var(--b),
+    0 0 0 4px var(--accent-ring),
+    var(--node-shadow);
+}
+
+.fm-decision.is-behind:hover {
+  border-color: var(--unlock);
+}
+
+.fm-decision.is-behind.on-path:not(.is-selected) {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border-2));
+}
+
+.fm-deck-stack {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/*
+ * A tucked card: a card-sized sheet a step behind the front card, offset up and to the right so its
+ * top and right rims show; further back is smaller, softer and fainter.
+ */
+.fm-deck-edge {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed color-mix(in srgb, var(--unlock) calc(85% - var(--depth) * 15%), var(--border));
+  border-radius: 14px;
+  background: var(--deck-edge);
+  box-shadow: var(--deck-back-shadow);
+  transform: translate(
+      calc(var(--depth) * var(--fm-peek)),
+      calc(-1 * var(--depth) * var(--fm-peek))
+    )
+    scale(calc(1 - var(--depth) * 0.025));
+  transform-origin: 100% 0;
+  filter: blur(calc(var(--depth) * 0.35px));
+  opacity: calc(1 - var(--depth) * 0.16);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fm-edge.to-tucked {
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-fan {
+    animation: none;
+  }
+}
+
 .fm-decision-title {
   display: -webkit-box;
   overflow: hidden;
@@ -402,7 +549,7 @@
 
 .fm-decision.on-path {
   border-color: var(--border-2);
-  box-shadow: none;
+  box-shadow: var(--decision-shadow, none);
 }
 
 .fm-decision.on-path .fm-decision-label:not(:has(.fm-decision-condition)) {
@@ -411,7 +558,9 @@
 
 .fm-decision.is-selected {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  box-shadow:
+    0 0 0 3px var(--accent-ring),
+    var(--decision-shadow, 0 0 transparent);
 }
 
 /* An option inside has keyboard focus: a softer echo of the focus ring marks its decision. */
@@ -579,12 +728,14 @@
 .fm-edge.on-path {
   stroke: var(--accent);
   stroke-width: 2.5;
-  stroke-dasharray: none;
 }
 
 .fm-edge.on-b {
   stroke: var(--b);
   stroke-width: 2.25;
+}
+
+.fm-edge.on-b:not(.is-unlock) {
   stroke-dasharray: 7 5;
 }
 

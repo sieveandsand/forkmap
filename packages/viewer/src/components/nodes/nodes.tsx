@@ -1,7 +1,14 @@
-import { axisScore, optionScore, type Decision, type Option } from '@forkmap/core';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { axisScore, optionScore, type Decision, type GraphIndex, type Option } from '@forkmap/core';
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Ban, CornerDownRight, Flag, Link2, Split, Target } from 'lucide-react';
-import { memo, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  memo,
+  useLayoutEffect,
+  useMemo,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   formatScore,
   plural,
@@ -10,12 +17,16 @@ import {
   STATUS_LABEL,
 } from '../../model/format';
 import {
+  DECK,
   GROUP,
   GROUP_WIDTH,
   groupHeaderHeight,
   groupHeight,
   OPTION_SIZE,
   optionOffset,
+  unlockedDecisions,
+  type LayoutNode,
+  type Point,
 } from '../../model/layout';
 import { constraintMark, useViewer } from '../../state/store';
 import { usePathSummary } from '../../state/use-path-summary';
@@ -28,6 +39,43 @@ function Handles() {
       <Handle type="target" position={Position.Left} isConnectable={false} className="fm-handle" />
       <Handle type="source" position={Position.Right} isConnectable={false} className="fm-handle" />
     </>
+  );
+}
+
+/**
+ * Where a card sits in its deck. A fanned card and its options carry `scale` (below 1), `depth`
+ * (steps back), `origin` (the line it is turned about, in node coordinates) and `from` (its offset
+ * from where it was tucked). A front card carries `deck` and the ids `tucked` behind it.
+ */
+export type CardData = Pick<LayoutNode, 'scale' | 'depth' | 'from' | 'deck' | 'tucked'> & {
+  origin?: Point;
+};
+type CardProps = NodeProps<Node<CardData>>;
+
+/** Class and style that draw a fanned card's content smaller, as if further away. */
+function depth({ scale }: CardData): { className: string; style?: CSSProperties } {
+  if (scale === undefined) return { className: '' };
+  return { className: ' is-behind', style: { '--fm-scale': scale } as CSSProperties };
+}
+
+/**
+ * Turns a fanned card in perspective about its left edge, the same transform the layout uses to
+ * place edges, and slides it out from behind the front card when it is revealed. A card and its
+ * options share one turning line, so they stay on one plane.
+ */
+function Fanned({ data, children }: { data: CardData; children: ReactNode }) {
+  if (data.depth === undefined || !data.origin) return children;
+  const style = {
+    transform: `perspective(${DECK.perspective}px) rotateY(${DECK.tilt}deg)`,
+    transformOrigin: `${data.origin.x}px ${data.origin.y}px`,
+    '--fm-depth': data.depth,
+    '--fm-from-x': `${data.from?.x ?? 0}px`,
+    '--fm-from-y': `${data.from?.y ?? 0}px`,
+  } as CSSProperties;
+  return (
+    <div className="fm-fan" style={style}>
+      {children}
+    </div>
   );
 }
 
@@ -77,31 +125,51 @@ export function Fingerprint({ option }: { option: Option }) {
   );
 }
 
-export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
-  const option = useViewer((s) => s.index?.options.get(id));
+export const OptionNode = memo(function OptionNode({ id, data }: CardProps) {
   const index = useViewer((s) => s.index);
+  const option = index?.options.get(id);
   const state = useNodeState(id);
   const mark = useViewer((s) => constraintMark(s, id));
+  const unlocked = useMemo(
+    () => (index ? unlockedDecisions(index, id).map((decision) => decision.title) : []),
+    [index, id],
+  );
+  useLayoutEffect(
+    () => () => {
+      const state = useViewer.getState();
+      if (state.hovered === id) state.setHovered(null);
+    },
+    [id],
+  );
   if (!option || !index) return null;
   const Icon = STATUS_ICON[option.status];
   const requires = index.constraints.filter((c) => c.from === id && c.kind === 'requires').length;
   const excludes = index.constraints.filter((c) => c.from === id && c.kind === 'excludes').length;
   const score = optionScore(index, option);
   const muted = option.status === 'dominated' || option.status === 'pruned';
+  const behind = depth(data);
   const body = (
     <div
-      className={`fm-node fm-option status-${option.status}${stateClass(state)}${mark ? ` mark-${mark}` : ''}`}
+      className={`fm-node fm-option status-${option.status}${stateClass(state)}${mark ? ` mark-${mark}` : ''}${behind.className}`}
+      style={behind.style}
       data-fm-node={id}
       tabIndex={0}
       role="button"
       aria-pressed={state.onPath}
-      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}`}
+      aria-label={`${option.title}. ${STATUS_LABEL[option.status]}.${state.onPath ? ' In the current universe.' : ''}${unlocked.length ? ` Unlocks ${unlocked.join(' and ')}.` : ''}`}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
       <div className="fm-option-head">
         <Icon className="fm-option-status-icon" size={14} strokeWidth={2.25} aria-hidden />
         <span className="fm-option-title">{option.title}</span>
+        {unlocked.length > 0 ? (
+          <span className="fm-option-unlocks" title={`Unlocks ${unlocked.join(' and ')}`}>
+            <CornerDownRight size={10} strokeWidth={2.4} aria-hidden />
+            <span className="fm-option-unlocks-text">Unlocks {unlocked[0]}</span>
+            {unlocked.length > 1 ? <span>+{unlocked.length - 1}</span> : null}
+          </span>
+        ) : null}
       </div>
       <p className="fm-option-summary">{option.summary}</p>
       {option.status !== 'pruned' ? <span className="fm-port fm-port-out" aria-hidden /> : null}
@@ -139,19 +207,21 @@ export const OptionNode = memo(function OptionNode({ id }: NodeProps) {
       </div>
     </div>
   );
-  if (!muted || !option.statusReason) return body;
+  if (!muted || !option.statusReason) return <Fanned data={data}>{body}</Fanned>;
   return (
-    <Tooltip
-      side="top"
-      content={
-        <span className="tooltip-reason">
-          <strong>{STATUS_LABEL[option.status]}</strong>
-          {option.statusReason}
-        </span>
-      }
-    >
-      {body}
-    </Tooltip>
+    <Fanned data={data}>
+      <Tooltip
+        side="top"
+        content={
+          <span className="tooltip-reason">
+            <strong>{STATUS_LABEL[option.status]}</strong>
+            {option.statusReason}
+          </span>
+        }
+      >
+        {body}
+      </Tooltip>
+    </Fanned>
   );
 });
 
@@ -161,14 +231,51 @@ function guidePath(decision: Decision, position: number): string {
   return `M 0 ${GROUP.portY} L ${GROUP.guideX - r} ${GROUP.portY} Q ${GROUP.guideX} ${GROUP.portY} ${GROUP.guideX} ${GROUP.portY + r} L ${GROUP.guideX} ${y - r} Q ${GROUP.guideX} ${y} ${GROUP.guideX + r} ${y} L ${GROUP.insetLeft} ${y}`;
 }
 
-/** The decision column: its header plus guide lines from the incoming edge to each option. */
-export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
-  const decision = useViewer((s) => s.index?.decisions.get(id));
-  const unlockedBy = useViewer((s) =>
-    decision?.appliesWhen
-      ?.map((optionId) => s.index?.options.get(optionId)?.title ?? optionId)
-      .join(' or '),
+function conditionLabel(index: GraphIndex, decision: Decision) {
+  return decision.appliesWhen
+    ?.map((id) => {
+      const option = index.options.get(id)!;
+      return option.status === 'pruned' ? `${option.title} (pruned)` : option.title;
+    })
+    .join(' or ');
+}
+
+/**
+ * The rims of the Only-if cards tucked behind a front card, peeking out at its top right like a
+ * deck, so it is clear something sits behind until an option that unlocks it is picked.
+ */
+function TuckedCards({ ids }: { ids: string[] }) {
+  const index = useViewer((s) => s.index);
+  if (!index) return null;
+  const titles = ids
+    .map((id) => {
+      const decision = index.decisions.get(id);
+      if (!decision) return id;
+      return `${decision.title} (only if ${conditionLabel(index, decision)})`;
+    })
+    .join('; ');
+  return (
+    <div
+      className="fm-deck-stack"
+      title={`Behind this card: ${titles}`}
+      style={{ '--fm-peek': `${DECK.peek}px` } as CSSProperties}
+    >
+      {ids.slice(0, DECK.maxPeek).map((tucked, i) => (
+        <span
+          key={tucked}
+          className="fm-deck-edge"
+          style={{ '--depth': i + 1 } as CSSProperties}
+          aria-hidden
+        />
+      ))}
+    </div>
   );
+}
+
+/** The decision column: its header plus guide lines from the incoming edge to each option. */
+export const DecisionNode = memo(function DecisionNode({ id, data }: CardProps) {
+  const index = useViewer((s) => s.index);
+  const decision = index?.decisions.get(id);
   const chosen = useViewer((s) =>
     s.path.nodes.has(id) ? s.current?.universe.choices[id] : undefined,
   );
@@ -180,18 +287,29 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
     (s) => s.focused !== null && s.focused !== id && s.index?.decisionOf.get(s.focused) === id,
   );
   const state = useNodeState(id);
-  if (!decision) return null;
+  if (!decision || !index) return null;
+  const unlockedBy = conditionLabel(index, decision);
   const conditional = decision.appliesWhen !== undefined;
   const height = groupHeight(decision);
   const chosenAt = decision.options.findIndex((o) => o.id === chosen);
   const chosenBAt = decision.options.findIndex((o) => o.id === chosenB);
-  return (
+  const behind = depth(data);
+  const tucked = data.tucked ?? [];
+  const label = [
+    `${conditional ? `Only if ${unlockedBy}` : 'Decision'}: ${decision.title}.`,
+    decision.question,
+    tucked.length > 0 ? `${plural(tucked.length, 'Only-if decision')} tucked behind.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const card = (
     <div
-      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${current ? ' is-current' : ''}${stateClass(state)}`}
+      className={`fm-node fm-decision${conditional ? ' is-conditional' : ''}${data.deck ? ' has-deck' : ''}${current ? ' is-current' : ''}${stateClass(state)}${behind.className}`}
+      style={behind.style}
       data-fm-node={id}
       tabIndex={0}
       role="button"
-      aria-label={`Decision: ${decision.title}. ${decision.question}`}
+      aria-label={label}
       onKeyDown={(event) => onActivateKey(event, id)}
     >
       <Handles />
@@ -241,6 +359,12 @@ export const DecisionNode = memo(function DecisionNode({ id }: NodeProps) {
         </div>
       </div>
     </div>
+  );
+  return (
+    <>
+      {tucked.length > 0 ? <TuckedCards ids={tucked} /> : null}
+      <Fanned data={data}>{card}</Fanned>
+    </>
   );
 });
 

@@ -1,4 +1,6 @@
 import {
+  activeDecisions,
+  flowEdgeId,
   indexGraph,
   solveUniverse,
   universeKey,
@@ -13,7 +15,14 @@ import {
 import { create } from 'zustand';
 import { analyze } from '../model/analyze-client';
 import type { RankingSummary } from '../model/analysis';
-import type { LayoutResult } from '../model/layout';
+import {
+  arrangeLayout,
+  revealedDecisions,
+  unlockedDecisions,
+  type BaseLayout,
+  type Choices,
+  type LayoutResult,
+} from '../model/layout';
 
 export type Phase = 'boot' | 'empty' | 'loading' | 'invalid' | 'ready' | 'error';
 export type GraphOrigin = 'server' | 'example' | 'file';
@@ -38,7 +47,8 @@ export interface ViewerState {
   loadError: string | null;
   graph: ForkGraph | null;
   index: GraphIndex | null;
-  layout: LayoutResult | null;
+  /** Where ELK put each column; {@link arrangedLayout} places the cards for the current paths. */
+  layout: BaseLayout | null;
   ranking: RankingSummary | null;
   /** Bumps whenever a new graph (not a live reload) is shown, so the canvas re-fits. */
   graphGeneration: number;
@@ -93,7 +103,19 @@ export interface ViewerState {
 
 function pathOf(index: GraphIndex, universe: Universe): PathSets {
   const path = universePath(index, universe);
-  return { nodes: new Set(path.nodes), edges: new Set(path.edges) };
+  const nodes = new Set(path.nodes);
+  const edges = new Set(path.edges);
+  for (const decision of activeDecisions(index, universe.choices)) {
+    const option = universe.choices[decision];
+    if (option === undefined) continue;
+    nodes.add(decision);
+    nodes.add(option);
+    for (const child of unlockedDecisions(index, option)) {
+      nodes.add(child.id);
+      edges.add(flowEdgeId(option, child.id));
+    }
+  }
+  return { nodes, edges };
 }
 
 function solveFor(index: GraphIndex, picks: Record<string, string>) {
@@ -330,6 +352,38 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   },
   setShowConstraints: (showConstraints) => set({ showConstraints }),
 }));
+
+let arranged: {
+  base: BaseLayout;
+  index: GraphIndex;
+  revealed: string;
+  a: Choices | undefined;
+  b: Choices | undefined;
+  result: LayoutResult;
+} | null = null;
+
+/**
+ * The cards the canvas draws: each deck shows the conditional decisions that apply on the current
+ * path, or on universe B while comparing, and keeps the rest tucked behind; edges out of those
+ * cards follow the same picks. Memoised, so selectors get the same object until the paths change,
+ * and the same nodes until the revealed cards change.
+ */
+export function arrangedLayout(state: ViewerState): LayoutResult | null {
+  const { layout: base, index } = state;
+  if (!base || !index) return null;
+  const a = state.current?.universe.choices;
+  const b = state.compareB?.choices;
+  const prev = arranged?.base === base && arranged.index === index ? arranged : null;
+  if (prev && (index.parentOf.size === 0 || (prev.a === a && prev.b === b))) return prev.result;
+  const paths = [a, b].filter((choices) => choices !== undefined);
+  const revealed = revealedDecisions(index, ...paths);
+  const revealedKey = [...revealed].join('|');
+  const result = arrangeLayout(index, base, revealed, paths);
+  // Cards are placed from the revealed set alone; only the edges follow every pick.
+  if (prev?.revealed === revealedKey) result.nodes = prev.result.nodes;
+  arranged = { base, index, revealed: revealedKey, a, b, result };
+  return result;
+}
 
 export type ConstraintMark = 'requires' | 'excludes' | 'source';
 

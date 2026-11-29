@@ -8,7 +8,7 @@ import { summarizePath } from '../src/model/path-summary';
 vi.mock('../src/model/analyze-client', () => ({ analyze: vi.fn() }));
 
 const analysis = {
-  layout: { nodes: [], edges: [], width: 0, height: 0 },
+  layout: { columns: {}, feature: null, end: null, routes: {}, edges: [] },
   ranking: {
     total: 2,
     truncated: false,
